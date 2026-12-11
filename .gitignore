@@ -1,0 +1,22 @@
+# Secrets: only .env.example is committed
+.env
+
+# Generated data and Iceberg warehouse (rebuilt from the generator)
+data/
+warehouse/
+
+# Spark working files
+spark-warehouse/
+metastore_db/
+derby.log
+checkpoints/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# Personal Claude Code tooling, not a deliverable
+.claude/
+brief.md
