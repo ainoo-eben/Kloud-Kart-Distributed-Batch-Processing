@@ -1,0 +1,15 @@
+# Store and check out all text files with LF (they run in Linux containers)
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF so PowerShell and cmd run them correctly
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files: never change their bytes
+*.parquet binary
+*.avro binary
+*.png binary
+*.jpg binary
+*.pdf binary
+*.pptx binary
