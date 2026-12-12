@@ -1,0 +1,149 @@
+
+=== 1. price / list price, by source
++---------------------------------+-----------------------+--------+---------+---------+
+|source                           |band                   |rows    |min_ratio|max_ratio|
++---------------------------------+-----------------------+--------+---------+---------+
+|1 events old (price_ghs)         |a. no price            |2210237 |NULL     |NULL     |
+|1 events old (price_ghs)         |c. zero price          |17953   |0.0      |0.0      |
+|1 events old (price_ghs)         |e. 0.5 to 0.95         |2564778 |0.5998   |0.9      |
+|1 events old (price_ghs)         |f. 0.95 to 1.05 (cedis)|30545276|1.0      |1.0      |
+|2 events new (price_pesewas)     |a. no price            |4541088 |NULL     |NULL     |
+|2 events new (price_pesewas)     |c. zero price          |31435   |0.0      |0.0      |
+|2 events new (price_pesewas)     |h. 2 to 95             |4837610 |59.98    |90.0     |
+|2 events new (price_pesewas)     |i. 95 to 105 (pesewas) |63175011|100.0    |100.0    |
+|3 order lines v1 (unit_price_ghs)|c. zero price          |3539    |0.0      |0.0      |
+|3 order lines v1 (unit_price_ghs)|f. 0.95 to 1.05 (cedis)|1591233 |1.0      |1.0      |
+|4 order lines v2 (unit_price_ghs)|c. zero price          |7234    |0.0      |0.0      |
+|4 order lines v2 (unit_price_ghs)|f. 0.95 to 1.05 (cedis)|3487473 |1.0      |1.0      |
++---------------------------------+-----------------------+--------+---------+---------+
+
+=== 1b. below-list prices: exact ratios, by source
++----------------------------+-------------+-------+
+|source                      |ratio_to_list|rows   |
++----------------------------+-------------+-------+
+|1 events old (price_ghs)    |0.6          |477515 |
+|1 events old (price_ghs)    |0.7          |106778 |
+|1 events old (price_ghs)    |0.75         |314332 |
+|1 events old (price_ghs)    |0.8          |804773 |
+|1 events old (price_ghs)    |0.85         |408943 |
+|1 events old (price_ghs)    |0.9          |452437 |
+|2 events new (price_pesewas)|0.6          |640675 |
+|2 events new (price_pesewas)|0.7          |674954 |
+|2 events new (price_pesewas)|0.75         |969983 |
+|2 events new (price_pesewas)|0.8          |1172283|
+|2 events new (price_pesewas)|0.85         |731154 |
+|2 events new (price_pesewas)|0.9          |648561 |
++----------------------------+-------------+-------+
+
+=== 2. missing and zero prices, by source and event type
++---------------------------------+-----------+--------+--------+----------+----------+
+|source                           |event_type |rows    |no_price|zero_price|no_product|
++---------------------------------+-----------+--------+--------+----------+----------+
+|1 events old (price_ghs)         |cart_add   |3610649 |0       |3918      |0         |
+|1 events old (price_ghs)         |page_view  |26462803|0       |10117     |0         |
+|1 events old (price_ghs)         |purchase   |1672489 |0       |3918      |0         |
+|1 events old (price_ghs)         |search     |2210237 |2210237 |NULL      |2210237   |
+|1 events old (price_ghs)         |wishlist   |1382066 |0       |0         |0         |
+|2 events new (price_pesewas)     |add_to_cart|7415279 |0       |6855      |0         |
+|2 events new (price_pesewas)     |purchase   |3437401 |0       |6855      |0         |
+|2 events new (price_pesewas)     |search     |4541088 |4541088 |NULL      |4541088   |
+|2 events new (price_pesewas)     |view       |54353439|0       |17725     |0         |
+|2 events new (price_pesewas)     |wishlist   |2837937 |0       |0         |0         |
+|3 order lines v1 (unit_price_ghs)|order line |1594772 |0       |3539      |0         |
+|4 order lines v2 (unit_price_ghs)|order line |3494707 |0       |7234      |0         |
++---------------------------------+-----------+--------+--------+----------+----------+
+
+=== 3. median price / list price, by month and source (priced rows with a list price)
++-------+------------------------+----------------------------+---------------------------------+---------------------------------+
+|month  |1 events old (price_ghs)|2 events new (price_pesewas)|3 order lines v1 (unit_price_ghs)|4 order lines v2 (unit_price_ghs)|
++-------+------------------------+----------------------------+---------------------------------+---------------------------------+
+|2024-09|1.0                     |NULL                        |NULL                             |NULL                             |
+|2024-10|1.0                     |NULL                        |1.0                              |NULL                             |
+|2024-11|1.0                     |NULL                        |1.0                              |NULL                             |
+|2024-12|1.0                     |NULL                        |1.0                              |NULL                             |
+|2025-01|1.0                     |NULL                        |1.0                              |NULL                             |
+|2025-02|1.0                     |NULL                        |1.0                              |NULL                             |
+|2025-03|1.0                     |NULL                        |1.0                              |NULL                             |
+|2025-04|1.0                     |NULL                        |1.0                              |NULL                             |
+|2025-05|1.0                     |NULL                        |1.0                              |NULL                             |
+|2025-06|1.0                     |NULL                        |1.0                              |NULL                             |
+|2025-07|1.0                     |100.0                       |1.0                              |1.0                              |
+|2025-08|NULL                    |100.0                       |NULL                             |1.0                              |
+|2025-09|NULL                    |100.0                       |NULL                             |1.0                              |
+|2025-10|NULL                    |100.0                       |NULL                             |1.0                              |
+|2025-11|NULL                    |100.0                       |NULL                             |1.0                              |
+|2025-12|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-01|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-02|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-03|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-04|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-05|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-06|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-07|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-08|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-09|NULL                    |100.0                       |NULL                             |1.0                              |
+|2026-10|NULL                    |100.0                       |NULL                             |NULL                             |
++-------+------------------------+----------------------------+---------------------------------+---------------------------------+
+
+=== 4. purchase events against their order lines (same order_id and product_id)
++----------------------------+---------------+-------------+----------------------+-----------------+---------------------------+--------------+
+|source                      |purchase_events|no_order_line|product_on_2plus_lines|equals_unit_price|equals_price_after_discount|equals_neither|
++----------------------------+---------------+-------------+----------------------+-----------------+---------------------------+--------------+
+|1 events old (price_ghs)    |1672489        |0            |123867                |1544036          |101938                     |26515         |
+|2 events new (price_pesewas)|3416990        |0            |200949                |3175338          |190427                     |51225         |
++----------------------------+---------------+-------------+----------------------+-----------------+---------------------------+--------------+
+
+=== 5a. purchase events by price match and by promotion window (event time)
++----------------------------+----------------------+-------------------+---------------+
+|source                      |price_match           |in_promotion_window|purchase_events|
++----------------------------+----------------------+-------------------+---------------+
+|1 events old (price_ghs)    |1 full price          |false              |1542496        |
+|1 events old (price_ghs)    |1 full price          |true               |1540           |
+|1 events old (price_ghs)    |2 price after discount|false              |430            |
+|1 events old (price_ghs)    |2 price after discount|true               |101508         |
+|1 events old (price_ghs)    |3 neither             |false              |111            |
+|1 events old (price_ghs)    |3 neither             |true               |26404          |
+|2 events new (price_pesewas)|1 full price          |false              |3172917        |
+|2 events new (price_pesewas)|1 full price          |true               |2421           |
+|2 events new (price_pesewas)|2 price after discount|false              |780            |
+|2 events new (price_pesewas)|2 price after discount|true               |189647         |
+|2 events new (price_pesewas)|3 neither             |false              |226            |
+|2 events new (price_pesewas)|3 neither             |true               |50999          |
++----------------------------+----------------------+-------------------+---------------+
+
+=== 5b. purchase events matching neither price: most common patterns
++----------------------------+----------------------+------------------+-------------------+-----------------+---------------+
+|source                      |product_on_2plus_lines|promo_discount_pct|event_to_full_price|net_to_full_price|purchase_events|
++----------------------------+----------------------+------------------+-------------------+-----------------+---------------+
+|2 events new (price_pesewas)|false                 |25                |0.75               |1.0              |6745           |
+|2 events new (price_pesewas)|false                 |20                |0.8                |1.0              |6713           |
+|1 events old (price_ghs)    |false                 |20                |0.8                |1.0              |4578           |
+|2 events new (price_pesewas)|false                 |15                |0.85               |1.0              |4271           |
+|2 events new (price_pesewas)|false                 |30                |0.7                |1.0              |3782           |
+|2 events new (price_pesewas)|false                 |10                |0.9                |1.0              |3708           |
+|2 events new (price_pesewas)|false                 |40                |0.6                |1.0              |3602           |
+|1 events old (price_ghs)    |false                 |40                |0.6                |1.0              |2704           |
+|1 events old (price_ghs)    |false                 |10                |0.9                |1.0              |2537           |
+|1 events old (price_ghs)    |false                 |15                |0.85               |1.0              |2352           |
+|1 events old (price_ghs)    |false                 |25                |0.75               |1.0              |1713           |
+|2 events new (price_pesewas)|true                  |20                |0.8                |0.9              |1694           |
+|2 events new (price_pesewas)|false                 |25                |0.75               |0.75             |1317           |
+|2 events new (price_pesewas)|true                  |25                |0.75               |0.87             |1303           |
+|2 events new (price_pesewas)|false                 |30                |0.7                |0.7              |1210           |
+|1 events old (price_ghs)    |true                  |20                |0.8                |0.9              |1192           |
+|2 events new (price_pesewas)|false                 |40                |0.6                |0.6              |1146           |
+|2 events new (price_pesewas)|true                  |15                |0.85               |0.92             |1046           |
+|2 events new (price_pesewas)|true                  |30                |0.7                |0.85             |1039           |
+|1 events old (price_ghs)    |false                 |40                |0.6                |0.6              |968            |
+|2 events new (price_pesewas)|true                  |10                |0.9                |0.95             |939            |
+|1 events old (price_ghs)    |true                  |40                |0.6                |0.8              |806            |
+|2 events new (price_pesewas)|true                  |20                |0.8                |0.87             |794            |
+|2 events new (price_pesewas)|true                  |40                |0.6                |0.8              |757            |
+|1 events old (price_ghs)    |false                 |30                |0.7                |1.0              |714            |
+|2 events new (price_pesewas)|true                  |25                |0.75               |1.0              |707            |
+|1 events old (price_ghs)    |true                  |10                |0.9                |0.95             |682            |
+|2 events new (price_pesewas)|true                  |25                |0.75               |0.83             |649            |
+|1 events old (price_ghs)    |false                 |25                |0.75               |0.75             |547            |
+|1 events old (price_ghs)    |true                  |20                |0.8                |0.87             |518            |
++----------------------------+----------------------+------------------+-------------------+-----------------+---------------+
+only showing top 30 rows
