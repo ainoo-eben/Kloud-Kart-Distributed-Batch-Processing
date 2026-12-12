@@ -2,7 +2,7 @@
 
 ## Summary
 
-This document is in progress. I have confirmed six findings so far:
+This document is in progress. I have confirmed seven findings so far:
 
 - **F-05:** for 14 months (March 2025 to April 2026), every app order was
   recorded one hour later than it happened. Counted by the recorded time, 41
@@ -23,6 +23,10 @@ This document is in progress. I have confirmed six findings so far:
   exports.
 - **F-03:** three days of shopper events (10 to 12 February 2026) were delivered
   twice, which would double those days in any comparison with ordinary days.
+- **F-07:** customers are identified in different forms across sources: an
+  anonymous shopper is empty on the old platform and `0` on the new one, and
+  order exports switched from `123` to `C0000123`. Today's report does not use
+  customers, but any count of customers would be wrong without aligning them.
 
 Finding numbers are labels in order of discovery; the list below is ranked by
 risk to the promotion decision. F-05 ranks first because it is silent: the
@@ -274,12 +278,52 @@ added when it is.
   matches across platforms; a future platform could reuse a format, which the
   rule would not detect.
 
+### F-07: Customer identity written differently across sources — Severity: Medium
+
+- **What it is:** two sources write the same customer facts in different
+  forms. An anonymous shopper (not logged in) has an empty `customer_id` on
+  the old platform and `0` on the new one. Order exports store `customer_id`
+  as a number (`123`) up to the 2025-07-02 export and as text (`C0000123`)
+  from the 2025-08-02 export.
+- **How I detected it:** the text form first appeared in the schema inventory
+  (`work/profiling/schema_inventory.py`). I then counted each form per
+  platform, event type and export variant, and compared every purchase
+  event's customer with its order's customer, with
+  `work/profiling/customer_ids.py`
+  ([output](results/profiling/customer_ids_history.txt)).
+  - Each platform uses only its own form of "anonymous"; neither has a
+    negative id.
+  - Every v2 value is `C` followed by 7 digits; v1 and v2 both run from
+    customer 1 to 300,000, with no empty values.
+  - All 5,089,479 purchase events carry the same customer as their order once
+    the text form is reduced to its number, and 256,905 customers appear in
+    both order variants: one numbering, two formats.
+- **Scale:** 11,048,623 anonymous old-platform events (empty) and 22,591,004
+  anonymous new-platform events (`0`); 3,494,707 order lines (68.7% of
+  5,089,479) in the text form.
+- **Effect on the client's number:** none on the analyst's report, which does
+  not use customers. Any customer-level measure, such as unique shoppers per
+  promotion or new against returning buyers, would be wrong. Customer `0`
+  would count as one shopper with 22.6 million events, while the same
+  anonymous shoppers on the old platform drop out of counts; and the 256,905
+  customers in both order variants would each count twice if `123` and
+  `C0000123` were compared as they are.
+- **What I did about it:** the schemas already read the two order variants
+  separately, because Spark cannot combine a number column with a text
+  column. The pipeline will write anonymous as empty on both platforms and
+  each order's customer as its number, keeping the original value beside it.
+  It will stop on any id that is negative or does not match its variant's
+  form. The pipeline that applies this is not built yet.
+- **Residual risk:** I assume `0` is never a real customer; no order, and no
+  purchase event, has customer `0` or an empty customer, which supports it.
+
 ## Looked wrong, is not wrong
 
 | Apparent problem | Why it looks wrong | Why it is actually fine |
 |---|---|---|
 | Event prices use two units: `price_ghs` on the old platform, `price_pesewas` on the new | Looks like mixed units that would distort any comparison across the platform move | Against the catalogue price, every old-platform price is exactly 1× (cedis) and every new-platform price exactly 100× (pesewas), in every month; order lines are always cedis. Dividing pesewas by 100 makes them comparable ([output](results/profiling/price_units_history.txt)) |
 | Some event prices are 0.6 to 0.9 of the catalogue price | Looks like wrong prices | They are promotion prices, in exact steps of 10%, 15%, 20%, 25%, 30% and 40% off; 99.6% of the purchase events showing a reduced price fall inside a promotion window ([output](results/profiling/price_units_history.txt)) |
+| 30.5% of sessions (3,737,211) never identify a customer, and none of them buys | Looks like lost customer ids or broken tracking | Buying needs a login: every purchase event and every order line has a customer. No session mixes anonymous and logged-in events or carries two customers, so anonymous sessions are visitors who browsed without signing in ([output](results/profiling/customer_ids_history.txt)) |
 | 6,751,325 events have no product and no price | Looks like missing values | Every one is a `search`, and every `search` has neither: a search is not about one product ([output](results/profiling/price_units_history.txt)) |
 
 ## Could not verify
