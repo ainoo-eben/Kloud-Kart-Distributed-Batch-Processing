@@ -10,7 +10,7 @@ This document is in progress. I have confirmed seven findings so far:
   that anything is wrong.
 - **F-02:** November 2025's order lines were exported twice. Left in, they
   double the revenue of every November promotion, including Black Friday 2025.
-- **F-01:** the storefront's move to a new platform on 14 July 2025 renamed two
+- **F-01:** the storefront's move to a new platform on 13 July 2025 renamed two
   event types, so any count on the old names silently reports zero page views
   and zero cart adds for every promotion since then.
 - **F-04:** orders placed in the last five days before each monthly export are
@@ -138,8 +138,9 @@ added when it is.
 
 ### F-01: Event names changed with the platform move — Severity: Critical
 
-- **What it is:** from 14 July 2025 the new storefront records two of the same
-  shopper actions under new names. A product page view is `page_view` before
+- **What it is:** from its first event, at 23:16 UTC on 13 July 2025
+  ([output](results/profiling/time_zones_history.txt)), the new storefront
+  records two of the same shopper actions under new names. A product page view is `page_view` before
   and `view` after; a cart add is `cart_add` before and `add_to_cart` after.
   `search`, `wishlist` and `purchase` keep their names. The two-year history
   therefore mixes two vocabularies for the same actions.
@@ -323,6 +324,7 @@ added when it is.
 |---|---|---|
 | Event prices use two units: `price_ghs` on the old platform, `price_pesewas` on the new | Looks like mixed units that would distort any comparison across the platform move | Against the catalogue price, every old-platform price is exactly 1× (cedis) and every new-platform price exactly 100× (pesewas), in every month; order lines are always cedis. Dividing pesewas by 100 makes them comparable ([output](results/profiling/price_units_history.txt)) |
 | Some event prices are 0.6 to 0.9 of the catalogue price | Looks like wrong prices | They are promotion prices, in exact steps of 10%, 15%, 20%, 25%, 30% and 40% off; 99.6% of the purchase events showing a reduced price fall inside a promotion window ([output](results/profiling/price_units_history.txt)) |
+| Old-platform event times, order times and the promotion calendar carry no time zone | Looks as if they could be in a different zone from the new platform's UTC times, shifting events against promotion windows | All are UTC, which is Ghana's local time all year. On both platforms, outside the app shift of F-05, every order is recorded 5 to 59 seconds after its purchase event; and for all 74 promotions the traffic jump is largest exactly at the calendar's start time (about 4× in 15 minutes), with none an hour either side ([output](results/profiling/time_zones_history.txt)) |
 | 30.5% of sessions (3,737,211) never identify a customer, and none of them buys | Looks like lost customer ids or broken tracking | Buying needs a login: every purchase event and every order line has a customer. No session mixes anonymous and logged-in events or carries two customers, so anonymous sessions are visitors who browsed without signing in ([output](results/profiling/customer_ids_history.txt)) |
 | 6,751,325 events have no product and no price | Looks like missing values | Every one is a `search`, and every `search` has neither: a search is not about one product ([output](results/profiling/price_units_history.txt)) |
 
