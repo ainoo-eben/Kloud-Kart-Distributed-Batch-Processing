@@ -2,23 +2,71 @@
 
 ## Summary
 
-This document is in progress. I have confirmed one finding so far (F-01): the
-storefront's move to a new platform on 14 July 2025 renamed two of its event
-types, so any count that looks only for the old names silently reports zero
-page views and zero cart adds for every promotion since then. The full
-profiling of the exports and the row-by-row reconciliation are not done yet,
+This document is in progress. I have confirmed three findings so far:
+
+- **F-02:** November 2025's order lines were exported twice. Left in, they
+  double the revenue of every November promotion, including Black Friday 2025.
+- **F-01:** the storefront's move to a new platform on 14 July 2025 renamed two
+  event types, so any count on the old names silently reports zero page views
+  and zero cart adds for every promotion since then.
+- **F-03:** three days of shopper events (10 to 12 February 2026) were delivered
+  twice, which would double those days in any comparison with ordinary days.
+
+Finding numbers are labels in order of discovery; the list below is ranked by
+risk to the promotion decision. The profiling of the exports is not finished,
 so more findings will be added and the ranking may change.
 
 ## Reconciliation
 
 | Stage | Rows | Delta | Reason |
 |---|---|---|---|
-| Raw clickstream exports, full history | 107,923,388 | — | Starting count of events in all clickstream files, before any cleaning. Counted with `work/profiling/event_type_vocabulary.py`. |
+| Raw clickstream exports, full history | 107,923,388 | — | Every event in every clickstream file, before any cleaning |
+| Events after removing duplicate copies | 107,493,893 | −429,495 | Second copies of events re-delivered on 16 February 2026 (F-03) |
+| Raw order-line exports, full history | 5,310,290 | — | Every line in every order export, before any cleaning |
+| Order lines after removing duplicate copies | 5,089,479 | −220,811 | Earlier copies of lines re-exported on 5 January 2026 (F-02) |
 
-The remaining stages (order lines, rows removed or quarantined, and the
-curated tables) are added when the pipeline is built.
+The deltas are measured by profiling; the pipeline that applies them is not
+built yet. The remaining stages (quarantined rows and the curated tables) are
+added when it is.
 
 ## Findings, ranked by risk
+
+### F-02: November 2025 order lines exported twice — Severity: Critical
+
+- **What it is:** the order exports are monthly, written on the 2nd of the
+  following month. An extra export, dated 5 January 2026, repeats November
+  2025's order lines, which had already been exported on 2 December 2025.
+  Each repeated line appears exactly twice. The two copies are identical except
+  for `status` in 31,012 lines: every one of those changes goes from `pending`
+  in the earlier export to a final status in the later one (28,123 to
+  `delivered`, 1,751 to `cancelled`, 1,138 to `returned`). No line changes the
+  other way, or between two final statuses.
+- **How I detected it:** I counted rows per `(order_id, line_no)` across all
+  order exports and compared the copies column by column, with
+  `work/profiling/duplicates.py`
+  ([output](results/profiling/duplicates_history.txt)). The copies come only
+  from the exports of 2025-12-02 and 2026-01-05.
+- **Scale:** 220,811 order lines repeated (220,751 dated November 2025 and 60
+  dated 1 December 2025), 4.2% of all 5,310,290 exported lines. They cover
+  220,751 of the 220,838 order lines dated November 2025; the other 87 are in
+  the export of 2025-11-02 and appear once.
+- **Effect on the client's number:** November 2025 holds three flash sales and
+  Black Friday 2025. Measured with the analyst's revenue definition, keeping
+  every exported row inflates their revenue by 100.0% (FS2511A, FS2511B,
+  FS2511C) and by 103.8% for Black Friday: 37,039,292.46 GHS instead of
+  18,177,870.76 GHS
+  ([output](results/profiling/duplicate_effects_history.txt)). Black Friday is
+  inflated by more than double because 1,751 lines are still `pending` in the
+  earlier copy, so they count as revenue although they were later cancelled.
+- **What I did about it:** I proved the rule in the data before choosing it:
+  where a line appears in more than one export, keep the copy from the latest
+  export, because the evidence shows the later copy only ever completes a
+  `pending` status. The pipeline that applies the rule is not built yet.
+- **Residual risk:** the rule relies on later exports never being worse than
+  earlier ones, which holds for this re-export but is not guaranteed for future
+  ones. Orders from the last days of other months were never re-exported, so
+  they may still show `pending` although they have finished; I have not
+  profiled that yet.
 
 ### F-01: Event names changed with the platform move — Severity: Critical
 
@@ -55,6 +103,38 @@ curated tables) are added when the pipeline is built.
   platforms, which may differ in the same way. A future platform change could
   introduce names that no mapping covers; the planned check is meant to catch
   that.
+
+### F-03: Three days of events delivered twice — Severity: High
+
+- **What it is:** the new platform's events from 10, 11 and 12 February 2026
+  were delivered twice. The first copies arrived as normal, in the arrival
+  folders of 10 to 15 February. Second copies of all of them arrived together
+  on 16 February 2026. Each repeated event appears exactly twice, and the two
+  copies are identical in every exported column.
+- **How I detected it:** I counted rows per `event_id` on each platform and
+  compared the copies column by column, with `work/profiling/duplicates.py`
+  ([output](results/profiling/duplicates_history.txt)). The old platform has no
+  repeated `event_id`. On the new platform, the arrival folder of 2026-02-16
+  holds exactly 429,495 repeated events, the same number as the extra rows.
+- **Scale:** 429,495 events, 0.6% of the new platform's 72,585,144. Almost all
+  happened on 10 to 12 February 2026; 124 are from 9 February and 290 from
+  13 February.
+- **Effect on the client's number:** counted with every row, 10, 11 and
+  12 February 2026 show 99.8% to 100.0% more events than really happened
+  ([output](results/profiling/duplicate_effects_history.txt)). No promotion
+  falls on those days; the February 2026 flash sales are on the 19th, 22nd
+  and 25th. But promotions are compared with ordinary days, so if those days
+  are part of a comparison, the comparison doubles, and the promotions it is
+  measured against look weaker than they were.
+- **What I did about it:** I confirmed the copies are identical, so keeping one
+  copy per `event_id` loses nothing. The pipeline that applies it is not built
+  yet.
+- **Residual risk:** the rule assumes `event_id` is unique per real event. It
+  holds across the whole history apart from these copies. The two platforms
+  write ids in different formats (every old-platform id is `E` followed by
+  digits, every new-platform id is `ev` followed by digits), so an id never
+  matches across platforms; a future platform could reuse a format, which the
+  rule would not detect.
 
 ## Looked wrong, is not wrong
 
