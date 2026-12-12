@@ -1,0 +1,25 @@
+Pandas baseline run
+===================
+result:            SURVIVED
+scale:             0.025 (2.5% of the full history)
+dataset:           /home/jovyan/data/scale_0_025
+data_on_disk:      91.0 MiB in 9224 Parquet files
+limits:            2 CPUs, 2048 MiB memory, no swap
+elapsed:           34.6 s
+peak_memory:       1754 MiB (85% of the limit)
+peak_process_rss:  1820 MiB
+oom_kills:         0
+exit_code:         0
+started_utc:       2026-12-12T12:41:50Z
+python_pandas:     3.13.14 / 2.2.3
+
+How to read this
+- result: SURVIVED means the script finished and wrote baseline_report.csv.
+  KILLED - out of memory means the kernel stopped it for exceeding the
+  memory limit (exit code 137 and at least one oom_kill).
+- peak_memory: the container's highest total memory use (its cgroup peak).
+  This is the figure the memory limit enforces, so it is the one to report.
+- peak_process_rss: the script's own highest resident memory. It can differ
+  slightly from peak_memory because it counts shared pages, such as Python
+  libraries, that the kernel may charge to another container.
+- memory_samples.txt: container memory every 0.5 s since the start.

@@ -1,0 +1,5 @@
+reading 9,198 files from /home/jovyan/data/scale_0_01/clickstream
+reading 25 files from /home/jovyan/data/scale_0_01/orders
+loaded 1,074,825 events and 53,288 order lines in 23s
+wrote 74 promotions to /home/jovyan/work/results/baseline/20261212T124048Z_scale_0_01/baseline_report.csv in 24s
+process_peak_rss_mib 883
