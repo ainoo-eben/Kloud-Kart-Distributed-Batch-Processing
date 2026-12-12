@@ -17,3 +17,4 @@ output and, if it finished, its report.
 | 0.025 (2.5% of the full history) | SURVIVED | 91.0 MiB in 9224 Parquet files | 1754 MiB (85% of the limit) | 34.6 s | [20261212T124150Z_scale_0_025](20261212T124150Z_scale_0_025/summary.txt) |
 | 0.03 (3% of the full history) | KILLED - out of memory | 102.2 MiB in 9225 Parquet files | 2048 MiB (100% of the limit) | 33.6 s | [20261212T124227Z_scale_0_03](20261212T124227Z_scale_0_03/summary.txt) |
 | 0.04 (4% of the full history) | KILLED - out of memory | 124.1 MiB in 9224 Parquet files | 2048 MiB (100% of the limit) | 35.3 s | [20261212T124302Z_scale_0_04](20261212T124302Z_scale_0_04/summary.txt) |
+| 1.0 (100% of the full history) | KILLED - out of memory | 2057.1 MiB in 9255 Parquet files | 2048 MiB (100% of the limit) | 19.5 s | [20261212T125412Z_scale_1_0](20261212T125412Z_scale_1_0/summary.txt) |
