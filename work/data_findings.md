@@ -2,14 +2,18 @@
 
 ## Summary
 
-This document is in progress. I have confirmed four findings so far:
+This document is in progress. I have confirmed five findings so far:
 
+- **F-05:** for 14 months (March 2025 to April 2026), every app order was
+  recorded one hour later than it happened. Counted by the recorded time, 41
+  flash sales in that period lose 9% to 35% of their revenue, with no sign
+  that anything is wrong.
 - **F-02:** November 2025's order lines were exported twice. Left in, they
   double the revenue of every November promotion, including Black Friday 2025.
 - **F-01:** the storefront's move to a new platform on 14 July 2025 renamed two
   event types, so any count on the old names silently reports zero page views
   and zero cart adds for every promotion since then.
-- **F-04:** orders placed in the last six days before each monthly export are
+- **F-04:** orders placed in the last five days before each monthly export are
   frozen as `pending`, because the export was taken before they finished. For
   12 promotions, including Black Friday 2024, 59% to 82% of the revenue has no
   final outcome in the data.
@@ -17,7 +21,9 @@ This document is in progress. I have confirmed four findings so far:
   twice, which would double those days in any comparison with ordinary days.
 
 Finding numbers are labels in order of discovery; the list below is ranked by
-risk to the promotion decision. The profiling of the exports is not finished,
+risk to the promotion decision. F-05 ranks first because it is silent: the
+shifted times look plausible, and it lowers the revenue of 43 promotions,
+where F-02 doubles four and F-01's zeros are easy to notice. The profiling of the exports is not finished,
 so more findings will be added and the ranking may change.
 
 ## Reconciliation
@@ -34,6 +40,52 @@ built yet. The remaining stages (quarantined rows and the curated tables) are
 added when it is.
 
 ## Findings, ranked by risk
+
+### F-05: App order times shifted by one hour — Severity: Critical
+
+- **What it is:** every order is recorded twice, independently: the order
+  system writes `order_ts`, and the storefront writes a `purchase` event
+  carrying the same `order_id`. Normally the order is written 5 to 59 seconds
+  after the purchase click. For app orders placed from 1 March 2025 to
+  30 April 2026, `order_ts` is that same short delay plus exactly one hour.
+  Web and WhatsApp orders are never shifted, and app orders before and after
+  that period are not shifted either.
+- **How I detected it:** I compared `order_ts` with the time of the order's
+  purchase event for every order, after removing duplicate copies, with
+  `work/profiling/order_time_shift.py`
+  ([output](results/profiling/order_time_shift_history.txt)). Every one of the
+  2,894,210 orders has a purchase event, and the gaps fall into exactly two
+  groups: 2,169,589 orders at 5 to 59 seconds and 724,621 at 3,605 to 3,659
+  seconds, with nothing in between. All 724,621 are app orders; per order
+  month, the share of app orders shifted is 0% up to February 2025, 100% from
+  March 2025 to April 2026, and 0% from June 2026. The 42 shifted orders
+  recorded in May 2026 were placed on 30 April and pushed past midnight.
+- **Scale:** 724,621 orders, 25.0% of all orders and 58.2% of the 1,244,873
+  app orders. 43 of the 74 promotions fall in the period: 42 flash sales and
+  Black Friday 2025.
+- **Effect on the client's number:** counted by `order_ts`, app orders placed
+  in the last hour of a promotion window are recorded after it ends and drop
+  out, while orders from the quieter hour before it are pulled in. With the
+  analyst's revenue definition (cancelled lines excluded), 41 of the 42 flash
+  sales in the period lose 9.1% to 35.4% of their revenue (FS2602A loses the
+  most); FS2512C loses 1.0%, and Black Friday 2025, a 24-hour window, loses
+  1.1%. Promotions outside the period differ by 0.0% to 4.8%, from the normal
+  few-second delay at window edges. The shift also explains 1,040 lines that
+  look as if they were ordered the day before their export: all are shifted
+  app orders recorded between 00:00 and 01:00 on the 1st, whose purchase
+  happened on the last day of the previous month.
+- **What I did about it:** I will take the order time of an app order from its
+  purchase event, which the evidence shows is the true moment. I rejected
+  subtracting one hour for a fixed date range: an unshifted app order placed
+  between 00:00 and 01:00 on 1 May 2026 cannot be told apart from a shifted
+  one by its date alone. The pipeline will also count orders whose gap is
+  neither a few seconds nor about one hour, and stop if any appear. The
+  pipeline that applies this is not built yet.
+- **Residual risk:** the fix needs a purchase event for every order. That
+  holds for the whole history today; an order without one would keep its
+  recorded time, and the planned count would report it. The cause of the
+  shift is not in the data, so I cannot say whether other app timestamps,
+  outside the orders, were shifted the same way.
 
 ### F-02: November 2025 order lines exported twice — Severity: Critical
 
@@ -111,16 +163,18 @@ added when it is.
 ### F-04: Late-month orders frozen as pending — Severity: High
 
 - **What it is:** each monthly order export records the status an order had on
-  the day the export was taken. Orders placed in the last six days before an
-  export had often not finished yet, so they were exported as `pending`. Only
+  the day the export was taken. Orders placed in the last five days before an
+  export (the last five days of the month) had often not finished yet, so they were exported as `pending`. Only
   November 2025 was exported again later (F-02); every other month's late
   orders are still `pending` in the data, although they finished long ago.
 - **How I detected it:** after removing duplicate copies, I measured the share
   of pending lines by the number of days between the order date and its export
   date, with `work/profiling/pending_status.py`
-  ([output](results/profiling/pending_status_history.txt)). Orders placed 1 to
-  6 days before their export are 69.6% to 71.3% pending; orders placed 7 days
-  or more before are never pending. November 2025, the only month exported
+  ([output](results/profiling/pending_status_history.txt)). Orders placed 2 to
+  6 days before their export are 69.6% to 70.0% pending; orders placed 7 days
+  or more before are never pending. The output also shows 1,040 lines dated
+  1 day before their export (71.3% pending); these are app orders from the
+  last day of the month whose recorded time was shifted past midnight (F-05). November 2025, the only month exported
   again a month later, has no pending lines.
 - **Scale:** 554,092 order lines (10.9% of the 5,089,479 lines after removing
   duplicates), carrying 698,419,786.24 GHS (11.0% of the revenue of all lines,
