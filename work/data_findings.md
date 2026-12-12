@@ -2,7 +2,7 @@
 
 ## Summary
 
-This document is in progress. I have confirmed five findings so far:
+This document is in progress. I have confirmed six findings so far:
 
 - **F-05:** for 14 months (March 2025 to April 2026), every app order was
   recorded one hour later than it happened. Counted by the recorded time, 41
@@ -17,13 +17,19 @@ This document is in progress. I have confirmed five findings so far:
   frozen as `pending`, because the export was taken before they finished. For
   12 promotions, including Black Friday 2024, 59% to 82% of the revenue has no
   final outcome in the data.
+- **F-06:** Finance's correction list restores the promotion discount on app
+  orders of one flash sale (17 March 2026), lowering its revenue by 12.3%. Two
+  lines are listed twice and five refunds name orders that are not in the
+  exports.
 - **F-03:** three days of shopper events (10 to 12 February 2026) were delivered
   twice, which would double those days in any comparison with ordinary days.
 
 Finding numbers are labels in order of discovery; the list below is ranked by
 risk to the promotion decision. F-05 ranks first because it is silent: the
 shifted times look plausible, and it lowers the revenue of 43 promotions,
-where F-02 doubles four and F-01's zeros are easy to notice. The profiling of the exports is not finished,
+where F-02 doubles four and F-01's zeros are easy to notice. F-06 ranks above
+F-03 because it changes a promotion's revenue directly; F-03 only affects the
+ordinary days promotions are compared with. The profiling of the exports is not finished,
 so more findings will be added and the ranking may change.
 
 ## Reconciliation
@@ -34,6 +40,9 @@ so more findings will be added and the ranking may change.
 | Events after removing duplicate copies | 107,493,893 | −429,495 | Second copies of events re-delivered on 16 February 2026 (F-03) |
 | Raw order-line exports, full history | 5,310,290 | — | Every line in every order export, before any cleaning |
 | Order lines after removing duplicate copies | 5,089,479 | −220,811 | Earlier copies of lines re-exported on 5 January 2026 (F-02) |
+| Raw Finance correction rows | 1,891 | — | Every row in the correction list |
+| Corrections after removing repeated rows | 1,889 | −2 | Second copies of two lines listed twice with the same values (F-06) |
+| Corrections matched to an order line | 1,884 | −5 | Refunds whose order is in no export, to be quarantined (F-06) |
 
 The deltas are measured by profiling; the pipeline that applies them is not
 built yet. The remaining stages (quarantined rows and the curated tables) are
@@ -121,8 +130,7 @@ added when it is.
 - **Residual risk:** the rule relies on later exports never being worse than
   earlier ones, which holds for this re-export but is not guaranteed for future
   ones. Orders from the last days of other months were never re-exported, so
-  they may still show `pending` although they have finished; I have not
-  profiled that yet.
+  they still show `pending` although they have finished (F-04).
 
 ### F-01: Event names changed with the platform move — Severity: Critical
 
@@ -197,6 +205,43 @@ added when it is.
 - **Residual risk:** the estimate rests on one month. November holds Black
   Friday, so its cancellation and return rates may not represent other months.
 
+### F-06: Finance's discount corrections cover one flash sale — Severity: High
+
+- **What it is:** Finance's correction list has 1,891 rows, all raised on
+  18 September 2026. 1,886 give the reason "promo discount not recorded on app
+  orders" and set the discount a line should have had; 5 are "customer
+  complaint refund". Every discount correction found in the exports is an app
+  order line recorded with a discount of 0. Those not cancelled all belong to
+  FS2603A (17 March 2026), apart from 11 lines bought minutes before it
+  opened.
+- **How I detected it:** I matched every correction to the order lines after
+  removing duplicate copies, and compared Finance's amount with the discount
+  the promotion implies (quantity × unit price × the promotion's discount
+  percentage), with `work/profiling/corrections_check.py`
+  ([output](results/profiling/corrections_check_history.txt)).
+- **Scale:** the 1,891 rows (348,948.51 GHS) reconcile as follows:
+  - 1,884 lines found and corrected (347,582.51 GHS);
+  - 2 lines listed twice, with the same amount and reason both times
+    (230.00 GHS in the second copies);
+  - 5 refunds whose order is in no export (1,136.00 GHS).
+
+  Finance's amount equals the implied discount on all but 13 correction rows.
+  116 corrected lines are cancelled, so correcting them changes no revenue.
+- **Effect on the client's number:** with the corrections applied, FS2603A's
+  revenue (cancelled lines excluded) falls from 2,722,128.51 GHS to
+  2,386,176.44 GHS: 335,952.07 GHS, 12.3%. No other promotion changes.
+  11 corrected lines (1,087.49 GHS) were bought at 17:59, just before the sale
+  opened at 18:00. Their order time reads 19:00, shifted by F-05, which
+  suggests Finance placed lines in the sale by the shifted order time.
+- **What I did about it:** the pipeline will apply each correction once, keep
+  the uncorrected value so the before and after numbers can both be shown,
+  and quarantine the 5 refunds with the reason "order not in exports". The 11
+  lines bought before the sale are applied as Finance listed them and flagged
+  for Finance to confirm. The pipeline that applies this is not built yet.
+- **Residual risk:** the same symptom appears far beyond FS2603A; see "Could
+  not verify". The 13 rows where Finance's amount differs from the implied
+  discount are applied as listed, unexplained.
+
 ### F-03: Three days of events delivered twice — Severity: High
 
 - **What it is:** the new platform's events from 10, 11 and 12 February 2026
@@ -233,8 +278,9 @@ added when it is.
 
 | Apparent problem | Why it looks wrong | Why it is actually fine |
 |---|---|---|
-
-None recorded yet.
+| Event prices use two units: `price_ghs` on the old platform, `price_pesewas` on the new | Looks like mixed units that would distort any comparison across the platform move | Against the catalogue price, every old-platform price is exactly 1× (cedis) and every new-platform price exactly 100× (pesewas), in every month; order lines are always cedis. Dividing pesewas by 100 makes them comparable ([output](results/profiling/price_units_history.txt)) |
+| Some event prices are 0.6 to 0.9 of the catalogue price | Looks like wrong prices | They are promotion prices, in exact steps of 10%, 15%, 20%, 25%, 30% and 40% off; 99.6% of the purchase events showing a reduced price fall inside a promotion window ([output](results/profiling/price_units_history.txt)) |
+| 6,751,325 events have no product and no price | Looks like missing values | Every one is a `search`, and every `search` has neither: a search is not about one product ([output](results/profiling/price_units_history.txt)) |
 
 ## Could not verify
 
@@ -243,3 +289,16 @@ None recorded yet.
   was exported again. Whether the other pending orders were delivered,
   cancelled or returned is not in the data; the promotion figures report this
   revenue separately and estimate its outcome.
+- **Whether shoppers paid the promotion price on 46,493 lines recorded
+  without a discount.** Inside promotion windows, these lines' purchase events
+  show the promotion price, but the order line records the full price and no
+  discount. They appear in all 74 promotions, all channels and all months, and
+  the discounts they imply total 14,772,433.38 GHS (all statuses); excluding
+  cancelled lines, 0.8% to 11.3% of each promotion's revenue. Finance's list
+  (F-06) covers 1,427 of them. Lines with a recorded discount carry a promo
+  code 100% of the time, these only 11.5%, so the likely cause is that the
+  discount applies only when a code is entered while the storefront shows
+  everyone the promotion price. What customers were charged is not in the
+  data, so I do not apply these discounts; the promotion figures will show
+  them as a sensitivity range, and the question goes to Finance
+  ([output](results/profiling/corrections_check_history.txt)).
