@@ -1,7 +1,8 @@
 # Secrets: only .env.example is committed
 .env
 
-# Generated data and Iceberg warehouse (rebuilt from the generator)
+# Safety net: the generated data and the Iceberg warehouse live in the Docker
+# volumes kk-data and kk-lake, never on disk; block them if one is ever copied out
 data/
 warehouse/
 
@@ -17,6 +18,10 @@ __pycache__/
 .venv/
 .ipynb_checkpoints/
 
+# Course material kept locally for reference, not deliverables
+brief.md
+templates.md
+ADR-000-template.md
+
 # Personal Claude Code tooling, not a deliverable
 .claude/
-brief.md
