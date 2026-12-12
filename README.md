@@ -1,0 +1,105 @@
+# Kloud Kart promotion history
+
+A curated, queryable history of two years of Kloud Kart storefront activity
+(1 October 2024 to 30 September 2026), built to answer one business question
+with evidence: did the flash sales and Black Friday promotions pay for
+themselves? I also measure whether this workload needs distributed processing
+at today's volume and at three times that volume.
+
+## The problem
+
+Kloud Kart's leadership must set next quarter's promotion budget. Marketing
+says flash sales pay for themselves; Finance says the discounts cost more than
+they bring in. The analyst's report script works on a few months of data but
+runs out of memory on the full history, so there is no evidence either way.
+Two fixes have been suggested, renting a cluster or buying a bigger laptop,
+and neither has been tested.
+
+This project delivers:
+
+- a cleaned, reconciled history of every shopper event and order line, stored
+  as Apache Iceberg tables and queryable with SQL;
+- promotion performance (views, cart adds, purchases, orders and net revenue)
+  compared with the same window on comparable ordinary days;
+- Finance's corrections applied, with the numbers before and after each
+  correction available for audit;
+- measured answers on rebuild time (target: full history in under 20 minutes,
+  one month in under 3 minutes) and on whether distributed processing is
+  justified.
+
+## Deliverables
+
+Listed in the recommended reading order.
+
+| Deliverable | Location | Status |
+|---|---|---|
+| Data findings and row reconciliation | `work/data_findings.md` | Not started |
+| Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | `work/jobs/` | Not started |
+| Decision records (4 to 6) | `work/decisions/` | Not started |
+| Measurement report | `work/runtime_report.md` | Not started |
+| Memo to the client | `work/client_memo.md` | Not started |
+| Improvement beyond the brief | `work/improvement.md` | Not started |
+| Recovery runbook | `work/runbooks/recovery.md` | Not started |
+| Incident post-mortems | `work/postmortems/` | Not started |
+
+## Prerequisites
+
+- Docker Desktop, or Docker Engine with Compose v2.
+- About 8 GB of free RAM and 12 GB of free disk (the image is about 7 GB; the
+  full history is a few GB).
+- The cohort name issued for this lab. It seeds the generated history, so the
+  same cohort always produces the same data.
+
+## Setup
+
+Copy the environment file, then set `COHORT` and a `JUPYTER_TOKEN` of your own
+in `.env`. Never commit `.env`.
+
+```bash
+# bash
+cp .env.example .env
+```
+
+```powershell
+# PowerShell
+Copy-Item .env.example .env
+```
+
+Start the environment (the same command in both shells):
+
+```bash
+docker compose up -d
+docker compose ps    # iceberg-jar should show "exited (0)", spark "running"
+```
+
+Generating the history, running the Pandas baseline and opening the Spark
+history server are described in
+[resources_readme.md](resources_readme.md).
+
+## Repository layout
+
+| Path | What it holds |
+|---|---|
+| `docker-compose.yml`, `spark-defaults.conf`, `.env.example` | The provided lab environment, unmodified |
+| `generate_history.py` | The provided history generator, unmodified |
+| `analyst_promo_report.py` | The analyst's Pandas script, unmodified (the baseline) |
+| `resources_readme.md` | The provided resources README, unmodified |
+| `work/` | Everything I produce: code, decision records, reports and runbooks. It is mounted into the container at `/home/jovyan/work`. |
+
+The generated exports and the Iceberg warehouse are not in this repository.
+They live in the Docker volumes `kk-data` and `kk-lake`, because a folder
+shared between Windows and a container is slow for thousands of small files
+and that slowness would distort every measurement.
+
+## Conventions
+
+- **File names:** `snake_case`, except decision records, which follow the
+  required house format `ADR-NNN-short-slug.md`.
+- **Headings:** sentence case.
+- **Voice:** first person ("I"), in every document.
+- **Commits:** Conventional Commits, `type(scope): summary`, one logical change
+  per commit.
+- **Raw exports:** read-only evidence. Nothing the generator wrote is ever
+  modified, moved or deleted.
+- **Measurements:** taken only inside the provided containers with their
+  limits unchanged (Spark: 4 CPUs and 6 GB; Pandas baseline: 2 CPUs and 2 GB).
