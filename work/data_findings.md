@@ -2,7 +2,7 @@
 
 ## Summary
 
-This document is in progress. I have confirmed seven findings so far:
+This document is in progress. I have confirmed eight findings so far:
 
 - **F-05:** for 14 months (March 2025 to April 2026), every app order was
   recorded one hour later than it happened. Counted by the recorded time, 41
@@ -23,6 +23,9 @@ This document is in progress. I have confirmed seven findings so far:
   exports.
 - **F-03:** three days of shopper events (10 to 12 February 2026) were delivered
   twice, which would double those days in any comparison with ordinary days.
+- **F-08:** the shop recorded no orders and no shopper events for 48 hours
+  during the platform move (12 and 13 July 2025). Counted as ordinary days,
+  those two empty days would make every promotion look better.
 - **F-07:** customers are identified in different forms across sources: an
   anonymous shopper is empty on the old platform and `0` on the new one, and
   order exports switched from `123` to `C0000123`. Today's report does not use
@@ -279,6 +282,41 @@ added when it is.
   matches across platforms; a future platform could reuse a format, which the
   rule would not detect.
 
+### F-08: No trading for two days during the platform move — Severity: Medium
+
+- **What it is:** around the move to the new storefront, the data hold no
+  orders and no shopper events for two whole days. The last order before the
+  gap is at 23:58 on Friday 11 July 2025 and the next at 23:59 on Sunday
+  13 July; shopper events stop at 00:35 on 12 July and resume at 23:16 on
+  13 July. The order system and the storefront record independently, and both
+  are silent.
+- **How I detected it:** the first and last event of each platform showed the
+  gap in `work/profiling/time_zones.py`
+  ([output](results/profiling/time_zones_history.txt)). I then counted events
+  and orders per hour from 11 to 15 July 2025 and per day for July 2025, and
+  listed every gap of more than one hour across the whole history, with
+  `work/profiling/dark_days.py`
+  ([output](results/profiling/dark_days_history.txt)). Orders are placed at
+  their true time, taken from the purchase event; every order has one.
+- **Scale:** one gap in two years: 48.0 hours without orders and 46.7 hours
+  without events. No other gap in either source is longer than one hour. The
+  days either side are normal: 5,921 orders on 11 July (a flash-sale day) and
+  3,345 on Monday 14 July. On the next two weekends, a Saturday and Sunday
+  together had 6,777 and 6,932 orders.
+- **Effect on the client's number:** no promotion falls in the gap. But
+  promotions are compared with ordinary days, and 12 and 13 July hold 0 and
+  1 orders. Counted as ordinary days, they lower the baseline, so a
+  promotion compared with them looks better than it was. The effect depends
+  on the baseline definition, which is not decided yet.
+- **What I did about it:** I will leave 12 and 13 July 2025 out of the
+  ordinary days, and list them as excluded beside the promotion figures. The
+  pipeline will also report any day with no orders, so a future outage cannot
+  enter the baseline unnoticed. The decision on comparable ordinary days will
+  be recorded in an ADR; the pipeline that applies it is not built yet.
+- **Residual risk:** see "Could not verify": whether customers could not
+  shop, or both systems failed to record. Either way the two days are not
+  ordinary.
+
 ### F-07: Customer identity written differently across sources — Severity: Medium
 
 - **What it is:** two sources write the same customer facts in different
@@ -348,3 +386,9 @@ added when it is.
   data, so I do not apply these discounts; the promotion figures will show
   them as a sensitivity range, and the question goes to Finance
   ([output](results/profiling/corrections_check_history.txt)).
+- **Whether the shop was closed on 12 and 13 July 2025 (F-08).** Both the
+  order system and the storefront are silent for the same 48 hours, which
+  points to the shop being offline during the platform move rather than lost
+  records. The data cannot show what customers saw, so I cannot rule out that
+  both systems failed while customers still shopped
+  ([output](results/profiling/dark_days_history.txt)).
