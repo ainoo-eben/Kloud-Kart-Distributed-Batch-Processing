@@ -16,14 +16,13 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession, Window
+from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
+import cleaning  # noqa: E402
 import raw_sources  # noqa: E402
-
-COMMON = ["order_id", "line_no", "product_id", "quantity", "unit_price_ghs", "discount_ghs",
-          "order_ts", "status", "export_date"]
+from promotion_windows import lines_in_promotion_windows  # noqa: E402
 
 
 def main() -> None:
@@ -32,29 +31,18 @@ def main() -> None:
              .config("spark.sql.session.timeZone", "UTC").getOrCreate())
     spark.sparkContext.setLogLevel("ERROR")
 
-    lines = (raw_sources.orders_v1(spark, dataset).select(*COMMON)
-             .unionByName(raw_sources.orders_v2(spark, dataset).select(*COMMON)))
-    latest_first = Window.partitionBy("order_id", "line_no").orderBy(F.col("export_date").desc())
-    deduplicated = (lines.withColumn("copy_rank", F.row_number().over(latest_first))
-                    .filter("copy_rank = 1").drop("copy_rank"))
-
-    categories = raw_sources.products(spark, dataset).select("product_id", "category")
-    promos = (raw_sources.promotions(spark, dataset)
-              .filter(F.date_format("starts_at_local", "yyyy-MM") == "2025-11")
-              .select("promo_code", F.col("category").alias("promo_category"),
-                      "starts_at_local", "ends_at_local"))
+    lines = cleaning.combined_order_lines(spark, dataset)
+    deduplicated = cleaning.latest_order_lines(lines)
+    products = raw_sources.products(spark, dataset)
+    promos = raw_sources.promotions(spark, dataset).filter(
+        F.date_format("starts_at_local", "yyyy-MM") == "2025-11")
 
     def promo_revenue(frame, label):
-        in_window = (frame.join(categories, "product_id", "left")
-                     .join(promos, (F.col("order_ts") >= F.col("starts_at_local"))
-                           & (F.col("order_ts") < F.col("ends_at_local")))
-                     .filter(F.col("status") != "cancelled")
-                     .filter((F.col("promo_category") == "ALL")
-                             | (F.col("category") == F.col("promo_category"))))
-        return in_window.groupBy("promo_code").agg(
+        in_window = lines_in_promotion_windows(frame, products, promos).filter(
+            F.col("status") != "cancelled")
+        return in_window.groupBy(F.col("promotion_code").alias("promo_code")).agg(
             F.count(F.lit(1)).alias(f"lines_{label}"),
-            F.round(F.sum(F.col("quantity") * F.col("unit_price_ghs") - F.col("discount_ghs")), 2)
-            .alias(f"revenue_{label}"))
+            F.round(F.sum(cleaning.line_revenue_ghs()), 2).alias(f"revenue_{label}"))
 
     print("\n=== November 2025 promotions: revenue in the window, all rows vs deduplicated")
     effect = (promo_revenue(lines, "all_rows").join(promo_revenue(deduplicated, "deduplicated"), "promo_code")
