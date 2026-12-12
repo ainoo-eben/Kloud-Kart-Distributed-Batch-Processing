@@ -1,0 +1,12 @@
+run_id                 20261212T120234Z_dev
+dataset                /home/jovyan/data/dev
+files_on_disk_bytes    83557186
+memory_limit_bytes     2147483648
+cpu_limit              200000 100000
+python                 Python 3.13.14
+pandas                 2.2.3
+exit_code              0
+elapsed_s              30.5
+cgroup_peak_mib        1470
+process_peak_rss_mib   1536.4
+oom_kills_during_run   0
