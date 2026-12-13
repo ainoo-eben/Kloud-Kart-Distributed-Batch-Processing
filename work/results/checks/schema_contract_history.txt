@@ -1,0 +1,111 @@
+  ok   every order export is in exactly one variant (25)
+
+clickstream, old platform: 11 folder(s)
+  ok   rows: spark 35,338,244 = footers 35,338,244
+  ok   event_id: nulls spark 0 = footers 0
+  ok   session_id: nulls spark 0 = footers 0
+  ok   customer_id: nulls spark 11,048,623 = footers 11048623
+  ok   product_id: nulls spark 2,210,237 = footers 2210237
+  ok   event_type: nulls spark 0 = footers 0
+  ok   event_ts: nulls spark 0 = footers 0
+  ok   price_ghs: nulls spark 2,210,237 = footers 2210237
+  ok   device: nulls spark 0 = footers 0
+  ok   city: nulls spark 0 = footers 0
+  ok   referrer: nulls spark 0 = footers 0
+  ok   order_id: nulls spark 33,665,755 = footers 33665755
+  ok   year (partition): no nulls
+  ok   month (partition): no nulls
+  ok   event_ts min: 2024-09-30 23:19:26.000000 = 2024-09-30 23:19:26.000000
+  ok   event_ts max: 2025-07-12 00:35:57.000000 = 2025-07-12 00:35:57.000000
+
+clickstream, new platform: 448 folder(s)
+  ok   rows: spark 72,585,144 = footers 72,585,144
+  ok   event_id: nulls spark 0 = footers 0
+  ok   session_id: nulls spark 0 = footers 0
+  ok   customer_id: nulls spark 0 = footers 0
+  ok   product_id: nulls spark 4,541,088 = footers 4541088
+  ok   event_type: nulls spark 0 = footers 0
+  ok   event_ts: nulls spark 0 = footers 0
+  ok   price_pesewas: nulls spark 4,541,088 = footers 4541088
+  ok   device: nulls spark 0 = footers 0
+  ok   city: nulls spark 0 = footers 0
+  ok   referrer: nulls spark 0 = footers 0
+  ok   order_id: nulls spark 69,147,743 = footers 69147743
+  ok   app_version: nulls spark 32,835,744 = footers 32835744
+  ok   ingest_date (partition): no nulls
+  ok   event_ts min: 2025-07-13 23:16:45.000000 = 2025-07-13 23:16:45.000000
+  ok   event_ts max: 2026-10-01 00:25:20.000000 = 2026-10-01 00:25:20.000000
+
+orders v1 (customer_id number): 9 folder(s)
+  ok   rows: spark 1,594,772 = footers 1,594,772
+  ok   order_id: nulls spark 0 = footers 0
+  ok   line_no: nulls spark 0 = footers 0
+  ok   customer_id: nulls spark 0 = footers 0
+  ok   product_id: nulls spark 0 = footers 0
+  ok   quantity: nulls spark 0 = footers 0
+  ok   unit_price_ghs: nulls spark 0 = footers 0
+  ok   discount_ghs: nulls spark 0 = footers 0
+  ok   promo_code: nulls spark 1,494,195 = footers 1494195
+  ok   order_ts: nulls spark 0 = footers 0
+  ok   channel: nulls spark 0 = footers 0
+  ok   city: nulls spark 0 = footers 0
+  ok   status: nulls spark 0 = footers 0
+  ok   exported_at: nulls spark 0 = footers 0
+  ok   export_date (partition): no nulls
+  ok   order_ts min: 2024-10-01 00:01:57.000000 = 2024-10-01 00:01:57.000000
+  ok   order_ts max: 2025-07-01 00:58:31.000000 = 2025-07-01 00:58:31.000000
+
+orders v2 (customer_id text): 16 folder(s)
+  ok   rows: spark 3,715,518 = footers 3,715,518
+  ok   order_id: nulls spark 0 = footers 0
+  ok   line_no: nulls spark 0 = footers 0
+  ok   customer_id: nulls spark 0 = footers 0
+  ok   product_id: nulls spark 0 = footers 0
+  ok   quantity: nulls spark 0 = footers 0
+  ok   unit_price_ghs: nulls spark 0 = footers 0
+  ok   discount_ghs: nulls spark 0 = footers 0
+  ok   promo_code: nulls spark 3,462,819 = footers 3462819
+  ok   order_ts: nulls spark 0 = footers 0
+  ok   channel: nulls spark 0 = footers 0
+  ok   city: nulls spark 0 = footers 0
+  ok   status: nulls spark 0 = footers 0
+  ok   exported_at: nulls spark 0 = footers 0
+  ok   export_date (partition): no nulls
+  ok   order_ts min: 2025-07-01 00:03:39.000000 = 2025-07-01 00:03:39.000000
+  ok   order_ts max: 2026-09-30 23:59:42.000000 = 2026-09-30 23:59:42.000000
+
+products: 1 folder(s)
+  ok   rows: spark 1,200 = footers 1,200
+  ok   product_id: nulls spark 0 = footers 0
+  ok   product_name: nulls spark 0 = footers 0
+  ok   category: nulls spark 0 = footers 0
+  ok   subcategory: nulls spark 0 = footers 0
+  ok   brand: nulls spark 0 = footers 0
+  ok   list_price_ghs: nulls spark 0 = footers 0
+  ok   launched_on: nulls spark 0 = footers 0
+
+promotions.csv
+  ok   rows: spark 74 = text 74
+  ok   promo_code: nulls spark 0 = empty in text 0
+  ok   promo_name: nulls spark 0 = empty in text 0
+  ok   category: nulls spark 0 = empty in text 0
+  ok   hero_product_id: nulls spark 0 = empty in text 0
+  ok   discount_pct: nulls spark 0 = empty in text 0
+  ok   starts_at_local: nulls spark 0 = empty in text 0
+  ok   ends_at_local: nulls spark 0 = empty in text 0
+
+finance_corrections.csv
+  ok   rows: spark 1,891 = text 1,891
+  ok   order_id: nulls spark 0 = empty in text 0
+  ok   line_no: nulls spark 0 = empty in text 0
+  ok   correct_discount_ghs: nulls spark 0 = empty in text 0
+  ok   reason: nulls spark 0 = empty in text 0
+  ok   raised_on: nulls spark 0 = empty in text 0
+
+Wrong schema 1: new-platform files read with the old-platform schema
+  no error raised; price_ghs is null in 153,323 of 153,323 rows (silent)
+
+Wrong schema 2: text customer_id read as a number
+  error raised (loud): Py4JJavaError: An error occurred while calling o904.collectToPython.
+
+SCHEMA CONTRACT CHECK PASSED
