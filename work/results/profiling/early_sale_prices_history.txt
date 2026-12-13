@@ -1,0 +1,264 @@
+dataset history: shopper events in each promotion's category, from 120 minutes before its start to 120 after its end
+
+=== 1. share of events showing the promotion price, by side of the window
++------+-----------+-------+--------------+-----+
+|side  |event_type |events |at_promo_price|share|
++------+-----------+-------+--------------+-----+
+|after |add_to_cart|41305  |17091         |41.38|
+|after |purchase   |11512  |0             |0.0  |
+|after |view       |372232 |193683        |52.03|
+|before|add_to_cart|62017  |30805         |49.67|
+|before|purchase   |16245  |1514          |9.32 |
+|before|view       |416034 |189053        |45.44|
+|inside|add_to_cart|761842 |738144        |96.89|
+|inside|purchase   |372519 |360250        |96.71|
+|inside|view       |5548101|5387285       |97.1 |
++------+-----------+-------+--------------+-----+
+
+=== 1b. events at the promotion price outside the window, by minutes from it
++-----------------------+------+--------------+-----+
+|minutes from the window|events|at_promo_price|share|
++-----------------------+------+--------------+-----+
+|-120 to -60 min        |134052|0             |0.0  |
+|-60 to -30 min         |87958 |18533         |21.07|
+|-30 to -15 min         |104353|69580         |66.68|
+|-15 to -10 min         |49672 |38127         |76.76|
+|-10 to -5 min          |56189 |44611         |79.39|
+|-5 to +0 min           |62072 |50521         |81.39|
+|+0 to +5 min           |128780|119869        |93.08|
+|+5 to +10 min          |61260 |51609         |84.25|
+|+10 to +15 min         |32266 |22343         |69.25|
+|+15 to +30 min         |45979 |15451         |33.6 |
+|+30 to +60 min         |61173 |1447          |2.37 |
+|+60 to +120 min        |95591 |55            |0.06 |
++-----------------------+------+--------------+-----+
+
+=== 1c. per promotion: the earliest event at its price before the start, and the latest after the end
++------+----------+--------------+--------------+------------+
+|side  |promotions|fewest_minutes|median_minutes|most_minutes|
++------+----------+--------------+--------------+------------+
+|after |74        |21.4          |37.3          |77.5        |
+|before|74        |43.9          |47.5          |49.9        |
++------+----------+--------------+--------------+------------+
+
++----------+------+------+-------------------+
+|promo_code|side  |events|minutes_from_window|
++----------+------+------+-------------------+
+|BLACKFRI24|after |519   |21.4               |
+|BLACKFRI25|after |822   |32.3               |
+|FS2410A   |after |2040  |29.8               |
+|FS2410B   |after |635   |27.4               |
+|FS2410C   |after |2113  |44.3               |
+|FS2411A   |after |2025  |30.8               |
+|FS2411B   |after |2415  |30.1               |
+|FS2411C   |after |2094  |46.5               |
+|FS2412A   |after |3487  |53.9               |
+|FS2412B   |after |1108  |33.0               |
+|FS2412C   |after |3150  |41.3               |
+|FS2501A   |after |1981  |36.0               |
+|FS2501B   |after |2416  |37.4               |
+|FS2501C   |after |2409  |37.3               |
+|FS2502A   |after |2186  |33.3               |
+|FS2502B   |after |751   |36.5               |
+|FS2502C   |after |2763  |61.6               |
+|FS2503A   |after |1968  |30.5               |
+|FS2503B   |after |930   |30.7               |
+|FS2503C   |after |3285  |44.2               |
+|FS2504A   |after |2269  |27.7               |
+|FS2504B   |after |2613  |36.5               |
+|FS2504C   |after |3262  |40.8               |
+|FS2505A   |after |2471  |34.0               |
+|FS2505B   |after |2256  |61.6               |
+|FS2505C   |after |2794  |35.2               |
+|FS2506A   |after |2488  |40.7               |
+|FS2506B   |after |3103  |40.6               |
+|FS2506C   |after |2010  |29.4               |
+|FS2507A   |after |3219  |38.5               |
+|FS2507B   |after |2815  |47.1               |
+|FS2507C   |after |3011  |77.5               |
+|FS2508A   |after |2927  |39.8               |
+|FS2508B   |after |3304  |42.0               |
+|FS2508C   |after |1090  |32.2               |
+|FS2509A   |after |2250  |38.5               |
+|FS2509B   |after |2671  |36.0               |
+|FS2509C   |after |2623  |32.9               |
+|FS2510A   |after |3111  |45.6               |
+|FS2510B   |after |3065  |36.6               |
+|FS2510C   |after |3311  |24.2               |
+|FS2511A   |after |2569  |44.0               |
+|FS2511B   |after |3016  |51.2               |
+|FS2511C   |after |3066  |41.3               |
+|FS2512A   |after |4806  |72.6               |
+|FS2512B   |after |4585  |32.4               |
+|FS2512C   |after |2986  |31.8               |
+|FS2601A   |after |2288  |45.0               |
+|FS2601B   |after |2682  |29.6               |
+|FS2601C   |after |3077  |61.7               |
+|FS2602A   |after |3320  |37.6               |
+|FS2602B   |after |2929  |49.7               |
+|FS2602C   |after |3504  |35.7               |
+|FS2603A   |after |3573  |29.9               |
+|FS2603B   |after |4156  |40.4               |
+|FS2603C   |after |3201  |44.9               |
+|FS2604A   |after |3898  |39.2               |
+|FS2604B   |after |3474  |32.5               |
+|FS2604C   |after |3796  |39.0               |
+|FS2605A   |after |3839  |71.2               |
+|FS2605B   |after |3722  |29.6               |
+|FS2605C   |after |3095  |48.1               |
+|FS2606A   |after |3764  |37.0               |
+|FS2606B   |after |3181  |36.6               |
+|FS2606C   |after |3457  |35.4               |
+|FS2607A   |after |3922  |43.3               |
+|FS2607B   |after |2724  |30.2               |
+|FS2607C   |after |4048  |31.3               |
+|FS2608A   |after |3858  |40.4               |
+|FS2608B   |after |3651  |37.0               |
+|FS2608C   |after |3439  |52.6               |
+|FS2609A   |after |4218  |43.3               |
+|FS2609B   |after |4054  |42.9               |
+|FS2609C   |after |3116  |36.5               |
+|BLACKFRI24|before|539   |46.4               |
+|BLACKFRI25|before|708   |44.6               |
+|FS2410A   |before|2162  |47.5               |
+|FS2410B   |before|908   |46.0               |
+|FS2410C   |before|2290  |47.7               |
+|FS2411A   |before|2116  |48.7               |
+|FS2411B   |before|2005  |45.0               |
+|FS2411C   |before|2290  |46.3               |
+|FS2412A   |before|3511  |48.1               |
+|FS2412B   |before|1619  |48.4               |
+|FS2412C   |before|3541  |46.7               |
+|FS2501A   |before|1897  |49.2               |
+|FS2501B   |before|2561  |48.0               |
+|FS2501C   |before|2249  |49.1               |
+|FS2502A   |before|2096  |48.3               |
+|FS2502B   |before|1190  |44.3               |
+|FS2502C   |before|2925  |47.6               |
+|FS2503A   |before|2116  |48.8               |
+|FS2503B   |before|1294  |44.9               |
+|FS2503C   |before|3199  |49.6               |
+|FS2504A   |before|2541  |48.9               |
+|FS2504B   |before|2865  |47.3               |
+|FS2504C   |before|3222  |46.8               |
+|FS2505A   |before|2797  |47.6               |
+|FS2505B   |before|2675  |47.9               |
+|FS2505C   |before|2548  |48.2               |
+|FS2506A   |before|2648  |46.2               |
+|FS2506B   |before|3230  |46.6               |
+|FS2506C   |before|2216  |47.5               |
+|FS2507A   |before|3713  |47.2               |
+|FS2507B   |before|2814  |47.4               |
+|FS2507C   |before|3230  |48.7               |
+|FS2508A   |before|2703  |43.9               |
+|FS2508B   |before|3181  |46.9               |
+|FS2508C   |before|1571  |45.4               |
+|FS2509A   |before|2729  |48.8               |
+|FS2509B   |before|3329  |49.1               |
+|FS2509C   |before|2824  |48.9               |
+|FS2510A   |before|2895  |47.9               |
+|FS2510B   |before|3219  |46.8               |
+|FS2510C   |before|3372  |46.8               |
+|FS2511A   |before|2621  |48.7               |
+|FS2511B   |before|2989  |48.0               |
+|FS2511C   |before|3334  |48.1               |
+|FS2512A   |before|5325  |46.0               |
+|FS2512B   |before|4829  |45.8               |
+|FS2512C   |before|3043  |46.8               |
+|FS2601A   |before|2449  |46.7               |
+|FS2601B   |before|3260  |46.4               |
+|FS2601C   |before|3060  |47.1               |
+|FS2602A   |before|3132  |48.4               |
+|FS2602B   |before|3103  |46.2               |
+|FS2602C   |before|3459  |49.1               |
+|FS2603A   |before|3518  |49.6               |
+|FS2603B   |before|4128  |48.4               |
+|FS2603C   |before|3384  |47.8               |
+|FS2604A   |before|3652  |48.8               |
+|FS2604B   |before|3445  |45.8               |
+|FS2604C   |before|4188  |46.3               |
+|FS2605A   |before|3543  |49.9               |
+|FS2605B   |before|4214  |47.6               |
+|FS2605C   |before|3167  |48.3               |
+|FS2606A   |before|3643  |49.1               |
+|FS2606B   |before|3141  |47.8               |
+|FS2606C   |before|3796  |47.1               |
+|FS2607A   |before|3982  |48.0               |
+|FS2607B   |before|3042  |45.7               |
+|FS2607C   |before|3946  |47.0               |
+|FS2608A   |before|4176  |48.0               |
+|FS2608B   |before|4182  |49.1               |
+|FS2608C   |before|3613  |47.0               |
+|FS2609A   |before|4407  |46.4               |
+|FS2609B   |before|4753  |46.9               |
+|FS2609C   |before|3310  |46.9               |
++----------+------+------+-------------------+
+
+=== 2. events at the promotion price outside the window, by platform and device
++------+--------+----------+-----+
+|side  |platform|device    |count|
++------+--------+----------+-----+
+|after |new     |android   |64004|
+|after |new     |desktop   |24246|
+|after |new     |ios       |16439|
+|after |new     |mobile_web|35499|
+|after |old     |android   |32704|
+|after |old     |desktop   |11392|
+|after |old     |ios       |8740 |
+|after |old     |mobile_web|17750|
+|before|new     |android   |49469|
+|before|new     |desktop   |27561|
+|before|new     |ios       |13915|
+|before|new     |mobile_web|55420|
+|before|old     |android   |25666|
+|before|old     |desktop   |14155|
+|before|old     |ios       |7074 |
+|before|old     |mobile_web|28112|
++------+--------+----------+-----+
+
+for comparison, all events outside the window, by platform and device
++------+--------+----------+------+
+|side  |platform|device    |count |
++------+--------+----------+------+
+|after |new     |android   |121453|
+|after |new     |desktop   |47330 |
+|after |new     |ios       |32399 |
+|after |new     |mobile_web|73382 |
+|after |old     |android   |66847 |
+|after |old     |desktop   |25191 |
+|after |old     |ios       |18251 |
+|after |old     |mobile_web|40196 |
+|before|new     |android   |120891|
+|before|new     |desktop   |56321 |
+|before|new     |ios       |32396 |
+|before|new     |mobile_web|101087|
+|before|old     |android   |72277 |
+|before|old     |desktop   |33109 |
+|before|old     |ios       |19772 |
+|before|old     |mobile_web|58443 |
++------+--------+----------+------+
+
+=== 3. retail lines bought at the promotion price outside the window
++------+----------+------+-------------+----------+--------------+-----------------+----------------------+----------------+-----------------+
+|side  |promotions|orders|window_orders|revenue   |window_revenue|promo_price_lines|with_discount_recorded|orders_share_pct|revenue_share_pct|
++------+----------+------+-------------+----------+--------------+-----------------+----------------------+----------------+-----------------+
+|after |0         |0     |211069       |NULL      |315345557.67  |0                |0                     |0.0             |NULL             |
+|before|74        |1035  |211069       |1552696.10|315345557.67  |1921             |1620                  |0.49            |0.492            |
++------+----------+------+-------------+----------+--------------+-----------------+----------------------+----------------+-----------------+
+
+largest share of a promotion's window revenue bought at its price outside the window:
++----------+------+------+-----------------+-------------------------------+-----------------+
+|promo_code|side  |orders|promo_price_lines|promo_price_lines_with_discount|revenue_share_pct|
++----------+------+------+-----------------+-------------------------------+-----------------+
+|FS2505A   |before|19    |37               |29                             |1.25             |
+|FS2505B   |before|14    |27               |20                             |1.23             |
+|FS2602A   |before|23    |43               |36                             |1.22             |
+|FS2504A   |before|14    |30               |25                             |1.12             |
+|FS2511A   |before|16    |34               |31                             |1.09             |
+|FS2509B   |before|20    |38               |34                             |1.07             |
+|FS2606C   |before|17    |36               |30                             |1.04             |
+|FS2607B   |before|22    |40               |37                             |1.01             |
+|FS2411C   |before|6     |10               |8                              |1.01             |
+|FS2502B   |before|11    |15               |12                             |0.97             |
++----------+------+------+-----------------+-------------------------------+-----------------+
+only showing top 10 rows

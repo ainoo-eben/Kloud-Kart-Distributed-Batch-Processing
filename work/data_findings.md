@@ -2,7 +2,7 @@
 
 ## Summary
 
-I profiled every raw export of the full history and confirmed nine findings:
+I profiled every raw export of the full history and confirmed ten findings:
 
 - **F-05:** for 14 months (March 2025 to April 2026), every app order was
   recorded one hour later than it happened. Counted by the recorded time, 41
@@ -34,6 +34,10 @@ I profiled every raw export of the full history and confirmed nine findings:
   anonymous shopper is empty on the old platform and `0` on the new one, and
   order exports switched from `123` to `C0000123`. Today's report does not use
   customers, but any count of customers would be wrong without aligning them.
+- **F-10:** every promotion's price goes live 44 to 50 minutes before its
+  advertised start, and shoppers are charged it. The early sales are 0.49% of
+  the promotions' orders and revenue, too few to change any result, but the
+  discount is given before the time Kloud Kart announced.
 
 Finding numbers are labels in order of discovery; the list below is ranked by
 risk to the promotion decision. F-05 ranks first because it is silent: the
@@ -41,7 +45,8 @@ shifted times look plausible, and it lowers the revenue of 43 promotions,
 where F-02 doubles four and F-01's zeros are easy to notice. F-09 ranks above
 F-06 because it shapes every promotion's revenue, where F-06 changes one.
 F-06 ranks above F-03 because it changes a promotion's revenue directly; F-03
-only affects the ordinary days promotions are compared with. The pipeline
+only affects the ordinary days promotions are compared with. F-10 ranks last
+because it cannot change any promotion's result. The pipeline
 applies every rule below: events, order lines and Finance's corrections in the
 curated tables, and F-04, F-08 and F-09 in the promotion table,
 `lake.marts.promotion_performance`.
@@ -486,6 +491,45 @@ promotion; it changes only the ordinary days they are compared with.
 - **Residual risk:** I assume `0` is never a real customer; no order, and no
   purchase event, has customer `0` or an empty customer, which supports it.
 
+### F-10: Promotion prices go live before the advertised start — Severity: Low
+
+- **What it is:** every promotion's price appears on its category's products
+  before the calendar's start time and is charged at checkout. It ramps up
+  from about 50 minutes before the start: none of the events more than an hour
+  before show it, 21% between 60 and 30 minutes before, 67% between 30 and 15,
+  and about 80% in the last 10 minutes. After the end, product pages and
+  carts still show the promotion price for 21 to 78 minutes (median 37), but
+  no purchase is charged it.
+- **How I detected it:** profiling found 25% off Fashion showing from at least
+  17:50 for FS2603A's 18:00 start, and Finance's list holds 12 lines bought
+  minutes before a promotion opened. I then compared every event's price with
+  its promotion's price from two hours before each promotion to two hours
+  after it, by minute, platform and device, and matched the retail lines
+  bought outside the window to their purchase events' prices
+  ([script](profiling/early_sale_prices.py), [output](results/profiling/early_sale_prices_history.txt)).
+  - All 74 promotions show it, starting 44 to 50 minutes early (median 47.5).
+  - It is the shop, not one app: both platforms and all four devices show the
+    promotion price on 36% to 55% of their events in the two hours before a
+    start.
+  - Before the start, 9.3% of purchase events are at the promotion price, and
+    1,620 of the 1,921 retail lines bought at it (84%) have the discount
+    recorded. After the end, none of the 11,512 purchase events is.
+- **Scale:** 1,035 retail orders and 1,552,696.10 GHS of retail revenue bought
+  at a promotion's price before its start: 0.49% of the promotions' window
+  orders and revenue, at most 1.25% of any one promotion's (FS2505A).
+- **Effect on the client's number:** the promotion table counts the window the
+  calendar sets, so these early sales are left out of the promotion and
+  slightly understate it. At most 1.25% of a promotion's revenue against a
+  margin of error of ±29.7%, they cannot change a verdict. The cost is
+  elsewhere: the discount is given for 44 to 50 minutes before the time
+  Kloud Kart advertised.
+- **What I did about it:** the table keeps the calendar's window, which is
+  what the promotions promised and what the comparison days are matched on,
+  and this finding records what that leaves out. The 12 lines Finance listed
+  as bought before a promotion opened are part of this effect.
+- **Residual risk:** see "Could not verify": whether the early start is
+  intended.
+
 ## Looked wrong, is not wrong
 
 | Apparent problem | Why it looks wrong | Why it is actually fine |
@@ -533,3 +577,9 @@ promotion; it changes only the ordinary days they are compared with.
   records. The data cannot show what customers saw, so I cannot rule out that
   both systems failed while customers still shopped
   ([output](results/profiling/dark_days_history.txt)).
+- **Whether promotion prices are meant to go live early (F-10).** Every
+  promotion's price is shown and charged from 44 to 50 minutes before its
+  advertised start. Whether that is intended, for example prices published
+  ahead so pages are ready at the start, or a scheduling fault that gives the
+  discount away early, is not in the data; the question goes to Nana
+  ([output](results/profiling/early_sale_prices_history.txt)).
