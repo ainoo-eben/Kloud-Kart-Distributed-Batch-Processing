@@ -112,6 +112,11 @@ def open_session(run: Run) -> SparkSession:
     return spark
 
 
+def stamp(spark: SparkSession, run: Run) -> None:
+    """Make every Iceberg commit from now on carry this run's id (for a reused session)."""
+    spark.conf.set("spark.sql.iceberg.snapshot-property.run_id", run.run_id)
+
+
 def start(job: str, usage: str, monthly: bool = True) -> tuple[SparkSession, Run]:
     """For a job run on its own: parse its arguments and open its session."""
     run = parse(job, usage, monthly)

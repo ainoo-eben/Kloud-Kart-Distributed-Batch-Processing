@@ -13,6 +13,8 @@ its own branch and publishes only after it reconciles (ADR-002). If any job
 stops, the pipeline stops with exit code 2 and the later jobs do not run.
 """
 
+from pyspark.sql import SparkSession
+
 import build_events
 import build_order_lines
 import build_reference
@@ -22,6 +24,13 @@ import pipeline_run
 def main() -> None:
     run = pipeline_run.parse("run_pipeline", __doc__)
     spark = pipeline_run.open_session(run)
+    run_all(spark, run)
+    spark.stop()
+
+
+def run_all(spark: SparkSession, run: pipeline_run.Run) -> None:
+    """Every step of one pipeline run, in an open session; checks call it too."""
+    pipeline_run.stamp(spark, run)
     stage = pipeline_run.Stage()
     if run.month is None:
         build_reference.run_job(spark, run)
@@ -32,7 +41,6 @@ def main() -> None:
     build_events.run_job(spark, run)
     build_order_lines.run_job(spark, run)
     stage.done(f"pipeline {run.run_id}, scope {run.scope}")
-    spark.stop()
 
 
 if __name__ == "__main__":
