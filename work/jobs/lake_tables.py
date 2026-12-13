@@ -142,7 +142,8 @@ _DEFINITIONS = {
         source STRING NOT NULL,
         stage STRING NOT NULL,
         row_count BIGINT NOT NULL,
-        note STRING
+        note STRING,
+        job STRING
     ) USING iceberg""",
 }
 
@@ -154,12 +155,23 @@ _WRITE_ORDER = {
 }
 
 
+# Columns added after a table was first created, as (table, column, type). A
+# table created earlier gets them by schema evolution: no data file is
+# rewritten, and its older rows read the new column as empty.
+_ADDED_COLUMNS = [
+    ("reconciliation", "job", "STRING"),   # which command recorded the row (runbook)
+]
+
+
 def ensure_tables(spark: SparkSession, tables: Tables) -> None:
     for table in fields(tables):
         name, definition = getattr(tables, table.name), _DEFINITIONS[table.name]
         namespace = name.rsplit(".", 1)[0]
         spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {namespace}")
         if spark.catalog.tableExists(name):
+            for added_to, column, column_type in _ADDED_COLUMNS:
+                if added_to == table.name and column not in spark.table(name).columns:
+                    spark.sql(f"ALTER TABLE {name} ADD COLUMN {column} {column_type}")
             continue
         spark.sql(f"CREATE TABLE {name} ({definition} TBLPROPERTIES ({FILE_PROPERTIES})")
         if table.name in _WRITE_ORDER:

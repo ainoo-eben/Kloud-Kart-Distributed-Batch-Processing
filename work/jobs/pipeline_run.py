@@ -6,6 +6,7 @@ session so that MERGE commits carry it too.
 """
 
 import re
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
@@ -128,6 +129,13 @@ def announce(job: str, run: Run) -> None:
           f"branch {run.branch}", flush=True)
 
 
+def other_spark_jobs() -> int:
+    """How many Spark jobs run in this container besides the caller (ops tools refuse then)."""
+    found = subprocess.run(["pgrep", "-f", "org.apache.spark.deploy.SparkSubmit"],
+                           capture_output=True, text=True).stdout.split()
+    return len(found) - 1
+
+
 def require(spark: SparkSession, table: str, built_by: str) -> None:
     """Stop with a clear message if an input table has not been built yet."""
     if not spark.catalog.tableExists(table):
@@ -193,6 +201,6 @@ def record(spark: SparkSession, run: Run, counts: list[Count], outcome: str) -> 
     """Append the run's counts to audit.reconciliation (on main: it is an append-only log)."""
     recorded_at = datetime.now(UTC)
     rows = [(run.run_id, recorded_at, run.dataset, run.scope, c.source, c.stage, c.rows,
-             f"{outcome}; {c.note}" if c.note else outcome) for c in counts]
+             f"{outcome}; {c.note}" if c.note else outcome, run.job) for c in counts]
     table = run.tables.reconciliation
     spark.createDataFrame(rows, spark.table(table).schema).writeTo(table).append()

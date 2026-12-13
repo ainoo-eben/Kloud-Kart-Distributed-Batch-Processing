@@ -102,7 +102,8 @@ def in_month(key: str, month: str) -> bool:
 def main() -> None:
     dataset, month = sys.argv[1], sys.argv[2]
     tables = lake_tables.for_dataset(dataset)
-    first = pipeline_run.Run(job="rerun_check", dataset=dataset, month=None)
+    # Recorded as run_pipeline: that is what the check runs.
+    first = pipeline_run.Run(job="run_pipeline", dataset=dataset, month=None)
     spark = pipeline_run.open_session(first)
 
     print(f"dataset {dataset}: state before")
@@ -115,7 +116,7 @@ def main() -> None:
     compare_contents(before, after_full)
 
     print(f"\n=== 2. reprocess {month}")
-    run_pipeline.run_all(spark, pipeline_run.Run(job="rerun_check", dataset=dataset, month=month))
+    run_pipeline.run_all(spark, pipeline_run.Run(job="run_pipeline", dataset=dataset, month=month))
     after_month = state(spark, tables)
     print("\nchecks")
     compare_contents(after_full, after_month)
