@@ -36,7 +36,7 @@ write and the corrections.
 | Event copies are identical in every column | Yes | Same comparison for all 429,495 copies ([output](../results/profiling/duplicates_history.txt)) |
 | An event's copies share its time, so they fall in the same month | Yes | Follows from identical copies |
 | The two repeated correction rows carry the same amount and reason | Yes | 1 distinct amount and 1 distinct reason per repeated line ([output](../results/profiling/corrections_check_history.txt)) |
-| Iceberg branches and fast-forward work with the `lake` hadoop catalog in this environment | No | Tested in the Phase 4 pipeline before it is relied on |
+| Iceberg branches and fast-forward work with the `lake` hadoop catalog in this environment | Yes | Throwaway-table check: a filtered overwrite, a MERGE and a run-id snapshot property all written to a branch while `main` stayed unchanged; both tags read back; `fast_forward` published the branch, and refused when `main` had moved on ([script](../checks/branch_publish_check.py), [output](../results/checks/branch_publish_check.txt)) |
 
 ## Decision
 
@@ -163,8 +163,9 @@ that hold corrected lines.
   Nana's numbers.
 - **What would make me revisit this:** a re-export that changes more than
   status; Finance sending corrections with reasons or amounts that conflict;
-  the branch and fast-forward failing in the Phase 4 test, in which case the
-  fallback is Alternative B with the before values kept in a column.
+  a catalog or Iceberg upgrade that breaks branches or fast-forward, in
+  which case the fallback is Alternative B with the before values kept in
+  a column.
 
 ## What this survives
 
@@ -172,7 +173,9 @@ that hold corrected lines.
   duplicate copy and the reconciliation of Finance's list on the full
   history ([duplicates](../results/profiling/duplicates_history.txt),
   [corrections](../results/profiling/corrections_check_history.txt)).
-  The branch, tag and publish steps are tested in Phase 4.
+  The branch, tag and publish steps passed on a throwaway table
+  ([branch check](../results/checks/branch_publish_check.txt)), including
+  `fast_forward` refusing to publish when `main` had moved on.
 - (+) **Challenges it withstands:**
   - **The incident drill:** a job killed before the publish step leaves
     `main` exactly as it was; the unpublished branch shows how far it got.

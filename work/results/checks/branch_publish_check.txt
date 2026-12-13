@@ -1,0 +1,27 @@
+Spark 4.1.2
+
+1. table with two months on main, then a branch
+  ok   branch starts at main's snapshot
+
+2. writes go to the branch only
+  ok   filtered overwrite replaced January on the branch and kept February
+  ok   main unchanged after the overwrite
+  ok   run id stored as a snapshot property (found 'branch-check-run')
+  ok   MERGE corrected line 2 on the branch
+  ok   main unchanged after the MERGE
+
+3. tags read back
+  ok   before_corrections shows line 2 before the correction
+  ok   after_corrections shows line 2 after the correction
+
+4. fast-forward publishes the branch
+  ok   main now points at the branch's snapshot
+  ok   main shows the corrected rows
+
+5. fast-forward refuses when main has moved on
+  ok   fast-forward refused (Cannot fast-forward: main is not an ancestor of audit)
+  ok   main kept its own write
+
+cleaned up: lake.branch_check.sales and lake.branch_check dropped
+
+all checks passed
