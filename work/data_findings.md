@@ -2,7 +2,7 @@
 
 ## Summary
 
-This document is in progress. I have confirmed eight findings so far:
+This document is in progress. I have confirmed nine findings so far:
 
 - **F-05:** for 14 months (March 2025 to April 2026), every app order was
   recorded one hour later than it happened. Counted by the recorded time, 41
@@ -17,6 +17,10 @@ This document is in progress. I have confirmed eight findings so far:
   frozen as `pending`, because the export was taken before they finished. For
   12 promotions, including Black Friday 2024, 59% to 82% of the revenue has no
   final outcome in the data.
+- **F-09:** one customer account, buying like a wholesaler, accounts for 35.3%
+  of all revenue. Its orders of up to 200 units make each promotion's result
+  depend on whether it happened to order during the promotion: one line can be
+  up to 17.8% of a promotion's revenue.
 - **F-06:** Finance's correction list restores the promotion discount on app
   orders of one flash sale (17 March 2026), lowering its revenue by 12.3%. Two
   lines are listed twice and five refunds name orders that are not in the
@@ -34,10 +38,12 @@ This document is in progress. I have confirmed eight findings so far:
 Finding numbers are labels in order of discovery; the list below is ranked by
 risk to the promotion decision. F-05 ranks first because it is silent: the
 shifted times look plausible, and it lowers the revenue of 43 promotions,
-where F-02 doubles four and F-01's zeros are easy to notice. F-06 ranks above
-F-03 because it changes a promotion's revenue directly; F-03 only affects the
-ordinary days promotions are compared with. The profiling of the exports is not finished,
-so more findings will be added and the ranking may change.
+where F-02 doubles four and F-01's zeros are easy to notice. F-09 ranks above
+F-06 because it shapes every promotion's revenue, where F-06 changes one.
+F-06 ranks above F-03 because it changes a promotion's revenue directly; F-03
+only affects the ordinary days promotions are compared with. The profiling of
+the exports is not finished, so more findings will be added and the ranking
+may change.
 
 ## Reconciliation
 
@@ -213,6 +219,50 @@ added when it is.
 - **Residual risk:** the estimate rests on one month. November holds Black
   Friday, so its cancellation and return rates may not represent other months.
 
+### F-09: One buyer is a third of all revenue — Severity: High
+
+- **What it is:** customer 100001 buys like a wholesaler. Across the two
+  years it placed 11,215 orders for 3,696,180 units, averaging about 110 units
+  per line in every month, through all three channels. The
+  next largest customer bought 10,486 units. Ordinary shoppers buy 1 to 3
+  units on 97.1% of lines.
+- **How I detected it:** I measured order lines by quantity, customers by units
+  bought, the largest lines, and each promotion's revenue from its largest
+  line and from lines of more than 10 units, then compared this customer with
+  everyone else, with `work/profiling/quantities.py`
+  ([output](results/profiling/quantities_history.txt)). Lines are placed in
+  promotion windows by their purchase event time, which corrects F-05; cancelled
+  lines are left out.
+  - It is a real, active account: 11,868 sessions, activity in all 24 months,
+    growing over time with a December peak like other customers.
+  - It shops like a buyer who reorders known products: 2.6 product views per
+    purchase against 10.6 for everyone else, exactly one cart add per
+    purchase, and 18 searches in two years.
+  - It responds to promotions like everyone else. Promotion windows cover 192
+    of the 17,520 hours in the history; inside them it orders 7.65 times as
+    often per hour as outside, against 7.24 times for all other customers.
+- **Scale:** 2,119,737,589.91 GHS, 35.3% of all revenue, and 34.8% of the
+  revenue inside promotion windows. Of the 33,578 lines with more than 10
+  units, 33,561 are this customer's; 17 other customers bought more than 10
+  units once each.
+- **Effect on the client's number:** lines of more than 10 units carry 7.0% to
+  55.8% of each promotion's revenue, and a promotion's single largest line
+  carries up to 17.8% (FS2411A: 132 bags of rice). In 15 of the 74 promotions
+  one line is more than 10% of the revenue. With about 12 of its orders per
+  promotion on average, whether a promotion looks strong or weak can depend
+  on whether this one buyer ordered during its two hours. Removing the account
+  would be wrong too: it responds to promotions, so it is part of their
+  effect.
+- **What I did about it:** the promotion figures will show this customer and
+  all other customers (retail) as separate columns beside the total, and give
+  each promotion's result for retail and for the total. Any promotion where
+  one line is more than 10% of its revenue will be flagged. The pipeline that
+  applies this is not built yet.
+- **Residual risk:** see "Could not verify": whether wholesale purchases
+  should count when judging promotions. The account id is hard-coded in the
+  profile only; the pipeline will identify large buyers by their quantities,
+  so a second wholesale buyer would be caught too.
+
 ### F-06: Finance's discount corrections cover one flash sale — Severity: High
 
 - **What it is:** Finance's correction list has 1,891 rows, all raised on
@@ -365,6 +415,7 @@ added when it is.
 | Old-platform event times, order times and the promotion calendar carry no time zone | Looks as if they could be in a different zone from the new platform's UTC times, shifting events against promotion windows | All are UTC, which is Ghana's local time all year. On both platforms, outside the app shift of F-05, every order is recorded 5 to 59 seconds after its purchase event; and for all 74 promotions the traffic jump is largest exactly at the calendar's start time (about 4× in 15 minutes), with none an hour either side ([output](results/profiling/time_zones_history.txt)) |
 | 583 events fall just outside the two years of history: 113 between 23:19 and 23:59 on 30 September 2024, and 470 between 00:00 and 00:25 on 1 October 2026 | Looks like events with wrong dates | The orders cover exactly 1 October 2024 to 30 September 2026. Every one of these events belongs to a session that also has events inside that window: they are visits that crossed midnight at either end. None is a purchase. I keep them, and leave the two partial days at the edges out of the ordinary-day baseline ([output](results/profiling/event_times_history.txt)) |
 | Events arrive in folders dated after they happened | Looks like misfiled or late data | It is normal delivery delay with a clear limit. Counting each event at its first delivery, 87.2% of new-platform events arrive the same day and none later than 4 days. 158,061 old-platform events from the last hours of a month arrive in the next month's folder; none arrive before they happened. This means reprocessing one month must also read the start of the next month's folders ([output](results/profiling/event_times_history.txt)) |
+| 10,773 order lines have a unit price of 0 | Looks like missing prices or lost revenue | They are free gifts. Every one has a quantity of 1 and no discount, and every one is in an order that also has paid lines. The products are also sold at full price; the 15 most often given are all groceries. No line anywhere has a discount larger than its price, so no line has negative revenue ([output](results/profiling/quantities_history.txt)) |
 | 30.5% of sessions (3,737,211) never identify a customer, and none of them buys | Looks like lost customer ids or broken tracking | Buying needs a login: every purchase event and every order line has a customer. No session mixes anonymous and logged-in events or carries two customers, so anonymous sessions are visitors who browsed without signing in ([output](results/profiling/customer_ids_history.txt)) |
 | 6,751,325 events have no product and no price | Looks like missing values | Every one is a `search`, and every `search` has neither: a search is not about one product ([output](results/profiling/price_units_history.txt)) |
 
@@ -388,6 +439,12 @@ added when it is.
   data, so I do not apply these discounts; the promotion figures will show
   them as a sensitivity range, and the question goes to Finance
   ([output](results/profiling/corrections_check_history.txt)).
+- **Whether the largest buyer's purchases should count when judging
+  promotions (F-09).** Customer 100001 buys like a wholesaler and is 35.3% of
+  revenue. Whether it is a reseller with its own price agreement, and whether
+  Kloud Kart wants promotions judged with or without it, is a business
+  question the data cannot answer, so the promotion figures show both and the
+  question goes to Nana ([output](results/profiling/quantities_history.txt)).
 - **Whether the shop was closed on 12 and 13 July 2025 (F-08).** Both the
   order system and the storefront are silent for the same 48 hours, which
   points to the shop being offline during the platform move rather than lost
