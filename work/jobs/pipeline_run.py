@@ -5,6 +5,7 @@ it makes carries its run id as a snapshot property (ADR-001), set once on the
 session so that MERGE commits carry it too.
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -142,16 +143,26 @@ def require(spark: SparkSession, table: str, built_by: str) -> None:
         raise SystemExit(f"{table} does not exist yet: run {built_by} first")
 
 
+# Set by work/measurement/measure_spark.sh: each step's name, start and end (epoch
+# seconds) are appended here, so stage_report.py can match Spark's stages to steps.
+STEP_LOG = os.environ.get("KK_STEP_LOG")
+
+
 class Stage:
-    """Prints how long each step took. Not a measurement: Phase 7 uses the Spark UI."""
+    """Prints how long each step took. Not a measurement: the measurement harness
+    (work/measurement/) times runs and reads Spark's event log."""
 
     def __init__(self) -> None:
         self.started = time.monotonic()
+        self.started_at = time.time()
 
     def done(self, name: str) -> None:
-        now = time.monotonic()
+        now, now_at = time.monotonic(), time.time()
         print(f"  {name}: {now - self.started:,.0f} s", flush=True)
-        self.started = now
+        if STEP_LOG:
+            with open(STEP_LOG, "a", encoding="utf-8") as log:
+                log.write(f"{name}\t{self.started_at:.3f}\t{now_at:.3f}\n")
+        self.started, self.started_at = now, now_at
 
 
 def stop_from(error: PySparkException) -> StopRun:
