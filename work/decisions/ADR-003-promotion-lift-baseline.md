@@ -43,7 +43,7 @@ spread.
 | Every promotion starts and ends on a whole hour, so windows can be compared hour by hour | Yes | 0 of 74 promotions off the hour (placebo output) |
 | All times are UTC, so "the same hours" means the same moment of the day in every source | Yes | Time zone check ([output](../results/profiling/time_zones_history.txt)) |
 | The placebo error for orders and revenue holds for views, cart adds and purchases | Yes | The promotion table measures every margin on 799 placebo windows each run: views ±18.7%, cart adds ±20.9%, purchases ±23.0%, against ±22.7% for retail orders ([output](../results/pipeline/build_promotion_performance_history.txt)) |
-| Shoppers do not buy noticeably less in the days after a promotion | No | Placebo windows contain no promotion, so they cannot show it; Phase 6 measures the days after each promotion against the days before |
+| Shoppers do not buy noticeably less in the days after a promotion | Yes | Against placebo windows, which carry the history's growth, the 14 days after a promotion grow 0.5 to 0.6 points less than the days before: 39 to 41 of 74 promotions below the placebo median (sign test p = 0.42 to 0.73). The first day after is 4.5 points lower for retail revenue, one of up to 28 baseline days. A before-only baseline changes no verdict ([script](../profiling/after_promotion_dip.py), [output](../results/profiling/after_promotion_dip_history.txt)) |
 
 ## Decision
 
@@ -168,16 +168,18 @@ Placebo results for retail revenue of every status:
 - **What this costs:** the lift is on orders placed, not on the money kept,
   so the table carries two revenue views that need explaining; comparison
   days mix weekdays; days after the promotion are part of its baseline.
-- **What it costs the client if I am wrong:** if shoppers buy less in the
-  days after a promotion, those days lower the baseline and overstate the
-  lift. On the history the effect would have to be large to matter: the
+- **What it costs the client if I am wrong:** if shoppers bought less in the
+  days after a promotion, those days would lower the baseline and overstate
+  the lift. Measured on the history, they do not, beyond chance, and a
+  before-only baseline changes no verdict (assumptions above). The effect
+  would in any case have to be large to matter: the
   real lifts in retail revenue under this definition run from +107.1%
   (BLACKFRI24) to +14,669.5% (FS2608B), all
   four definitions agree on the direction for all 72 promotions they can
   score, and the measured margin is ±29.7%.
-- **What would make me revisit this:** a measurable dip after promotions in
-  Phase 6, which would move the baseline to the days before only; event
-  measures with a much larger placebo error than orders; Nana asking for
+- **What would make me revisit this:** a dip after promotions appearing in
+  new data (rerun `after_promotion_dip.py`), which would move the baseline to
+  the days before only; Nana asking for
   lift on money kept, which would need a different correction for export
   timing.
 

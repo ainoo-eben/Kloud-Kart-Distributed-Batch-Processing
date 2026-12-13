@@ -1,0 +1,39 @@
+before: 74	96780686243646884748
+published
+after:  74	96780686243646884748
+dataset history: windows with at least 3 usable days on each side: 74 promotions, 795 placebo windows
+
+=== 1. after against before: mean of the days after / mean of the days before - 1
+measure               promotions median  placebo median  difference  promotions below placebo median  sign test p
+retail_revenue_ghs                1.0%           1.5%      -0.5%                   39 of 74               0.728
+retail_orders                     0.8%           1.4%      -0.6%                   41 of 74               0.416
+views                             0.9%           1.4%      -0.5%                   39 of 74               0.728
+
+=== 2. day by day: each day after / mean of the days before - 1 (median over windows)
+measure               day  promotions   placebo  difference
+retail_revenue_ghs     +1      -4.2%     0.3%      -4.5%
+retail_revenue_ghs     +2      -1.4%    -0.1%      -1.3%
+retail_revenue_ghs     +3       2.0%     0.9%      +1.1%
+retail_revenue_ghs     +4      -2.7%    -2.9%      +0.2%
+retail_revenue_ghs     +5       1.5%    -0.7%      +2.2%
+retail_revenue_ghs     +6       1.6%     2.4%      -0.7%
+retail_revenue_ghs     +7       4.5%     2.3%      +2.1%
+retail_orders          +1      -2.1%     1.2%      -3.3%
+retail_orders          +2       1.5%     0.0%      +1.5%
+retail_orders          +3      -1.5%    -0.2%      -1.3%
+retail_orders          +4      -4.3%    -2.6%      -1.7%
+retail_orders          +5       0.8%    -0.4%      +1.2%
+retail_orders          +6       2.7%     2.4%      +0.4%
+retail_orders          +7       1.6%     2.5%      -1.0%
+views                  +1      -0.0%    -0.2%      +0.2%
+views                  +2      -2.0%    -1.0%      -1.0%
+views                  +3      -0.7%    -1.3%      +0.6%
+views                  +4      -2.5%    -2.9%      +0.4%
+views                  +5       1.5%    -1.4%      +2.9%
+views                  +6       3.1%     1.2%      +1.9%
+views                  +7       1.0%     0.6%      +0.4%
+
+=== 3. what a before-only baseline would change (each with its own placebo margin)
+retail_revenue_ghs: margin ±29.7% with both sides, ±32.7% with days before only; the before-only lift's ratio to the current one, median +0.5% (range -18.3% to +28.2%); verdicts that change: 0 of 74
+retail_orders: margin ±22.7% with both sides, ±24.7% with days before only; the before-only lift's ratio to the current one, median +0.4% (range -18.0% to +28.0%); verdicts that change: 0 of 74
+views: margin ±18.7% with both sides, ±19.6% with days before only; the before-only lift's ratio to the current one, median +0.5% (range -18.4% to +28.1%); verdicts that change: 0 of 74

@@ -72,6 +72,17 @@ DETAIL_COUNTS_AND_MONEY = [
 
 
 @dataclass
+class Inputs:
+    """What every window is measured from: the rules found in the data, and hourly measures."""
+    lines: DataFrame                 # curated order lines with large_buyer and revenue
+    hours: DataFrame                 # every lift measure per scope and clock hour
+    first_day: date
+    last_day: date
+    left_out: list[date]
+    large_buyers: int
+
+
+@dataclass
 class Result:
     table: DataFrame                 # one row per promotion, without run_id
     margins: dict[str, float | None]  # measure -> margin of error, as a fraction; None if too few windows
@@ -83,18 +94,10 @@ class Result:
 
 def build(spark: SparkSession, products: DataFrame, promotions: DataFrame,
           events: DataFrame, lines: DataFrame) -> Result:
-    first_day, last_day = events.agg(F.min(F.to_date("event_ts")),
-                                     F.max(F.to_date("event_ts"))).first()
-    left_out = days_left_out(spark, lines, first_day, last_day)
-    large = large_buyers(lines).cache()
-    lines = (lines.join(F.broadcast(large), "customer_id", "left")
-             .withColumn("large_buyer", F.coalesce("large_buyer", F.lit(False)))
-             .withColumn("revenue", line_revenue("discount_ghs")))
-
-    hours = hourly_measures(lines, events)
+    inputs = prepare(spark, events, lines)
+    lines = inputs.lines
     windows = promotion_windows(promotions).unionByName(placebo_windows(promotions))
-    values = window_values(windows, hours, promotion_hours(promotions),
-                           first_day, last_day, left_out).cache()
+    values = window_values(daily_values(windows, inputs, promotion_hours(promotions))).cache()
 
     placebo = values.filter((F.col("kind") == "placebo") & ~F.col("window_blocked")
                             & (F.col("comparison_days") >= PLACEBO_MIN_DAYS))
@@ -107,8 +110,21 @@ def build(spark: SparkSession, products: DataFrame, promotions: DataFrame,
              .fillna(0, subset=DETAIL_COUNTS_AND_MONEY)
              .join(usual_rates(lines, promotions), "category", "left"))
     return Result(table=finish(table, margins), margins=margins,
-                  placebo_windows=placebo.count(), first_and_last_day=(first_day, last_day),
-                  days_left_out=left_out, large_buyers=large.count())
+                  placebo_windows=placebo.count(),
+                  first_and_last_day=(inputs.first_day, inputs.last_day),
+                  days_left_out=inputs.left_out, large_buyers=inputs.large_buyers)
+
+
+def prepare(spark: SparkSession, events: DataFrame, lines: DataFrame) -> Inputs:
+    first_day, last_day = events.agg(F.min(F.to_date("event_ts")),
+                                     F.max(F.to_date("event_ts"))).first()
+    left_out = days_left_out(spark, lines, first_day, last_day)
+    large = large_buyers(lines).cache()
+    lines = (lines.join(F.broadcast(large), "customer_id", "left")
+             .withColumn("large_buyer", F.coalesce("large_buyer", F.lit(False)))
+             .withColumn("revenue", line_revenue("discount_ghs")))
+    return Inputs(lines=lines, hours=hourly_measures(lines, events), first_day=first_day,
+                  last_day=last_day, left_out=left_out, large_buyers=large.count())
 
 
 def days_left_out(spark: SparkSession, lines: DataFrame, first: date, last: date) -> list[date]:
@@ -187,25 +203,31 @@ def promotion_hours(promotions: DataFrame) -> DataFrame:
             .distinct().withColumn("promotion_hour", F.lit(True)))
 
 
-def window_values(windows: DataFrame, hours: DataFrame, promo_hours: DataFrame,
-                  first_day: date, last_day: date, left_out: list[date]) -> DataFrame:
-    """Each window's measures, its comparison days' mean and the lift over it.
+def daily_values(windows: DataFrame, inputs: Inputs, promo_hours: DataFrame) -> DataFrame:
+    """Each window's measures on its own day (offset 0) and on each day up to 14 either side.
 
-    window_blocked says whether the window itself touches a promotion, a day
-    left out or a day outside the history (it must not, for a placebo window)."""
+    blocked says whether that day's hours touch a promotion, a day left out or a
+    day outside the history."""
     every_hour = (windows
                   .withColumn("offset_days", F.explode(F.sequence(F.lit(-COMPARISON_DAYS),
                                                                   F.lit(COMPARISON_DAYS))))
                   .withColumn("h", F.explode(F.sequence(F.lit(0), F.col("hours") - 1)))
                   .withColumn("hour", F.expr("timestampadd(HOUR, offset_days * 24 + h, starts_at)")))
     day = F.to_date("hour")
-    blocked = (F.col("promotion_hour").isNotNull() | (day < F.lit(first_day))
-               | (day > F.lit(last_day)) | day.isin(*left_out))
-    per_day = (every_hour.join(hours, ["scope", "hour"], "left")
-               .join(F.broadcast(promo_hours), "hour", "left")
-               .groupBy("window_id", "kind", "offset_days")
-               .agg(F.max(blocked).alias("blocked"),
-                    *[F.sum(F.coalesce(m, F.lit(0))).alias(m) for m in LIFT_MEASURES]))
+    blocked = (F.col("promotion_hour").isNotNull() | (day < F.lit(inputs.first_day))
+               | (day > F.lit(inputs.last_day)) | day.isin(*inputs.left_out))
+    return (every_hour.join(inputs.hours, ["scope", "hour"], "left")
+            .join(F.broadcast(promo_hours), "hour", "left")
+            .groupBy("window_id", "kind", "offset_days")
+            .agg(F.max(blocked).alias("blocked"),
+                 *[F.sum(F.coalesce(m, F.lit(0))).alias(m) for m in LIFT_MEASURES]))
+
+
+def window_values(per_day: DataFrame) -> DataFrame:
+    """Each window's measures, its comparison days' mean and the lift over it.
+
+    window_blocked says whether the window itself touches a promotion, a day
+    left out or a day outside the history (it must not, for a placebo window)."""
     actual = (per_day.filter(F.col("offset_days") == 0)
               .select("window_id", "kind", F.col("blocked").alias("window_blocked"), *LIFT_MEASURES))
     baseline = (per_day.filter((F.col("offset_days") != 0) & ~F.col("blocked"))
