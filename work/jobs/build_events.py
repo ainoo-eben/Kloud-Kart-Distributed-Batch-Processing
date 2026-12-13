@@ -2,6 +2,8 @@
 
     spark-submit /home/jovyan/work/jobs/build_events.py <dataset> [YYYY-MM]
 
+Needs lake.curated.products (build_reference.py) for each product's category.
+
 Steps (ADR-001, ADR-002):
   1. Create the tables if they are missing.
   2. Create this run's branch on curated.events and audit.quarantine.
@@ -25,7 +27,6 @@ import audit_branch
 import events
 import lake_tables
 import pipeline_run
-import raw_sources
 from pipeline_run import Count
 
 SOURCE = "events"
@@ -36,12 +37,12 @@ def main() -> None:
     stage = pipeline_run.Stage()
     tables = run.tables
     written = [tables.events, tables.quarantine]
+    pipeline_run.require(spark, tables.products, "build_reference.py")
     lake_tables.ensure_tables(spark, tables)
     audit_branch.start(spark, written, run.branch)
     stage.done("tables ready, branch created")
 
-    result = events.build_events(spark, run.dataset, raw_sources.products(spark, run.dataset),
-                                 run.month)
+    result = events.build_events(spark, run.dataset, spark.table(tables.products), run.month)
     events_scope = pipeline_run.time_in_month("event_ts", run.month)
     quarantine_scope = pipeline_run.quarantine_scope(SOURCE, run.month)
     try:

@@ -89,9 +89,12 @@ class Run:
         return audit_branch.branch_name(self.run_id)
 
 
-def start(job: str, usage: str) -> tuple[SparkSession, Run]:
-    """Parse `<dataset> [YYYY-MM]`, open a UTC session stamped with a new run id."""
-    if len(sys.argv) not in (2, 3):
+def start(job: str, usage: str, monthly: bool = True) -> tuple[SparkSession, Run]:
+    """Parse `<dataset> [YYYY-MM]`, open a UTC session stamped with a new run id.
+
+    A job that is not monthly takes only `<dataset>` and always runs in full.
+    """
+    if len(sys.argv) not in ((2, 3) if monthly else (2,)):
         raise SystemExit(usage)
     month = sys.argv[2] if len(sys.argv) == 3 else None
     if month is not None and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
@@ -105,6 +108,12 @@ def start(job: str, usage: str) -> tuple[SparkSession, Run]:
     print(f"run {run.run_id}: {job}, dataset {run.dataset}, scope {run.scope}, "
           f"branch {run.branch}", flush=True)
     return spark, run
+
+
+def require(spark: SparkSession, table: str, built_by: str) -> None:
+    """Stop with a clear message if an input table has not been built yet."""
+    if not spark.catalog.tableExists(table):
+        raise SystemExit(f"{table} does not exist yet: run {built_by} first")
 
 
 class Stage:

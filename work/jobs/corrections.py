@@ -53,9 +53,7 @@ def _implied_discounts(lines: DataFrame, promotions: DataFrame) -> DataFrame:
     """The promotion covering each line at its true time, and the discount it implies."""
     windows = promotions.select(
         F.col("promo_code").alias("promotion_code"), F.col("category").alias("promo_category"),
-        "discount_pct",
-        F.col("starts_at_local").cast("timestamp").alias("starts_at"),   # UTC, as read
-        F.col("ends_at_local").cast("timestamp").alias("ends_at"))
+        "discount_pct", "starts_at", "ends_at")
     in_window = (F.col("order_ts") >= F.col("starts_at")) & (F.col("order_ts") < F.col("ends_at")) \
         & ((F.col("promo_category") == "ALL") | (F.col("promo_category") == F.col("category")))
     return (lines.join(windows, in_window)

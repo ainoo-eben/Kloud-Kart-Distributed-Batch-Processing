@@ -18,6 +18,8 @@ MAIN_DATASET = "history"
 @dataclass(frozen=True)
 class Tables:
     """Full table names for one dataset."""
+    products: str
+    promotions: str
     events: str
     order_lines: str
     finance_corrections: str
@@ -27,7 +29,9 @@ class Tables:
 
 def for_dataset(dataset: str) -> Tables:
     prefix = "" if dataset == MAIN_DATASET else f"{dataset}_"
-    return Tables(events=f"lake.{prefix}curated.events",
+    return Tables(products=f"lake.{prefix}curated.products",
+                  promotions=f"lake.{prefix}curated.promotions",
+                  events=f"lake.{prefix}curated.events",
                   order_lines=f"lake.{prefix}curated.order_lines",
                   finance_corrections=f"lake.{prefix}curated.finance_corrections",
                   quarantine=f"lake.{prefix}audit.quarantine",
@@ -41,6 +45,26 @@ FILE_PROPERTIES = """
 """
 
 _DEFINITIONS = {
+    "products": """
+        product_id INT NOT NULL,
+        product_name STRING,
+        category STRING NOT NULL,
+        subcategory STRING,
+        brand STRING,
+        list_price_ghs DECIMAL(12, 2) NOT NULL,
+        launched_on DATE,
+        run_id STRING NOT NULL
+    ) USING iceberg""",
+    "promotions": """
+        promo_code STRING NOT NULL,
+        promo_name STRING,
+        category STRING NOT NULL,
+        hero_product_id INT,
+        discount_pct INT NOT NULL,
+        starts_at TIMESTAMP NOT NULL,
+        ends_at TIMESTAMP NOT NULL,
+        run_id STRING NOT NULL
+    ) USING iceberg""",
     "events": """
         event_id STRING NOT NULL,
         event_ts TIMESTAMP NOT NULL,

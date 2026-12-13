@@ -2,7 +2,8 @@
 
     spark-submit /home/jovyan/work/jobs/build_order_lines.py <dataset> [YYYY-MM]
 
-Needs lake.curated.events (build_events.py) for each order's true time.
+Needs lake.curated.events (build_events.py) for each order's true time, and
+lake.curated.products and lake.curated.promotions (build_reference.py).
 
 Steps (ADR-001, ADR-002), all on this run's branch:
   1. Replace the scope's order lines in one commit, with the exported
@@ -45,6 +46,8 @@ def main() -> None:
     stage = pipeline_run.Stage()
     tables = run.tables
     written = [tables.order_lines, tables.quarantine, tables.finance_corrections]
+    pipeline_run.require(spark, tables.products, "build_reference.py")
+    pipeline_run.require(spark, tables.events, "build_events.py")
     lake_tables.ensure_tables(spark, tables)
     audit_branch.start(spark, written, run.branch)
     stage.done("tables ready, branch created")
@@ -99,7 +102,7 @@ def build(spark: SparkSession, run: Run, listed: DataFrame,
     """Write the run's tables on its branch; return the lines read in scope, for reconcile()."""
     tables = run.tables
     result = order_lines.build_order_lines(
-        spark, run.dataset, tables.events, raw_sources.products(spark, run.dataset), run.month)
+        spark, run.dataset, tables.events, spark.table(tables.products), run.month)
     lines_branch = audit_branch.branch_of(tables.order_lines, run.branch)
 
     (result.curated.withColumn("run_id", F.lit(run.run_id))
@@ -119,7 +122,7 @@ def build(spark: SparkSession, run: Run, listed: DataFrame,
     stage.done("quarantine written to the branch")
 
     all_lines = on_branch(spark, tables.order_lines, run.branch)
-    (corrections.outcomes(listed, all_lines, raw_sources.promotions(spark, run.dataset))
+    (corrections.outcomes(listed, all_lines, spark.table(tables.promotions))
      .withColumn("run_id", F.lit(run.run_id))
      .writeTo(audit_branch.branch_of(tables.finance_corrections, run.branch))
      .overwrite(F.lit(True)))
