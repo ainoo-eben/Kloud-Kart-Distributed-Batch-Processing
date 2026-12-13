@@ -1,0 +1,37 @@
+dataset history: 74 promotions decomposed (retail lines)
+lifts recomputed here equal the table's for 74 of 74 promotions
+
+=== 1. revenue lift against order lift, by the hero product's list price
+hero list price (GHS)    promotions   median (1+revenue lift)/(1+order lift)
+0 to 500                         60                                     0.86
+500 to 2,000                      5                                     1.04
+2,000 to 5,000                    5                                     2.06
+5,000 to 10,000                   4                                     3.54
+
+=== 2. the 6 largest ratios, window against the mean comparison day
+promotion  side        orders  lines/order  units/line  price/unit  discount        revenue  hero share  free gifts  other off list price
+FS2608B    window      3674.0         1.77        1.40     5216.87    12.7%  41,279,503.51      82.0%           0                     0
+FS2608B    per day      101.9         1.07        1.38     1846.40     0.0%     279,490.60       3.1%           0                     0
+           lifts: orders +3506%, revenue +14670%, purchase events +5858%; hero list price 9349.99 GHS
+FS2510A    window      2546.0         1.74        1.38     5222.26    17.0%  26,628,227.70      80.9%           0                     0
+FS2510A    per day       72.7         1.07        1.40     1757.49     0.0%     191,314.91       4.4%           0                     0
+           lifts: orders +3403%, revenue +13819%, purchase events +5640%; hero list price 9349.99 GHS
+FS2601C    window      2667.0         1.75        1.39     4835.48    25.6%  23,363,589.83      83.3%           0                     0
+FS2601C    per day       77.2         1.08        1.36     1912.97     0.0%     217,804.86      17.4%           0                     0
+           lifts: orders +3356%, revenue +10627%, purchase events +5481%; hero list price 8163.99 GHS
+FS2507C    window      2634.0         1.73        1.38     3231.60    17.0%  16,933,032.08      70.9%           0                     0
+FS2507C    per day       75.9         1.06        1.39     1858.84     0.0%     207,669.08       4.3%           0                     0
+           lifts: orders +3371%, revenue +8054%, purchase events +5578%; hero list price 4737.99 GHS
+FS2503A    window      2032.0         1.78        1.39      103.46    12.7%     454,616.47      68.5%         110                     0
+FS2503A    per day      118.9         1.11        1.41       62.21     0.0%      11,591.74       3.9%           0                     0
+           lifts: orders +1609%, revenue +3822%, purchase events +2641%; hero list price 148.99 GHS
+FS2601B    window      2776.0         1.74        1.39     3599.46    25.4%  18,011,972.38      72.6%           0                     0
+FS2601B    per day       79.3         1.07        1.41     1921.18     0.0%     230,043.06       4.4%           0                     0
+           lifts: orders +3399%, revenue +7730%, purchase events +5597%; hero list price 5753.99 GHS
+
+=== 3. lines priced off the catalogue's list price, all promotions
+of 1,107,496 retail lines in windows and on comparison days: 3,927 free gifts (price 0), 0 at any other price than the list price
+
+=== 4. order lift against purchase-event lift (separate sources)
+(1 + order lift) / (1 + purchase-event lift): median 0.63, range 0.60 to 0.98, over 74 promotions
+the same, times the change in lines per order: median 0.998, range 0.993 to 1.006
