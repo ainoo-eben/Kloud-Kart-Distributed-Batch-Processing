@@ -2,7 +2,7 @@
 
 ## Summary
 
-This document is in progress. I have confirmed nine findings so far:
+I profiled every raw export of the full history and confirmed nine findings:
 
 - **F-05:** for 14 months (March 2025 to April 2026), every app order was
   recorded one hour later than it happened. Counted by the recorded time, 41
@@ -41,9 +41,9 @@ shifted times look plausible, and it lowers the revenue of 43 promotions,
 where F-02 doubles four and F-01's zeros are easy to notice. F-09 ranks above
 F-06 because it shapes every promotion's revenue, where F-06 changes one.
 F-06 ranks above F-03 because it changes a promotion's revenue directly; F-03
-only affects the ordinary days promotions are compared with. The profiling of
-the exports is not finished, so more findings will be added and the ranking
-may change.
+only affects the ordinary days promotions are compared with. The pipeline
+that applies the rules below is not built yet; the reconciliation gains its
+remaining stages when it is.
 
 ## Reconciliation
 
@@ -56,9 +56,13 @@ may change.
 | Raw Finance correction rows | 1,891 | — | Every row in the correction list |
 | Corrections after removing repeated rows | 1,889 | −2 | Second copies of two lines listed twice with the same values (F-06) |
 | Corrections matched to an order line | 1,884 | −5 | Refunds whose order is in no export, to be quarantined (F-06) |
+| Raw product catalogue | 1,200 | — | Every product; all 1,200 appear in both events and order lines |
+| Raw promotion calendar | 74 | — | Every promotion: 72 flash sales and two Black Fridays |
 
-The deltas are measured by profiling; the pipeline that applies them is not
-built yet. The remaining stages (quarantined rows and the curated tables) are
+The raw counts come from the schema contract check, which compares Spark's
+read with each file's own row count
+([output](results/checks/schema_contract_history.txt)). The deltas are
+measured by profiling; the pipeline that applies them is not built yet. The remaining stages (quarantined rows and the curated tables) are
 added when it is.
 
 ## Findings, ranked by risk
@@ -415,6 +419,7 @@ added when it is.
 | Old-platform event times, order times and the promotion calendar carry no time zone | Looks as if they could be in a different zone from the new platform's UTC times, shifting events against promotion windows | All are UTC, which is Ghana's local time all year. On both platforms, outside the app shift of F-05, every order is recorded 5 to 59 seconds after its purchase event; and for all 74 promotions the traffic jump is largest exactly at the calendar's start time (about 4× in 15 minutes), with none an hour either side ([output](results/profiling/time_zones_history.txt)) |
 | 583 events fall just outside the two years of history: 113 between 23:19 and 23:59 on 30 September 2024, and 470 between 00:00 and 00:25 on 1 October 2026 | Looks like events with wrong dates | The orders cover exactly 1 October 2024 to 30 September 2026. Every one of these events belongs to a session that also has events inside that window: they are visits that crossed midnight at either end. None is a purchase. I keep them, and leave the two partial days at the edges out of the ordinary-day baseline ([output](results/profiling/event_times_history.txt)) |
 | Events arrive in folders dated after they happened | Looks like misfiled or late data | It is normal delivery delay with a clear limit. Counting each event at its first delivery, 87.2% of new-platform events arrive the same day and none later than 4 days. 158,061 old-platform events from the last hours of a month arrive in the next month's folder; none arrive before they happened. This means reprocessing one month must also read the start of the next month's folders ([output](results/profiling/event_times_history.txt)) |
+| One product of 1,200, "Ankara House Accessorie N231", holds 14.4% of all product events (14,489,645) and of all order lines (734,770) | Looks like a bot, a tracking loop or duplicated rows | No session holds more than 144 events, so its events are spread over at least about 100,600 sessions: it is genuinely popular. It draws traffic more than money, with 3.3% of revenue; two phones hold 36.9% of revenue. Its concentration matters for processing speed, not for the numbers ([output](results/profiling/skew_history.txt)) |
 | 10,773 order lines have a unit price of 0 | Looks like missing prices or lost revenue | They are free gifts. Every one has a quantity of 1 and no discount, and every one is in an order that also has paid lines. The products are also sold at full price; the 15 most often given are all groceries. No line anywhere has a discount larger than its price, so no line has negative revenue ([output](results/profiling/quantities_history.txt)) |
 | 30.5% of sessions (3,737,211) never identify a customer, and none of them buys | Looks like lost customer ids or broken tracking | Buying needs a login: every purchase event and every order line has a customer. No session mixes anonymous and logged-in events or carries two customers, so anonymous sessions are visitors who browsed without signing in ([output](results/profiling/customer_ids_history.txt)) |
 | 6,751,325 events have no product and no price | Looks like missing values | Every one is a `search`, and every `search` has neither: a search is not about one product ([output](results/profiling/price_units_history.txt)) |
