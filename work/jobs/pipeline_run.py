@@ -1,0 +1,156 @@
+"""What every build job shares: the run id, its scope, timings and the reconciliation record.
+
+A run covers the full history or one month ("YYYY-MM"). Every Iceberg commit
+it makes carries its run id as a snapshot property (ADR-001), set once on the
+session so that MERGE commits carry it too.
+"""
+
+import re
+import sys
+import time
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
+from uuid import uuid4
+
+from pyspark.errors import PySparkException
+from pyspark.sql import Column, SparkSession
+from pyspark.sql import functions as F
+
+import audit_branch
+import lake_tables
+
+STOP_PREFIX = "STOP RUN: "
+STOPPED_EXIT_CODE = 2
+
+
+class StopRun(Exception):
+    """The data broke an assumption the evidence has not covered; a person must decide."""
+
+
+def stop_if(condition: Column, message: Column, value: Column) -> Column:
+    """value, or a failed task carrying message when condition holds.
+
+    The stop rules are written into the rows: the first offending row fails
+    the write it belongs to, and the data is read once, with no separate
+    counting pass over the history.
+    """
+    return F.when(condition, F.raise_error(F.concat(F.lit(STOP_PREFIX), message))).otherwise(value)
+
+
+def month_start(month: str) -> date:
+    year, number = (int(part) for part in month.split("-"))
+    return date(year, number, 1)
+
+
+def next_month(start: date) -> date:
+    return date(start.year + start.month // 12, start.month % 12 + 1, 1)
+
+
+def month_bounds(month: str) -> tuple[datetime, datetime]:
+    """The month as a UTC interval [start, end)."""
+    start = month_start(month)
+    following = next_month(start)
+    return (datetime(start.year, start.month, 1, tzinfo=UTC),
+            datetime(following.year, following.month, 1, tzinfo=UTC))
+
+
+def time_in_month(column: str, month: str | None) -> Column:
+    """Rows whose time falls in the month; every row for the full history."""
+    if month is None:
+        return F.lit(True)
+    start, end = month_bounds(month)
+    return (F.col(column) >= F.lit(start)) & (F.col(column) < F.lit(end))
+
+
+def quarantine_scope(source: str, month: str | None) -> Column:
+    in_source = F.col("source") == source
+    if month is None:
+        return in_source
+    return in_source & (F.col("row_month") == F.lit(month_start(month)))
+
+
+@dataclass
+class Run:
+    job: str
+    dataset: str
+    month: str | None
+    run_id: str = field(default_factory=lambda: f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}_{uuid4().hex[:6]}")
+
+    @property
+    def tables(self) -> lake_tables.Tables:
+        return lake_tables.for_dataset(self.dataset)
+
+    @property
+    def scope(self) -> str:
+        return self.month or "full"
+
+    @property
+    def branch(self) -> str:
+        return audit_branch.branch_name(self.run_id)
+
+
+def start(job: str, usage: str) -> tuple[SparkSession, Run]:
+    """Parse `<dataset> [YYYY-MM]`, open a UTC session stamped with a new run id."""
+    if len(sys.argv) not in (2, 3):
+        raise SystemExit(usage)
+    month = sys.argv[2] if len(sys.argv) == 3 else None
+    if month is not None and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        raise SystemExit(f"month must be YYYY-MM, got {month!r}")
+    run = Run(job=job, dataset=sys.argv[1], month=month)
+    spark = (SparkSession.builder.appName(f"{job} {run.dataset} {run.scope}")
+             .config("spark.sql.session.timeZone", "UTC")
+             .config("spark.sql.iceberg.snapshot-property.run_id", run.run_id)
+             .getOrCreate())
+    spark.sparkContext.setLogLevel("WARN")
+    print(f"run {run.run_id}: {job}, dataset {run.dataset}, scope {run.scope}, "
+          f"branch {run.branch}", flush=True)
+    return spark, run
+
+
+class Stage:
+    """Prints how long each step took. Not a measurement: Phase 7 uses the Spark UI."""
+
+    def __init__(self) -> None:
+        self.started = time.monotonic()
+
+    def done(self, name: str) -> None:
+        now = time.monotonic()
+        print(f"  {name}: {now - self.started:,.0f} s", flush=True)
+        self.started = now
+
+
+def stop_reason(error: PySparkException) -> str | None:
+    """The stop rule's message if a stop rule failed the job, else None."""
+    text = str(error)
+    if STOP_PREFIX not in text:
+        return None
+    return text.split(STOP_PREFIX, 1)[1].splitlines()[0]
+
+
+def stopped(spark: SparkSession, run: Run, reason: str) -> None:
+    print(f"\nSTOPPED, nothing published: {reason}\nbranch {run.branch} left for inspection")
+    spark.stop()
+    sys.exit(STOPPED_EXIT_CODE)
+
+
+@dataclass
+class Count:
+    source: str
+    stage: str
+    rows: int
+    note: str | None = None
+
+
+def show(counts: list[Count]) -> None:
+    for count in counts:
+        note = f"  ({count.note})" if count.note else ""
+        print(f"    {count.source} | {count.stage}: {count.rows:,}{note}")
+
+
+def record(spark: SparkSession, run: Run, counts: list[Count], outcome: str) -> None:
+    """Append the run's counts to audit.reconciliation (on main: it is an append-only log)."""
+    recorded_at = datetime.now(UTC)
+    rows = [(run.run_id, recorded_at, run.dataset, run.scope, c.source, c.stage, c.rows,
+             f"{outcome}; {c.note}" if c.note else outcome) for c in counts]
+    table = run.tables.reconciliation
+    spark.createDataFrame(rows, spark.table(table).schema).writeTo(table).append()

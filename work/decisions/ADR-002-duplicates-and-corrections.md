@@ -18,7 +18,8 @@ its own defects ([data findings](../data_findings.md)):
 - **F-06:** Finance's list has 1,891 rows. Two lines are listed twice with the
   same values, and five refunds name orders that are in no export. The 1,884
   lines found are app lines recorded without the promotion discount; 11 of
-  them were bought minutes before their promotion opened, and on 13 rows
+  them were bought minutes before their promotion opened (12 when each line
+  takes its order's time, as the pipeline does), and on 13 rows
   Finance's amount differs from the discount the promotion implies.
 
 The brief asks for Finance's corrections applied with the numbers before and
@@ -68,8 +69,9 @@ outcome, so the list itself reconciles:
 | order not in exports | 5 | not applied; listed for Finance |
 
 Two flags on applied rows keep the questions for Finance visible:
-"bought before the promotion opened" (11 rows) and "differs from the
-implied promotion discount" (13 rows). Both are applied as Finance listed
+"bought outside every promotion window" (12 rows: by its order's earliest
+purchase, the 11 lines bought at 17:59 plus one line of an order begun at
+17:59) and "differs from the implied promotion discount" (13 rows). Both are applied as Finance listed
 them, because Finance owns the amounts. If one line is listed twice with
 different amounts or reasons, the run stops: choosing one would be a guess.
 Corrections are applied to cancelled lines too; they change no revenue but

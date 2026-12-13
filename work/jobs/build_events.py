@@ -17,12 +17,6 @@ Rerunning a scope replaces it with the same rows, so the job is safe to rerun.
 Run one build at a time: the hadoop catalog is not safe for concurrent writers.
 """
 
-import re
-import sys
-import time
-from datetime import UTC, datetime
-from uuid import uuid4
-
 from pyspark.errors import PySparkException
 from pyspark.sql import Column, SparkSession
 from pyspark.sql import functions as F
@@ -30,131 +24,73 @@ from pyspark.sql import functions as F
 import audit_branch
 import events
 import lake_tables
+import pipeline_run
 import raw_sources
+from pipeline_run import Count
 
-
-def new_run_id() -> str:
-    return f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}_{uuid4().hex[:6]}"
-
-
-def month_bounds(month: str) -> tuple[datetime, datetime]:
-    start = events.month_start(month)
-    following = events.next_month(start)
-    return (datetime(start.year, start.month, 1, tzinfo=UTC),
-            datetime(following.year, following.month, 1, tzinfo=UTC))
-
-
-def scope_filters(month: str | None) -> tuple[Column, Column]:
-    """The rows this run replaces, in curated.events and in audit.quarantine."""
-    in_events = F.col("source") == "events"
-    if month is None:
-        return F.lit(True), in_events
-    start, end = month_bounds(month)
-    return ((F.col("event_ts") >= F.lit(start)) & (F.col("event_ts") < F.lit(end)),
-            in_events & (F.col("row_month") == F.lit(start.date())))
-
-
-class Stage:
-    """Prints how long each step took. Not a measurement: Phase 7 uses the Spark UI."""
-
-    def __init__(self) -> None:
-        self.started = time.monotonic()
-
-    def done(self, name: str) -> None:
-        now = time.monotonic()
-        print(f"  {name}: {now - self.started:,.0f} s", flush=True)
-        self.started = now
+SOURCE = "events"
 
 
 def main() -> None:
-    if len(sys.argv) not in (2, 3):
-        raise SystemExit(__doc__)
-    dataset = sys.argv[1]
-    month = sys.argv[2] if len(sys.argv) == 3 else None
-    if month is not None and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
-        raise SystemExit(f"month must be YYYY-MM, got {month!r}")
-    scope = month or "full"
-    run_id = new_run_id()
-    branch = audit_branch.branch_name(run_id)
-    tables = [lake_tables.EVENTS, lake_tables.QUARANTINE]
-
-    spark = (SparkSession.builder.appName(f"build_events {dataset} {scope}")
-             .config("spark.sql.session.timeZone", "UTC").getOrCreate())
-    spark.sparkContext.setLogLevel("WARN")
-    print(f"run {run_id}: events, dataset {dataset}, scope {scope}, branch {branch}", flush=True)
-    stage = Stage()
-
-    lake_tables.ensure_tables(spark)
-    audit_branch.start(spark, tables, branch)
+    spark, run = pipeline_run.start("build_events", __doc__)
+    stage = pipeline_run.Stage()
+    tables = run.tables
+    written = [tables.events, tables.quarantine]
+    lake_tables.ensure_tables(spark, tables)
+    audit_branch.start(spark, written, run.branch)
     stage.done("tables ready, branch created")
 
-    result = events.build_events(spark, dataset, raw_sources.products(spark, dataset), month)
-    events_scope, quarantine_scope = scope_filters(month)
+    result = events.build_events(spark, run.dataset, raw_sources.products(spark, run.dataset),
+                                 run.month)
+    events_scope = pipeline_run.time_in_month("event_ts", run.month)
+    quarantine_scope = pipeline_run.quarantine_scope(SOURCE, run.month)
     try:
-        (result.curated.withColumn("run_id", F.lit(run_id))
-         .writeTo(audit_branch.branch_of(lake_tables.EVENTS, branch))
-         .option("snapshot-property.run_id", run_id)
+        (result.curated.withColumn("run_id", F.lit(run.run_id))
+         .writeTo(audit_branch.branch_of(tables.events, run.branch))
          .overwrite(events_scope))
         stage.done("curated events written to the branch")
-        (result.quarantine.withColumn("run_id", F.lit(run_id))
-         .writeTo(audit_branch.branch_of(lake_tables.QUARANTINE, branch))
-         .option("snapshot-property.run_id", run_id)
+        (result.quarantine.withColumn("run_id", F.lit(run.run_id))
+         .writeTo(audit_branch.branch_of(tables.quarantine, run.branch))
          .overwrite(quarantine_scope))
         stage.done("quarantine written to the branch")
     except PySparkException as error:
-        if events.STOP_PREFIX not in str(error):
+        reason = pipeline_run.stop_reason(error)
+        if reason is None:
             raise
-        reason = str(error).split(events.STOP_PREFIX, 1)[1].splitlines()[0]
-        print(f"\nSTOPPED, nothing published: {reason}\nbranch {branch} left for inspection")
-        spark.stop()
-        sys.exit(2)
+        pipeline_run.stopped(spark, run, reason)
 
-    counts = reconcile(spark, result, branch, events_scope, quarantine_scope, month)
+    counts = reconcile(spark, run, result, events_scope, quarantine_scope)
+    pipeline_run.show(counts)
     stage.done("reconciled from the branch")
-    unexplained = counts["unexplained"]
+    unexplained = next(c.rows for c in counts if c.stage == "unexplained")
     if unexplained != 0:
-        record(spark, run_id, dataset, scope, counts, note="not published")
-        print(f"\nSTOPPED, nothing published: {unexplained:,} rows unexplained\n"
-              f"branch {branch} left for inspection")
-        spark.stop()
-        sys.exit(2)
+        pipeline_run.record(spark, run, counts, outcome="not published")
+        pipeline_run.stopped(spark, run, f"{unexplained:,} rows unexplained")
 
-    audit_branch.publish(spark, tables, branch)
-    record(spark, run_id, dataset, scope, counts, note="published")
+    audit_branch.publish(spark, written, run.branch)
+    pipeline_run.record(spark, run, counts, outcome="published")
     stage.done("published and recorded")
     spark.stop()
     print("\npublished")
 
 
-def reconcile(spark: SparkSession, result: events.EventsResult, branch: str,
-              events_scope: Column, quarantine_scope: Column, month: str | None) -> dict[str, int]:
+def reconcile(spark: SparkSession, run: pipeline_run.Run, result: events.EventsResult,
+              events_scope: Column, quarantine_scope: Column) -> list[Count]:
     """Counts for the run's scope: rows read, and what the branch now holds."""
-    on_branch = lambda table: spark.read.option("branch", branch).table(table)  # noqa: E731
-    counts = {"rows read": result.read.count(),
-              "curated": on_branch(lake_tables.EVENTS).filter(events_scope).count()}
-    by_reason = (on_branch(lake_tables.QUARANTINE).filter(quarantine_scope)
-                 .groupBy("reason").count().collect())
-    for row in by_reason:
-        counts[f"quarantined: {row.reason}"] = row["count"]
-    counts["unexplained"] = counts["rows read"] - sum(
-        count for stage, count in counts.items() if stage != "rows read")
-    if month is None:
-        counts["outside the month reprocess window"] = (
-            result.read.filter(events.outside_reprocess_window()).count())
-    for stage, count in counts.items():
-        print(f"    {stage}: {count:,}")
+    def on_branch(table: str):
+        return spark.read.option("branch", run.branch).table(table)
+
+    read = result.read.count()
+    counts = [Count(SOURCE, "rows read", read),
+              Count(SOURCE, "curated", on_branch(run.tables.events).filter(events_scope).count())]
+    for row in (on_branch(run.tables.quarantine).filter(quarantine_scope)
+                .groupBy("reason").count().orderBy("reason").collect()):
+        counts.append(Count(SOURCE, f"quarantined: {row.reason}", row["count"]))
+    counts.append(Count(SOURCE, "unexplained", read - sum(c.rows for c in counts[1:])))
+    if run.month is None:
+        counts.append(Count(SOURCE, "outside the month reprocess window",
+                            result.read.filter(events.outside_reprocess_window()).count()))
     return counts
-
-
-def record(spark: SparkSession, run_id: str, dataset: str, scope: str,
-           counts: dict[str, int], note: str) -> None:
-    recorded_at = datetime.now(UTC)
-    rows = [(run_id, recorded_at, dataset, scope, "events", stage, count, note)
-            for stage, count in counts.items()]
-    (spark.createDataFrame(rows, spark.table(lake_tables.RECONCILIATION).schema)
-     .writeTo(lake_tables.RECONCILIATION)
-     .option("snapshot-property.run_id", run_id)
-     .append())
 
 
 if __name__ == "__main__":

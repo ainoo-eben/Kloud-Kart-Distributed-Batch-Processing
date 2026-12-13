@@ -34,7 +34,7 @@ Listed in the recommended reading order.
 | Deliverable | Location | Status |
 |---|---|---|
 | Data findings and row reconciliation | [work/data_findings.md](work/data_findings.md) | In progress |
-| Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | [work/jobs/](work/jobs/) | In progress: curated events built |
+| Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | [work/jobs/](work/jobs/) | In progress: curated events and order lines built |
 | Decision records (4 to 6) | [work/decisions/](work/decisions/) | In progress |
 | Measurement report | [work/runtime_report.md](work/runtime_report.md) | In progress |
 | Memo to the client | `work/client_memo.md` | Not started |
@@ -85,10 +85,19 @@ In Git Bash, prefix the commands with `MSYS_NO_PATHCONV=1` so the container
 paths are not rewritten.
 
 ```bash
-# Curated events and their quarantine rows: the full history, or one month
+# 1. Curated events and their quarantine rows: the full history, or one month
 docker compose exec spark spark-submit /home/jovyan/work/jobs/build_events.py history
 docker compose exec spark spark-submit /home/jovyan/work/jobs/build_events.py history 2026-02
+
+# 2. Curated order lines with Finance's corrections (needs the events first)
+docker compose exec spark spark-submit /home/jovyan/work/jobs/build_order_lines.py history
+docker compose exec spark spark-submit /home/jovyan/work/jobs/build_order_lines.py history 2025-11
 ```
+
+The `history` dataset writes to the namespaces `lake.curated` and
+`lake.audit`. Any other dataset writes to its own, prefixed with its name
+(`dev` writes to `lake.dev_curated` and `lake.dev_audit`), so test runs never
+mix with the real history.
 
 A run prints its counts and records them in `lake.audit.reconciliation`. If
 a stop rule fires or any row is unexplained, it exits with code 2, publishes

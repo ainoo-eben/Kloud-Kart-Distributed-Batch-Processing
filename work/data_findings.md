@@ -42,8 +42,8 @@ where F-02 doubles four and F-01's zeros are easy to notice. F-09 ranks above
 F-06 because it shapes every promotion's revenue, where F-06 changes one.
 F-06 ranks above F-03 because it changes a promotion's revenue directly; F-03
 only affects the ordinary days promotions are compared with. The pipeline
-that applies the rules below is not built yet; the reconciliation gains its
-remaining stages when it is.
+now applies the rules for events, order lines and Finance's corrections; the
+promotion table, which applies F-04, F-08 and F-09, is not built yet.
 
 ## Reconciliation
 
@@ -62,8 +62,17 @@ remaining stages when it is.
 The raw counts come from the schema contract check, which compares Spark's
 read with each file's own row count
 ([output](results/checks/schema_contract_history.txt)). The deltas are
-measured by profiling; the pipeline that applies them is not built yet. The remaining stages (quarantined rows and the curated tables) are
-added when it is.
+measured by profiling. The pipeline reproduces every one of them, row for
+row, and publishes a table only when rows read equal rows curated plus rows
+quarantined:
+
+| Pipeline stage, full history | Rows | Where the rows went |
+|---|---|---|
+| Events read | 107,923,388 | 107,493,893 to `lake.curated.events`; 429,495 to `lake.audit.quarantine` as "repeated delivery"; 0 unexplained ([output](results/pipeline/build_events_history_full.txt)) |
+| Order lines read | 5,310,290 | 5,089,479 to `lake.curated.order_lines`; 220,811 to `lake.audit.quarantine` as "copy in an earlier export"; 0 unexplained ([output](results/pipeline/build_order_lines_history_full.txt)) |
+| Finance correction rows read | 1,891 | each recorded in `lake.curated.finance_corrections` with its outcome: 1,884 applied, 2 "repeated row, same values", 5 "order not in exports"; 0 unexplained (same output) |
+
+Every run also appends these counts to `lake.audit.reconciliation`.
 
 ## Findings, ranked by risk
 
@@ -100,16 +109,18 @@ added when it is.
   look as if they were ordered the day before their export: all are shifted
   app orders recorded between 00:00 and 01:00 on the 1st, whose purchase
   happened on the last day of the previous month.
-- **What I did about it:** I will take the order time of an app order from its
-  purchase event, which the evidence shows is the true moment. I rejected
-  subtracting one hour for a fixed date range: an unshifted app order placed
-  between 00:00 and 01:00 on 1 May 2026 cannot be told apart from a shifted
-  one by its date alone. The pipeline will also count orders whose gap is
-  neither a few seconds nor about one hour, and stop if any appear. The
-  pipeline that applies this is not built yet.
+- **What I did about it:** the pipeline takes every order's time from its
+  earliest purchase event, which the evidence shows is the true moment, and
+  keeps the recorded time in `recorded_order_ts`. I rejected subtracting one
+  hour for a fixed date range: an unshifted app order placed between 00:00
+  and 01:00 on 1 May 2026 cannot be told apart from a shifted one by its date
+  alone. The pipeline stops if an order's gap is neither a few seconds nor,
+  for an app order, about one hour; on the full history none is, and
+  1,369,287 lines read (including duplicate copies) carry the one-hour gap
+  ([output](results/pipeline/build_order_lines_history_full.txt)).
 - **Residual risk:** the fix needs a purchase event for every order. That
   holds for the whole history today; an order without one would keep its
-  recorded time, and the planned count would report it. The cause of the
+  recorded time, and the pipeline counts such lines in every run (0 today). The cause of the
   shift is not in the data, so I cannot say whether other app timestamps,
   outside the orders, were shifted the same way.
 
@@ -145,7 +156,9 @@ added when it is.
 - **What I did about it:** I proved the rule in the data before choosing it:
   where a line appears in more than one export, keep the copy from the latest
   export, because the evidence shows the later copy only ever completes a
-  `pending` status. The pipeline that applies the rule is not built yet.
+  `pending` status. The pipeline applies it and quarantines the 220,811
+  earlier copies; it stops if copies ever differ in anything but a pending
+  status completing.
 - **Residual risk:** the rule relies on later exports never being worse than
   earlier ones, which holds for this re-export but is not guaranteed for future
   ones. Orders from the last days of other months were never re-exported, so
@@ -179,14 +192,13 @@ added when it is.
   count using only the new names fails the same way for the first 31
   promotions. Either way, comparing promotions across the two platforms is
   meaningless until the names are aligned.
-- **What I did about it:** nothing in the pipeline yet. I plan to map both
-  vocabularies to one set of curated event types during cleaning, and to make
-  the pipeline stop with a clear message if any event type outside the known
-  list appears.
+- **What I did about it:** the pipeline maps both vocabularies to the new
+  platform's names (`view`, `add_to_cart`), keeps the exported name in
+  `source_event_type`, and stops with the platform and the name if any event
+  type outside a platform's known list appears.
 - **Residual risk:** I have not yet compared the other columns of the two
   platforms, which may differ in the same way. A future platform change could
-  introduce names that no mapping covers; the planned check is meant to catch
-  that.
+  introduce names that no mapping covers; the stop rule catches that.
 
 ### F-04: Late-month orders frozen as pending — Severity: High
 
@@ -228,7 +240,8 @@ added when it is.
   only observed outcome of pending lines: in the November 2025 re-export,
   90.7% of them became `delivered`, 5.6% `cancelled` and 3.7% `returned`, so
   only the delivered share is estimated as headline revenue. The decisions
-  will be recorded in an ADR; the pipeline that applies them is not built yet.
+  are recorded in [ADR-003](decisions/ADR-003-promotion-lift-baseline.md);
+  the promotion table that applies them is not built yet.
 - **Residual risk:** the estimate rests on one month. November holds Black
   Friday, so its cancellation and return rates may not represent other months.
 
@@ -304,11 +317,18 @@ added when it is.
   11 corrected lines (1,087.49 GHS) were bought at 17:59, just before the sale
   opened at 18:00. Their order time reads 19:00, shifted by F-05, which
   suggests Finance placed lines in the sale by the shifted order time.
-- **What I did about it:** the pipeline will apply each correction once, keep
-  the uncorrected value so the before and after numbers can both be shown,
-  and quarantine the 5 refunds with the reason "order not in exports". The 11
-  lines bought before the sale are applied as Finance listed them and flagged
-  for Finance to confirm. The pipeline that applies this is not built yet.
+- **What I did about it:** the pipeline applies each correction once, keeps
+  the exported value in `exported_discount_ghs`, and tags the table before
+  and after the corrections so both numbers can be shown. Every list row is
+  recorded with its outcome, including the 5 refunds as "order not in
+  exports". Lines bought before the sale are applied as Finance listed them
+  and flagged for Finance to confirm. The pipeline times a line by its
+  order's earliest purchase (F-05), so it flags 12 lines in 7 orders: the 11
+  above, and the second line of an order whose first product was bought at
+  17:59:34 and whose second at 18:00:21
+  ([output](results/pipeline/build_order_lines_history_full.txt)). Fashion
+  products already showed the 25% sale price from at least 17:50, so these
+  shoppers paid the sale price.
 - **Residual risk:** the same symptom appears far beyond FS2603A; see "Could
   not verify". The 13 rows where Finance's amount differs from the implied
   discount are applied as listed, unexplained.
@@ -336,8 +356,9 @@ added when it is.
   are part of a comparison, the comparison doubles, and the promotions it is
   measured against look weaker than they were.
 - **What I did about it:** I confirmed the copies are identical, so keeping one
-  copy per `event_id` loses nothing. The pipeline that applies it is not built
-  yet.
+  copy per `event_id` loses nothing. The pipeline keeps each event's first
+  delivery and quarantines the 429,495 later copies; it stops if copies ever
+  differ in anything but where they arrived.
 - **Residual risk:** the rule assumes `event_id` is unique per real event. It
   holds across the whole history apart from these copies. The two platforms
   write ids in different formats (every old-platform id is `E` followed by
@@ -369,13 +390,15 @@ added when it is.
 - **Effect on the client's number:** no promotion falls in the gap. But
   promotions are compared with ordinary days, and 12 and 13 July hold 0 and
   1 orders. Counted as ordinary days, they lower the baseline, so a
-  promotion compared with them looks better than it was. The effect depends
-  on the baseline definition, which is not decided yet.
-- **What I did about it:** I will leave 12 and 13 July 2025 out of the
-  ordinary days, and list them as excluded beside the promotion figures. The
-  pipeline will also report any day with no orders, so a future outage cannot
-  enter the baseline unnoticed. The decision on comparable ordinary days will
-  be recorded in an ADR; the pipeline that applies it is not built yet.
+  promotion compared with them looks better than it was. How much depends on
+  the baseline definition (ADR-003).
+- **What I did about it:** I leave 12 and 13 July 2025 out of the ordinary
+  days, and list them as excluded beside the promotion figures. The
+  pipeline reports every day with no orders in each run, so a future outage
+  cannot enter the baseline unnoticed; on the full history it reports
+  12 July 2025 (13 July has one order). The comparable ordinary days are
+  defined in [ADR-003](decisions/ADR-003-promotion-lift-baseline.md); the
+  promotion table that applies them is not built yet.
 - **Residual risk:** see "Could not verify": whether customers could not
   shop, or both systems failed to record. Either way the two days are not
   ordinary.
@@ -412,10 +435,10 @@ added when it is.
   `C0000123` were compared as they are.
 - **What I did about it:** the schemas already read the two order variants
   separately, because Spark cannot combine a number column with a text
-  column. The pipeline will write anonymous as empty on both platforms and
-  each order's customer as its number, keeping the original value beside it.
-  It will stop on any id that is negative or does not match its variant's
-  form. The pipeline that applies this is not built yet.
+  column. The pipeline writes anonymous as empty on both platforms and each
+  order's customer as its number, keeping the exported value in
+  `source_customer_id`. It stops on any id that is negative or does not
+  match its variant's form.
 - **Residual risk:** I assume `0` is never a real customer; no order, and no
   purchase event, has customer `0` or an empty customer, which supports it.
 

@@ -15,31 +15,17 @@ Rules and where they come from (data_findings.md, ADR-001, ADR-002):
 Every row read comes out either curated or quarantined with a reason, so raw
 rows always equal curated rows plus quarantined rows.
 
-The stop rules are written into the rows themselves (stop_if): the first
-offending row fails the task, and with it the write, while the data is read
-once. No separate counting pass reads the history again.
+The stop rules are written into the rows (pipeline_run.stop_if).
 """
 
 from dataclasses import dataclass
-from datetime import date
 
 from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
 import raw_sources
 import schemas
-
-
-class StopRun(Exception):
-    """The data broke an assumption the evidence has not covered; a person must decide."""
-
-
-STOP_PREFIX = "STOP RUN: "
-
-
-def stop_if(condition: Column, message: Column, value: Column) -> Column:
-    """value, or a failed task carrying message when condition holds (see module docstring)."""
-    return F.when(condition, F.raise_error(F.concat(F.lit(STOP_PREFIX), message))).otherwise(value)
+from pipeline_run import StopRun, month_start, next_month, stop_if
 
 
 # F-01: each platform's own names, mapped to the curated (new-platform) names.
@@ -79,15 +65,6 @@ class EventsResult:
     curated: DataFrame      # one row per event_id, CURATED_COLUMNS
     quarantine: DataFrame   # QUARANTINE_COLUMNS
     read: DataFrame         # every raw row read: row_month, platform and arrival
-
-
-def month_start(month: str) -> date:
-    year, number = (int(part) for part in month.split("-"))
-    return date(year, number, 1)
-
-
-def next_month(start: date) -> date:
-    return date(start.year + start.month // 12, start.month % 12 + 1, 1)
 
 
 def _folder_filters(month: str | None):
