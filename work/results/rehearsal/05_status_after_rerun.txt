@@ -1,0 +1,22 @@
+dataset history
+
+=== tables: what `main` shows, and runs left behind
+lake.curated.products: main shows run 20261213T205946Z_cccd67, committed 2026-12-13 21:00:58 UTC
+lake.curated.promotions: main shows run 20261213T205946Z_cccd67, committed 2026-12-13 21:00:59 UTC
+lake.curated.events: main shows run 20261213T214913Z_c7ce5c, committed 2026-12-13 21:50:05 UTC
+lake.curated.events:   LEFT BEHIND: branch run_20261213T214740Z_ea415a (last commit 2026-12-13 21:21:43 UTC), not visible on main
+lake.curated.order_lines: main shows run 20261213T214913Z_c7ce5c, committed 2026-12-13 21:50:51 UTC
+lake.curated.finance_corrections: main shows run 20261213T214913Z_c7ce5c, committed 2026-12-13 21:51:09 UTC
+lake.audit.quarantine: main shows run 20261213T214913Z_c7ce5c, committed 2026-12-13 21:50:57 UTC
+lake.audit.quarantine:   LEFT BEHIND: branch run_20261213T214740Z_ea415a (last commit 2026-12-13 21:22:27 UTC), not visible on main
+lake.audit.reconciliation: main shows run 20261213T214913Z_c7ce5c, committed 2026-12-13 21:51:14 UTC
+
+=== the 5 latest runs in lake.audit.reconciliation
+20261213T214913Z_c7ce5c  run_pipeline         scope 2026-02  last recorded 2026-12-13 21:51:14 UTC  published: events, finance_corrections, order_lines
+20261213T212103Z_62f440  command not recorded scope 2026-02  last recorded 2026-12-13 21:22:39 UTC  published: events, finance_corrections, order_lines
+20261213T205946Z_cccd67  command not recorded scope full     last recorded 2026-12-13 21:20:03 UTC  published: events, finance_corrections, order_lines, products, promotions
+20261213T204958Z_c3daae  command not recorded scope 2026-03  last recorded 2026-12-13 20:52:14 UTC  published: events, finance_corrections, order_lines
+20261213T202819Z_f35812  command not recorded scope full     last recorded 2026-12-13 20:49:51 UTC  published: events, finance_corrections, order_lines, products, promotions
+
+=== verdict
+NOT FINISHED: run 20261213T214740Z_ea415a stopped or was killed before publishing lake.curated.events, lake.audit.quarantine. Readers never saw its writes. Follow 'Recover a failed run' in the runbook.

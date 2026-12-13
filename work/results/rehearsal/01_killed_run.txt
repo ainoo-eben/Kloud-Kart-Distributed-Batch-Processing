@@ -1,0 +1,8 @@
+killed at 2026-12-13 21:48:10 UTC (SIGKILL to the spark-submit JVM)
+--- job output
+reference tables left as they are: a month run does not rebuild them
+run 20261213T214740Z_ea415a: build_events, dataset history, scope 2026-02, branch run_20261213T214740Z_ea415a
+  tables ready, branch created: 1 s
+exit 137
+--- still running?
+219952 bash -c echo "killed at 2026-12-13 21:48:10 UTC (SIGKILL to the spark-submit JVM)"; echo "--- job output"; cat /tmp/rehearsal_run.log; echo "--- still running?"; pgrep -fa SparkSubmit || echo "nothing running"

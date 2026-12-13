@@ -1,0 +1,11 @@
+planted /home/jovyan/lake/warehouse/curated/events/data/rehearsal_planted_orphan.parquet
+dataset history, run 20261213T214740Z_ea415a (started 2026-12-13 21:47:40 UTC): looking only
+lake.curated.products: nothing left by this run
+lake.curated.promotions: nothing left by this run
+lake.curated.events: branch run_20261213T214740Z_ea415a would be dropped
+lake.curated.events: orphan file found: /home/jovyan/lake/warehouse/curated/events/data/rehearsal_planted_orphan.parquet
+lake.curated.order_lines: nothing left by this run
+lake.curated.finance_corrections: nothing left by this run
+lake.audit.quarantine: branch run_20261213T214740Z_ea415a would be dropped
+lake.audit.reconciliation: nothing left by this run
+exit 0

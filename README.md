@@ -39,7 +39,7 @@ Listed in the recommended reading order.
 | Measurement report | [work/runtime_report.md](work/runtime_report.md) | In progress |
 | Memo to the client | `work/client_memo.md` | Not started |
 | Improvement beyond the brief | `work/improvement.md` | Not started |
-| Recovery runbook | `work/runbooks/recovery.md` | Not started |
+| Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed once; updated after each drill |
 | Incident post-mortems | `work/postmortems/` | Not started |
 
 ## Prerequisites
@@ -118,6 +118,17 @@ pipeline does not run the steps after it.
 |---|---|---|
 | Rerun and month isolation | `spark-submit /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result](work/results/checks/rerun_check_history_2026_02.txt)) |
 | Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` | Each of 12 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged ([result](work/results/checks/stop_rule_check.txt)) |
+
+### Recovering from a failed run
+
+The [recovery runbook](work/runbooks/recovery.md) says when and how to use
+these tools. Each prints what it would do unless given `--apply`.
+
+| Tool | Command (inside the `spark` container) | What it does |
+|---|---|---|
+| Lake status | `spark-submit /home/jovyan/work/ops/lake_status.py history` | Read-only: which run each table's `main` shows, any branch a failed run left behind, the latest runs, and a verdict (`OK` or `NOT FINISHED`) |
+| Clean up a failed run | `spark-submit /home/jovyan/work/ops/clean_up_run.py history <run id> [--apply]` | Drops the run's branches and deletes files it wrote that no table refers to |
+| Roll back | `spark-submit /home/jovyan/work/ops/roll_back.py history <run id> [--apply]` | Moves `main` of each table back to the snapshot that run published |
 
 ## Repository layout
 

@@ -1,0 +1,38 @@
+220731 bash -c pgrep -fa org.apache.spark.deploy.SparkSubmit || echo "nothing running"; spark-submit /home/jovyan/work/jobs/run_pipeline.py history 2026-02 2>/dev/null; echo "exit $?"
+reference tables left as they are: a month run does not rebuild them
+run 20261213T214913Z_c7ce5c: build_events, dataset history, scope 2026-02, branch run_20261213T214913Z_c7ce5c
+  tables ready, branch created: 1 s
+  curated events written to the branch: 47 s
+  quarantine written to the branch: 30 s
+    events | rows read: 4,849,196
+    events | curated: 4,419,701
+    events | quarantined: repeated delivery: 429,495
+    events | unexplained: 0
+  reconciled from the branch: 2 s
+  published and recorded: 0 s
+published
+run 20261213T214913Z_c7ce5c: build_order_lines, dataset history, scope 2026-02, branch run_20261213T214913Z_c7ce5c
+  tables ready, branch created: 0 s
+  curated order lines written to the branch: 9 s
+  Finance's corrections merged on the branch: 4 s
+  quarantine written to the branch: 6 s
+  correction outcomes written to the branch: 11 s
+    order_lines | rows read: 209,167
+    order_lines | curated: 209,167
+    order_lines | unexplained: 0
+    order_lines | lines read with no purchase event (recorded time kept): 0
+    order_lines | lines read recorded an hour after purchase (F-05): 89,883
+    order_lines | days without orders: 0
+    finance_corrections | list rows: 1,891
+    finance_corrections | outcome: applied: 1,884
+    finance_corrections | outcome: order not in exports: 5
+    finance_corrections | outcome: repeated row, same values: 2
+    finance_corrections | unexplained: 0
+    finance_corrections | flag: bought outside every promotion window: 12
+    finance_corrections | flag: differs from the implied promotion discount: 13
+    finance_corrections | applied lines without Finance's amount: 0
+  reconciled from the branch: 5 s
+  published and recorded: 0 s
+published
+  pipeline 20261213T214913Z_c7ce5c, scope 2026-02: 117 s
+exit 0

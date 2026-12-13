@@ -1,0 +1,272 @@
+# Recovery runbook: the curated history
+
+This runbook is for whoever is on call when a pipeline run fails, including
+someone who has never read the code. It covers four tasks:
+
+1. [Find out whether the last run finished](#1-find-out-whether-the-last-run-finished)
+2. [Recover from a failed run](#2-recover-from-a-failed-run)
+3. [Re-run one month safely](#3-re-run-one-month-safely)
+4. [Roll the tables back to a known-good version](#4-roll-the-tables-back-to-a-known-good-version)
+
+It ends with a record of each time it was rehearsed or used, and what changed
+in it as a result (section 5).
+
+## What you need to know first
+
+- **Readers only ever see published data.** Every step of the pipeline
+  writes on its own branch of each table, named `run_<run id>`, and only
+  moves the table's `main` (what Adwoa and every query read) once all its
+  rows reconcile. A run that fails part-way never changes `main`. So the
+  question after a failure is never "is the data half-written?" but "which
+  step did not publish, and what did it leave behind?"
+- **Every run has a run id**, for example `20261213T202819Z_f35812` (UTC
+  start time and a random suffix). Every table commit carries it, and every
+  run records its row counts, step by step, in `lake.audit.reconciliation`.
+- **Steps and their order.** A full rebuild runs reference tables
+  (products, promotions), then events, then order lines (with Finance's
+  corrections). A one-month run runs events and order lines for that month
+  only. Each step publishes on its own, so a run killed in the order-lines
+  step has already published its events; that is safe, because a rerun
+  replaces the same rows with the same values.
+- **Exit codes.** `0`: published. `2`: a stop rule found data it was not
+  built for, and the step published nothing (the message after `STOPPED`
+  says what). Anything else: the job crashed or was killed.
+
+### Rules that keep a recovery safe
+
+- Run one job at a time. The `lake` catalog is not safe for two writers.
+- Never edit, move or delete the raw exports under `data/`: they are the
+  evidence every number is checked against.
+- Never delete files in the warehouse by hand. Use the tools below; they
+  only touch what no table refers to.
+- Never write to a table's `main` directly. Rerun the pipeline instead.
+
+## How to run the commands
+
+Open a shell in the Spark container from the project folder, and run every
+command below inside it:
+
+```bash
+docker compose exec spark bash
+```
+
+Before any recovery step, check that no other Spark job is running. The
+tools that change anything refuse to start if one is, but check anyway:
+
+```bash
+pgrep -fa org.apache.spark.deploy.SparkSubmit || echo "nothing running"
+```
+
+Each line it prints is a running Spark job (a pipeline step, a check or a
+notebook session). If you run this through `docker compose exec spark bash
+-c '...'` instead of an open shell, the `bash -c` line of your own command
+also matches: ignore that one.
+
+## 1. Find out whether the last run finished
+
+```bash
+spark-submit /home/jovyan/work/ops/lake_status.py history 2>/dev/null
+```
+
+It prints three parts:
+
+- **Tables:** for each table, the run whose data `main` shows and when it
+  was committed, and any `LEFT BEHIND` branch from a run that did not
+  publish. That line says either that the run committed on its branch, and
+  when, or `no commit by this run`: the run was stopped before it wrote
+  anything, and the branch still points at the snapshot it was made from.
+- **Latest runs:** the last five runs in the reconciliation log, with the
+  command, the scope (`full` or a month) and which steps published.
+- **Verdict:** either `OK`, or one `NOT FINISHED` line per run that left
+  something behind or did not publish every step.
+
+If the verdict is `OK`, the last run finished and there is nothing to do.
+Otherwise go to section 2.
+
+## 2. Recover from a failed run
+
+### 2.1 Note the failed run's id and scope
+
+From the `NOT FINISHED` line of `lake_status.py`, note the **run id**. Find
+its **scope** (`full` or a month such as `2026-02`) in one of these places,
+in this order:
+
+1. the job's own output, whose first line reads
+   `run <run id>: <step>, dataset history, scope <scope>, ...`;
+2. the "latest runs" list of `lake_status.py`, if the run recorded any step;
+3. if neither shows it, treat the scope as `full`.
+
+### 2.2 Show what readers could see
+
+For the table the run was writing (from the `LEFT BEHIND` lines), list the
+snapshots `main` has shown, newest first, and the table's branches:
+
+```bash
+spark-sql --conf spark.sql.session.timeZone=UTC -e "
+  SELECT h.made_current_at, h.snapshot_id, s.summary['run_id'] AS run_id
+  FROM lake.curated.events.history h JOIN lake.curated.events.snapshots s USING (snapshot_id)
+  ORDER BY h.made_current_at DESC LIMIT 5;
+  SELECT r.name, r.type, s.committed_at, s.summary['run_id'] AS run_id
+  FROM lake.curated.events.refs r JOIN lake.curated.events.snapshots s USING (snapshot_id);" 2>/dev/null
+```
+
+Replace `lake.curated.events` with the table concerned. If the failed run's
+id appears only on its `run_...` branch and not in the history of `main`,
+no reader ever saw its writes: `main` still shows the last published run in
+full. Keep this output for the incident record.
+
+### 2.3 Decide: rerun, or stop and ask
+
+- **The job was killed or crashed** (exit code other than 0 or 2, or no
+  `STOPPED` line): rerun the same scope (2.4). The pipeline replaces whole
+  months, so a rerun gives the same result as an uninterrupted run.
+- **A stop rule fired** (exit code 2, a line starting `STOPPED`): do not
+  rerun until someone has looked at the message. It means the data broke
+  an assumption that the numbers depend on, such as a new event name or a
+  changed column. The run's branch holds what it had written, for
+  inspection. Record the message and escalate to the data engineer; a rerun
+  will stop again in the same place.
+
+### 2.4 Rerun the same scope
+
+```bash
+# scope full
+spark-submit /home/jovyan/work/jobs/run_pipeline.py history
+# scope one month, for example 2026-02
+spark-submit /home/jovyan/work/jobs/run_pipeline.py history 2026-02
+```
+
+Each step ends with `published`. A full rebuild takes about 20 minutes, one
+month about 2.
+
+### 2.5 Check the recovery
+
+Run `lake_status.py` again (section 1). The new run must be listed with
+every step published. The failed run's branch is still listed as
+`LEFT BEHIND` until you clean it up.
+
+### 2.6 Clean up what the failed run left behind
+
+First look, then clean:
+
+```bash
+spark-submit /home/jovyan/work/ops/clean_up_run.py history <failed run id> 2>/dev/null
+spark-submit /home/jovyan/work/ops/clean_up_run.py history <failed run id> --apply 2>/dev/null
+```
+
+The first command lists the branches it would drop and the orphan files:
+files under a table's folder, written since the failed run started, that the
+table does not refer to (a killed job can leave data files it never
+committed). The second drops the branches, deletes those files and confirms
+none is left. Files that later runs wrote are referenced by their snapshots,
+so they are never selected. Run `lake_status.py` once more: the verdict must
+be `OK`.
+
+Iceberg's own `remove_orphan_files` procedure is not used here: it refuses
+to look at files less than 24 hours old, so it cannot clean up on the day of
+the failure.
+
+## 3. Re-run one month safely
+
+Use this when one month's source data has been corrected or re-delivered.
+
+1. Check nothing is running, and that `lake_status.py` reports `OK`. If it
+   does not, recover first (section 2).
+2. Run the month:
+
+   ```bash
+   spark-submit /home/jovyan/work/jobs/run_pipeline.py history 2026-02
+   ```
+
+3. Check that every step printed `unexplained: 0` and `published`.
+
+What it changes: the month's partitions of events, order lines and the
+quarantine, and the Finance corrections table, which is always rebuilt
+whole because each correction's outcome depends on every month. It does not
+change any other month's files or the product and promotion tables. This is
+tested by `work/checks/rerun_check.py`.
+
+## 4. Roll the tables back to a known-good version
+
+Use this when a run published numbers that later turn out to be wrong, and
+the previous version must be restored while the cause is found.
+
+1. Choose the known-good run from the "latest runs" list of
+   `lake_status.py`: normally the last run before the bad one.
+2. See what the rollback would do:
+
+   ```bash
+   spark-submit /home/jovyan/work/ops/roll_back.py history <good run id> 2>/dev/null
+   ```
+
+   It lists, for each table that run wrote, the snapshot `main` would move
+   back to. Tables the run did not write are left as they are.
+3. Roll back:
+
+   ```bash
+   spark-submit /home/jovyan/work/ops/roll_back.py history <good run id> --apply 2>/dev/null
+   ```
+
+4. Run `lake_status.py`: each table now shows the good run.
+
+Nothing is deleted. The bad run's snapshots stay in each table's history,
+so the rollback can be undone by rolling back to the later run. The next
+pipeline run starts from the rolled-back tables.
+
+### Reading the order lines before and after Finance's corrections
+
+The last full rebuild tags the order lines before and after it applied
+Finance's correction list. Read either without changing anything:
+
+```bash
+spark-sql -e "SELECT sum(discount_ghs) FROM lake.curated.order_lines VERSION AS OF 'before_corrections';
+              SELECT sum(discount_ghs) FROM lake.curated.order_lines VERSION AS OF 'after_corrections';" 2>/dev/null
+```
+
+The exported discount is also kept on every line, in `exported_discount_ghs`.
+
+## 5. Rehearsals and uses of this runbook
+
+Each entry lists what was done, what the runbook got right, and what was
+changed in it or in the tools as a result. The outputs are kept in
+`work/results/rehearsal/`.
+
+### 2026-12-13: rehearsal, a one-month run killed during its events step
+
+**What was done.** I started `run_pipeline.py history 2026-02` (run
+`20261213T214740Z_ea415a`) and killed the Spark job with SIGKILL at
+21:48:10 UTC, 30 seconds in, while it was building the month's events on
+its branch. It exited with code 137. Then I followed section 2 using only this runbook.
+
+| Step | Result | Output |
+|---|---|---|
+| 1. Did the last run finish? | `NOT FINISHED`: branch `run_20261213T214740Z_ea415a` left on `curated.events` and `audit.quarantine` | `02_status_after_kill.txt` |
+| 2.2 What readers could see | The killed run is absent from the history of `main`, which still shows run `20261213T212103Z_62f440`; its branch points at that same snapshot; no data file was written | `03_what_readers_saw.txt` |
+| 2.3 Decide | Killed, not stopped: rerun | `01_killed_run.txt` |
+| 2.4 Rerun 2026-02 | Run `20261213T214913Z_c7ce5c` published every step with 0 unexplained rows, in 117 s | `04_rerun.txt` |
+| 2.5 Check | New run published; failed run's branches still listed, as expected | `05_status_after_rerun.txt` |
+| 2.6 Clean up, look | Both branches listed; no orphan file. To prove the scan finds one, I first planted a dummy file in the events data folder: it was the only file listed | `06_clean_up_look.txt` |
+| 2.6 Clean up, apply | Branches dropped, planted file deleted, 0 left | `07_clean_up_apply.txt` |
+| Final status | `OK` | `08_status_after_clean_up.txt` |
+
+**Answer to "could a reader have seen a half-written result?"** No. `main`
+never moved during the killed run, so every query read run `62f440`'s
+complete data throughout.
+
+**What the runbook got right.** The status tool found the failed run and the
+tables concerned on its own; the decision rule (killed, so rerun) and the
+rerun needed no knowledge of the code; the rerun gave a complete month.
+
+**What was changed as a result.**
+
+1. The cleanup failed on its first try: Iceberg's `remove_orphan_files`
+   refuses any file less than 24 hours old. `clean_up_run.py` now finds
+   orphan files itself, limited to files written since the failed run
+   started, and section 2.6 explains this.
+2. `lake_status.py` labelled the left-behind branch with a "last commit"
+   time that was really the time of the snapshot the branch was made from,
+   which suggested the killed run had committed. It now says
+   `no commit by this run` in that case (section 1).
+3. The `pgrep SparkSubmit` check also matched the shell that ran it when
+   used through `bash -c`. It now uses the full class name, and the section
+   says which line to ignore.
