@@ -2,10 +2,12 @@
 
     spark-submit /home/jovyan/work/jobs/run_pipeline.py <dataset> [YYYY-MM]
 
-Full rebuild: reference tables, then events, then order lines (each needs the
-one before it). One month: events and order lines for that month only. The
-reference tables are not month data, so a month run leaves them as they are;
-they must already exist.
+Full rebuild: reference tables, then events, then order lines, then the
+promotion-performance table (each needs the ones before it). One month:
+events and order lines for that month only, then the promotion-performance
+table in full (a promotion's comparison days and the margin of error reach
+across months). The reference tables are not month data, so a month run
+leaves them as they are; they must already exist.
 
 All jobs run in one Spark session under one run id, so every table the run
 publishes carries the same run id in its snapshot history. Each job writes on
@@ -18,6 +20,7 @@ from pyspark.sql import SparkSession
 
 import build_events
 import build_order_lines
+import build_promotion_performance
 import build_reference
 import pipeline_run
 
@@ -40,6 +43,7 @@ def run_all(spark: SparkSession, run: pipeline_run.Run) -> None:
         print("reference tables left as they are: a month run does not rebuild them", flush=True)
     build_events.run_job(spark, run)
     build_order_lines.run_job(spark, run)
+    build_promotion_performance.run_job(spark, run)
     stage.done(f"pipeline {run.run_id}, scope {run.scope}")
 
 

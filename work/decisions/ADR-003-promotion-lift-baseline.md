@@ -42,7 +42,7 @@ spread.
 |---|---|---|
 | Every promotion starts and ends on a whole hour, so windows can be compared hour by hour | Yes | 0 of 74 promotions off the hour (placebo output) |
 | All times are UTC, so "the same hours" means the same moment of the day in every source | Yes | Time zone check ([output](../results/profiling/time_zones_history.txt)) |
-| The placebo error for orders and revenue holds for views, cart adds and purchases | No | The placebo test covered orders and revenue; Phase 6 runs it on the event measures before their margins are reported |
+| The placebo error for orders and revenue holds for views, cart adds and purchases | Yes | The promotion table measures every margin on 799 placebo windows each run: views ±18.7%, cart adds ±20.9%, purchases ±23.0%, against ±22.7% for retail orders ([output](../results/pipeline/build_promotion_performance_history.txt)) |
 | Shoppers do not buy noticeably less in the days after a promotion | No | Placebo windows contain no promotion, so they cannot show it; Phase 6 measures the days after each promotion against the days before |
 
 ## Decision
@@ -86,6 +86,26 @@ promotion's lift inside them is not evidence of an effect:
 The table that applies this is `lake.marts.promotion_performance` (ADR-001),
 one row per promotion, rebuilt in full whenever the curated tables are
 published.
+
+### How the table applies it
+
+- **The margin is measured on every run, not copied.** The job computes the
+  same lift for placebo windows (each promotion's hours and category moved 5
+  to 10 weeks to a time with no promotion) with the same code as the real
+  lifts, and takes the 90% bound per measure. On the history it finds ±22.7%
+  for retail orders and ±29.7% for retail revenue from 799 windows, matching
+  the profiling above. A new export or a larger history gets its own margin.
+  With fewer than 50 placebo windows (a history of a few months) the margin
+  is left empty and the verdict says it is not measurable.
+- **The days left out are found by rule, not by date:** any day with fewer
+  orders than 10% of the median day's. On the history that is 12 and 13 July
+  2025 and the partial edge days, 30 September 2024 and 1 October 2026.
+- **The large buyer is found by quantity, not by account id:** a customer
+  whose median line is more than 10 units. On the history that is one
+  account, the one of F-09.
+- **Each lift measure has its margin and the two retail measures a
+  verdict:** higher than, lower than, or not distinguishable from ordinary
+  days.
 
 ## Alternatives considered
 

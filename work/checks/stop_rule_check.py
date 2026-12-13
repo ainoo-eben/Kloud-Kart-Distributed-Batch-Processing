@@ -29,7 +29,7 @@ from pathlib import Path
 
 FIXTURES = Path("/tmp/kk_stop_rules")
 WAREHOUSE = Path("/home/jovyan/lake/warehouse")
-NAMESPACES = ["stop_test_curated", "stop_test_audit"]
+NAMESPACES = ["stop_test_curated", "stop_test_audit", "stop_test_marts"]
 DATASET = "stop_test"
 WORK = Path("/home/jovyan/work")
 STOPPED_EXIT_CODE = 2
@@ -51,6 +51,7 @@ class Scenario:
 SCENARIOS = [
     Scenario("duplicate_product", "build_reference", "listed more than once", REFERENCE),
     Scenario("promotion_ends_before_start", "build_reference", "ends before it starts", REFERENCE),
+    Scenario("promotion_off_the_hour", "build_reference", "starts or ends off the hour", REFERENCE),
     Scenario("unknown_event_type", "build_events", "outside the known list", EVENTS),
     Scenario("negative_customer", "build_events", "negative customer_id", EVENTS),
     Scenario("differing_event_copies", "build_events", "copies differ beyond their arrival", EVENTS),

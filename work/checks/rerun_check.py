@@ -9,8 +9,10 @@ Phase 4 exit gate, on tables that have already been built in full:
      month-partitioned tables (events, order lines, quarantine) every other
      month must keep exactly the same data files, and the month itself must
      get new ones; the reference tables must keep the same snapshot. The
-     finance_corrections table is rewritten whole by design (each list row's
-     outcome depends on every month), so only its contents are compared.
+     finance_corrections and promotion_performance tables are rewritten whole
+     by design (a list row's outcome, and a promotion's comparison days and
+     margin of error, depend on every month), so only their contents are
+     compared.
 
 Run inside the spark container:
     spark-submit /home/jovyan/work/checks/rerun_check.py <dataset> <YYYY-MM>
@@ -76,7 +78,7 @@ def files(spark: SparkSession, table: str, month_expr: str | None) -> dict[str, 
 def state(spark: SparkSession, tables: lake_tables.Tables) -> dict[str, TableState]:
     result = {}
     for name in ["products", "promotions", "events", "order_lines", "finance_corrections",
-                 "quarantine"]:
+                 "quarantine", "promotion_performance"]:
         table = getattr(tables, name)
         snapshot = spark.sql(f"SELECT snapshot_id FROM {table}.refs WHERE name = 'main'").first()[0]
         result[name] = TableState(

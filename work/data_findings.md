@@ -42,8 +42,9 @@ where F-02 doubles four and F-01's zeros are easy to notice. F-09 ranks above
 F-06 because it shapes every promotion's revenue, where F-06 changes one.
 F-06 ranks above F-03 because it changes a promotion's revenue directly; F-03
 only affects the ordinary days promotions are compared with. The pipeline
-now applies the rules for events, order lines and Finance's corrections; the
-promotion table, which applies F-04, F-08 and F-09, is not built yet.
+applies every rule below: events, order lines and Finance's corrections in the
+curated tables, and F-04, F-08 and F-09 in the promotion table,
+`lake.marts.promotion_performance`.
 
 ## Reconciliation
 
@@ -240,8 +241,10 @@ Every run also appends these counts to `lake.audit.reconciliation`.
   only observed outcome of pending lines: in the November 2025 re-export,
   90.7% of them became `delivered`, 5.6% `cancelled` and 3.7% `returned`, so
   only the delivered share is estimated as headline revenue. The decisions
-  are recorded in [ADR-003](decisions/ADR-003-promotion-lift-baseline.md);
-  the promotion table that applies them is not built yet.
+  are recorded in [ADR-003](decisions/ADR-003-promotion-lift-baseline.md)
+  and applied in `lake.marts.promotion_performance`: retail revenue by status, the
+  expected delivered share of pending revenue, and each promotion's returned
+  and cancelled rates beside its category's usual rates outside promotions.
 - **Residual risk:** the estimate rests on one month. November holds Black
   Friday, so its cancellation and return rates may not represent other months.
 
@@ -279,15 +282,18 @@ Every run also appends these counts to `lake.audit.reconciliation`.
   on whether this one buyer ordered during its two hours. Removing the account
   would be wrong too: it responds to promotions, so it is part of their
   effect.
-- **What I did about it:** the promotion figures will show this customer and
-  all other customers (retail) as separate columns beside the total, and give
-  each promotion's result for retail and for the total. Any promotion where
-  one line is more than 10% of its revenue will be flagged. The pipeline that
-  applies this is not built yet.
+- **What I did about it:** `lake.marts.promotion_performance` shows the large
+  buyers' orders and revenue, the retail figures (everyone else) and the
+  total, with a lift for each. The verdict is given on retail, because on the
+  total the margin of error is ±93.7% against ±29.7% for retail revenue
+  ([ADR-003](decisions/ADR-003-promotion-lift-baseline.md)). Promotions
+  where one line is more than 10% of revenue are flagged: 15, as profiled. The
+  pipeline finds large buyers by their quantities, not by account id: a
+  customer whose median line is more than 10 units. On the history that is
+  this account alone (median 110 units; the next highest customer's is 7),
+  and a second wholesale buyer would be caught too.
 - **Residual risk:** see "Could not verify": whether wholesale purchases
-  should count when judging promotions. The account id is hard-coded in the
-  profile only; the pipeline will identify large buyers by their quantities,
-  so a second wholesale buyer would be caught too.
+  should count when judging promotions.
 
 ### F-06: Finance's discount corrections cover one flash sale — Severity: High
 
@@ -393,12 +399,14 @@ Every run also appends these counts to `lake.audit.reconciliation`.
   promotion compared with them looks better than it was. How much depends on
   the baseline definition (ADR-003).
 - **What I did about it:** I leave 12 and 13 July 2025 out of the ordinary
-  days, and list them as excluded beside the promotion figures. The
-  pipeline reports every day with no orders in each run, so a future outage
-  cannot enter the baseline unnoticed; on the full history it reports
-  12 July 2025 (13 July has one order). The comparable ordinary days are
-  defined in [ADR-003](decisions/ADR-003-promotion-lift-baseline.md); the
-  promotion table that applies them is not built yet.
+  days. The promotion table does this by rule, not by date: any day with
+  fewer orders than 10% of the median day's is left out of every baseline and
+  listed in the run's counts. On the full history that is 12 and 13 July 2025
+  and the two partial edge days, 30 September 2024 and 1 October 2026, so a
+  future outage cannot enter the baseline unnoticed. The order-lines step
+  also reports every day with no orders (12 July 2025). The comparable
+  ordinary days are defined in
+  [ADR-003](decisions/ADR-003-promotion-lift-baseline.md).
 - **Residual risk:** see "Could not verify": whether customers could not
   shop, or both systems failed to record. Either way the two days are not
   ordinary.

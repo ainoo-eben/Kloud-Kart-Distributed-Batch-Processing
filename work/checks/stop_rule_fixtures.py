@@ -133,10 +133,17 @@ def promotion_ends_before_start(f: Frames) -> Frames:
                                       F.col("starts_at_local") - F.expr("INTERVAL 1 HOUR"))}
 
 
+def promotion_off_the_hour(f: Frames) -> Frames:
+    victim = one(f["promotions"], "TRUE", "promo_code")
+    return {**f, "promotions": change(f["promotions"], "promo_code", victim, "starts_at_local",
+                                      F.col("starts_at_local") + F.expr("INTERVAL 30 MINUTES"))}
+
+
 SCENARIOS: dict[str, Callable[[Frames], Frames]] = {
     "clean": lambda f: f,
     "duplicate_product": duplicate_product,
     "promotion_ends_before_start": promotion_ends_before_start,
+    "promotion_off_the_hour": promotion_off_the_hour,
     "unknown_event_type": unknown_event_type,
     "negative_customer": negative_customer,
     "differing_event_copies": differing_event_copies,

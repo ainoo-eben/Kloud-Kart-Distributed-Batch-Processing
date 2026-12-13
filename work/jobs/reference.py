@@ -63,6 +63,9 @@ def curated_promotions(raw: DataFrame, products: DataFrame) -> DataFrame:
         & (F.col("copies") > 1),
         "missing start or end": F.col("starts_at").isNull() | F.col("ends_at").isNull(),
         "ends before it starts": F.col("ends_at") <= F.col("starts_at"),
+        # The promotion table compares windows hour by hour (ADR-003).
+        "starts or ends off the hour": (F.date_trunc("hour", "starts_at") != F.col("starts_at"))
+        | (F.date_trunc("hour", "ends_at") != F.col("ends_at")),
         "discount not between 1 and 99%": F.col("discount_pct").isNull()
         | ~F.col("discount_pct").between(1, 99),
         "category not in the catalogue": F.col("category").isNull()

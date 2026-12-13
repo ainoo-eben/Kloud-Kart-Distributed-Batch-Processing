@@ -24,6 +24,7 @@ import lake_tables  # noqa: E402
 REFERENCE = {"products", "promotions"}
 EVENTS = {"events"}
 ORDER_LINES = {"order_lines", "finance_corrections"}
+PROMOTION_PERFORMANCE = {"promotion_performance"}
 RECENT_RUNS = 5
 
 
@@ -31,16 +32,19 @@ def branch_state(ref) -> str:
     """Whether the run committed on its branch, or the branch still points where it was made."""
     if ref.run_id is not None and audit_branch.branch_name(ref.run_id) == ref.name:
         return f"the run committed on it at {ref.committed_at:%Y-%m-%d %H:%M:%S} UTC"
-    return (f"no commit by this run (made from run {ref.run_id}'s snapshot of "
-            f"{ref.committed_at:%Y-%m-%d %H:%M:%S} UTC)")
+    made_from = (f"run {ref.run_id}'s snapshot" if ref.run_id is not None
+                 else "a snapshot no pipeline run wrote, such as a new table's empty one,")
+    return f"no commit by this run (made from {made_from} of {ref.committed_at:%Y-%m-%d %H:%M:%S} UTC)"
 
 
 def expected_sources(job: str | None, scope: str) -> set[str] | None:
     """What a finished run of this command publishes; None if the command was not recorded."""
     if job == "run_pipeline":
-        return (REFERENCE if scope == "full" else set()) | EVENTS | ORDER_LINES
+        return ((REFERENCE if scope == "full" else set()) | EVENTS | ORDER_LINES
+                | PROMOTION_PERFORMANCE)
     return {"build_reference": REFERENCE, "build_events": EVENTS,
-            "build_order_lines": ORDER_LINES}.get(job)
+            "build_order_lines": ORDER_LINES,
+            "build_promotion_performance": PROMOTION_PERFORMANCE}.get(job)
 
 
 def main() -> None:

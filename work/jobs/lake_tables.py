@@ -1,8 +1,8 @@
 """The curated and audit tables in the `lake` catalog, created if missing (ADR-001).
 
-The `history` dataset uses the namespaces `curated` and `audit`. Any other
-dataset (dev, or a small-scale copy) gets its own, prefixed with its name, such
-as `dev_curated`, so a test run never mixes with the real history.
+The `history` dataset uses the namespaces `curated`, `audit` and `marts`. Any
+other dataset (dev, or a small-scale copy) gets its own, prefixed with its
+name, such as `dev_curated`, so a test run never mixes with the real history.
 
 Creating is idempotent: a table that exists is left as it is, so its history
 and any evolved spec survive a rerun.
@@ -25,6 +25,7 @@ class Tables:
     finance_corrections: str
     quarantine: str
     reconciliation: str
+    promotion_performance: str
 
 
 def for_dataset(dataset: str) -> Tables:
@@ -35,7 +36,8 @@ def for_dataset(dataset: str) -> Tables:
                   order_lines=f"lake.{prefix}curated.order_lines",
                   finance_corrections=f"lake.{prefix}curated.finance_corrections",
                   quarantine=f"lake.{prefix}audit.quarantine",
-                  reconciliation=f"lake.{prefix}audit.reconciliation")
+                  reconciliation=f"lake.{prefix}audit.reconciliation",
+                  promotion_performance=f"lake.{prefix}marts.promotion_performance")
 
 # ADR-001 starting file settings; Phase 7 measures alternatives.
 FILE_PROPERTIES = """
@@ -144,6 +146,66 @@ _DEFINITIONS = {
         row_count BIGINT NOT NULL,
         note STRING,
         job STRING
+    ) USING iceberg""",
+    # One row per promotion (ADR-003); 74 rows, so neither partitioned nor sorted.
+    "promotion_performance": """
+        promo_code STRING NOT NULL,
+        promo_name STRING,
+        category STRING NOT NULL,
+        discount_pct INT NOT NULL,
+        starts_at TIMESTAMP NOT NULL,
+        ends_at TIMESTAMP NOT NULL,
+        comparison_days INT NOT NULL,
+        few_comparison_days BOOLEAN NOT NULL,
+        views BIGINT NOT NULL,
+        views_baseline DOUBLE,
+        views_lift DOUBLE,
+        views_margin DOUBLE,
+        cart_adds BIGINT NOT NULL,
+        cart_adds_baseline DOUBLE,
+        cart_adds_lift DOUBLE,
+        cart_adds_margin DOUBLE,
+        purchases BIGINT NOT NULL,
+        purchases_baseline DOUBLE,
+        purchases_lift DOUBLE,
+        purchases_margin DOUBLE,
+        retail_orders BIGINT NOT NULL,
+        retail_orders_baseline DOUBLE,
+        retail_orders_lift DOUBLE,
+        retail_orders_margin DOUBLE,
+        total_orders BIGINT NOT NULL,
+        total_orders_baseline DOUBLE,
+        total_orders_lift DOUBLE,
+        total_orders_margin DOUBLE,
+        retail_revenue_ghs DECIMAL(16, 2) NOT NULL,
+        retail_revenue_baseline_ghs DECIMAL(16, 2),
+        retail_revenue_lift DOUBLE,
+        retail_revenue_margin DOUBLE,
+        total_revenue_ghs DECIMAL(16, 2) NOT NULL,
+        total_revenue_baseline_ghs DECIMAL(16, 2),
+        total_revenue_lift DOUBLE,
+        total_revenue_margin DOUBLE,
+        view_to_purchase DOUBLE,
+        retail_orders_verdict STRING NOT NULL,
+        retail_revenue_verdict STRING NOT NULL,
+        retail_delivered_revenue_ghs DECIMAL(16, 2) NOT NULL,
+        retail_returned_revenue_ghs DECIMAL(16, 2) NOT NULL,
+        retail_cancelled_revenue_ghs DECIMAL(16, 2) NOT NULL,
+        retail_pending_revenue_ghs DECIMAL(16, 2) NOT NULL,
+        retail_pending_expected_delivered_ghs DECIMAL(16, 2) NOT NULL,
+        retail_returned_rate DOUBLE,
+        retail_cancelled_rate DOUBLE,
+        usual_returned_rate DOUBLE,
+        usual_cancelled_rate DOUBLE,
+        large_buyer_orders BIGINT NOT NULL,
+        large_buyer_revenue_ghs DECIMAL(16, 2) NOT NULL,
+        total_delivered_revenue_ghs DECIMAL(16, 2) NOT NULL,
+        largest_line_share DOUBLE,
+        one_line_over_10pct BOOLEAN NOT NULL,
+        retail_revenue_before_corrections_ghs DECIMAL(16, 2) NOT NULL,
+        lines_corrected_by_finance INT NOT NULL,
+        retail_unrecorded_discount_ghs DECIMAL(16, 2) NOT NULL,
+        run_id STRING NOT NULL
     ) USING iceberg""",
 }
 

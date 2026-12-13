@@ -1,8 +1,8 @@
 dataset history: state before
 
 === 1. rerun the full pipeline
-run 20261213T205946Z_cccd67: build_reference, dataset history, scope full, branch run_20261213T205946Z_cccd67
-  checked: 3 s
+run 20261213T223138Z_951851: build_reference, dataset history, scope full, branch run_20261213T223138Z_951851
+  checked: 4 s
   written to the branch: 1 s
     products | rows read: 1,200
     products | curated: 1,200
@@ -12,23 +12,23 @@ run 20261213T205946Z_cccd67: build_reference, dataset history, scope full, branc
     promotions | unexplained: 0
   published and recorded: 1 s
 published
-run 20261213T205946Z_cccd67: build_events, dataset history, scope full, branch run_20261213T205946Z_cccd67
+run 20261213T223138Z_951851: build_events, dataset history, scope full, branch run_20261213T223138Z_951851
   tables ready, branch created: 0 s
-  curated events written to the branch: 617 s
-  quarantine written to the branch: 400 s
+  curated events written to the branch: 627 s
+  quarantine written to the branch: 397 s
     events | rows read: 107,923,388
     events | curated: 107,493,893
     events | quarantined: repeated delivery: 429,495
     events | unexplained: 0
     events | outside the month reprocess window: 0
-  reconciled from the branch: 19 s
+  reconciled from the branch: 17 s
   published and recorded: 0 s
 published
-run 20261213T205946Z_cccd67: build_order_lines, dataset history, scope full, branch run_20261213T205946Z_cccd67
+run 20261213T223138Z_951851: build_order_lines, dataset history, scope full, branch run_20261213T223138Z_951851
   tables ready, branch created: 0 s
-  curated order lines written to the branch: 47 s
+  curated order lines written to the branch: 50 s
   Finance's corrections merged on the branch: 5 s
-  quarantine written to the branch: 32 s
+  quarantine written to the branch: 31 s
   correction outcomes written to the branch: 9 s
     order_lines | rows read: 5,310,290
     order_lines | curated: 5,089,479
@@ -45,10 +45,30 @@ run 20261213T205946Z_cccd67: build_order_lines, dataset history, scope full, bra
     finance_corrections | flag: bought outside every promotion window: 12
     finance_corrections | flag: differs from the implied promotion discount: 13
     finance_corrections | applied lines without Finance's amount: 0
-  reconciled from the branch: 13 s
+  reconciled from the branch: 12 s
   published and recorded: 0 s
 published
-  pipeline 20261213T205946Z_cccd67, scope full: 1,149 s
+run 20261213T223138Z_951851: build_promotion_performance, dataset history, scope full, branch run_20261213T223138Z_951851
+  table ready, branch created: 0 s
+  rules and margins of error measured: 103 s
+  written to the branch: 25 s
+    promotion_performance | promotions read: 74
+    promotion_performance | rows written: 74
+    promotion_performance | unexplained: 0
+    promotion_performance | rows whose retail revenue by status does not add up: 0
+    promotion_performance | rows whose retail and large-buyer revenue do not add up to the total: 0
+    promotion_performance | days of history: 732  (2024-09-30 to 2026-10-01)
+    promotion_performance | days with almost no orders, left out of baselines: 4  (2024-09-30, 2025-07-12, 2025-07-13, 2026-10-01)
+    promotion_performance | large buyers: 1
+    promotion_performance | placebo windows measured: 799  (views ±18.7%, cart_adds ±20.9%, purchases ±23.0%, retail_orders ±22.7%, retail_revenue_ghs ±29.7%, total_orders ±22.8%, total_revenue_ghs ±93.7%)
+    promotion_performance | promotions with fewer than 7 comparison days: 0
+    promotion_performance | promotions where one line is over 10% of revenue: 15
+    promotion_performance | promotions with retail orders higher than ordinary days: 74
+    promotion_performance | promotions with retail revenue higher than ordinary days: 74
+  reconciled from the branch: 0 s
+  published and recorded: 0 s
+published
+  pipeline 20261213T223138Z_951851, scope full: 1,284 s
 
 checks
   ok   products: same contents (1,200 rows in 1 groups)
@@ -57,26 +77,27 @@ checks
   ok   order_lines: same contents (5,089,479 rows in 24 groups)
   ok   finance_corrections: same contents (1,891 rows in 1 groups)
   ok   quarantine: same contents (650,306 rows in 3 groups)
+  ok   promotion_performance: same contents (74 rows in 1 groups)
 
 === 2. reprocess 2026-02
 reference tables left as they are: a month run does not rebuild them
-run 20261213T212103Z_62f440: build_events, dataset history, scope 2026-02, branch run_20261213T212103Z_62f440
+run 20261213T225518Z_71270d: build_events, dataset history, scope 2026-02, branch run_20261213T225518Z_71270d
   tables ready, branch created: 0 s
-  curated events written to the branch: 39 s
-  quarantine written to the branch: 28 s
+  curated events written to the branch: 40 s
+  quarantine written to the branch: 29 s
     events | rows read: 4,849,196
     events | curated: 4,419,701
     events | quarantined: repeated delivery: 429,495
     events | unexplained: 0
-  reconciled from the branch: 1 s
+  reconciled from the branch: 2 s
   published and recorded: 0 s
 published
-run 20261213T212103Z_62f440: build_order_lines, dataset history, scope 2026-02, branch run_20261213T212103Z_62f440
+run 20261213T225518Z_71270d: build_order_lines, dataset history, scope 2026-02, branch run_20261213T225518Z_71270d
   tables ready, branch created: 0 s
-  curated order lines written to the branch: 8 s
+  curated order lines written to the branch: 6 s
   Finance's corrections merged on the branch: 1 s
   quarantine written to the branch: 5 s
-  correction outcomes written to the branch: 9 s
+  correction outcomes written to the branch: 8 s
     order_lines | rows read: 209,167
     order_lines | curated: 209,167
     order_lines | unexplained: 0
@@ -92,9 +113,29 @@ run 20261213T212103Z_62f440: build_order_lines, dataset history, scope 2026-02, 
     finance_corrections | flag: differs from the implied promotion discount: 13
     finance_corrections | applied lines without Finance's amount: 0
   reconciled from the branch: 3 s
+  published and recorded: 1 s
+published
+run 20261213T225518Z_71270d: build_promotion_performance, dataset history, scope 2026-02, branch run_20261213T225518Z_71270d
+  table ready, branch created: 0 s
+  rules and margins of error measured: 110 s
+  written to the branch: 27 s
+    promotion_performance | promotions read: 74
+    promotion_performance | rows written: 74
+    promotion_performance | unexplained: 0
+    promotion_performance | rows whose retail revenue by status does not add up: 0
+    promotion_performance | rows whose retail and large-buyer revenue do not add up to the total: 0
+    promotion_performance | days of history: 732  (2024-09-30 to 2026-10-01)
+    promotion_performance | days with almost no orders, left out of baselines: 4  (2024-09-30, 2025-07-12, 2025-07-13, 2026-10-01)
+    promotion_performance | large buyers: 1
+    promotion_performance | placebo windows measured: 799  (views ±18.7%, cart_adds ±20.9%, purchases ±23.0%, retail_orders ±22.7%, retail_revenue_ghs ±29.7%, total_orders ±22.8%, total_revenue_ghs ±93.7%)
+    promotion_performance | promotions with fewer than 7 comparison days: 0
+    promotion_performance | promotions where one line is over 10% of revenue: 15
+    promotion_performance | promotions with retail orders higher than ordinary days: 74
+    promotion_performance | promotions with retail revenue higher than ordinary days: 74
+  reconciled from the branch: 0 s
   published and recorded: 0 s
 published
-  pipeline 20261213T212103Z_62f440, scope 2026-02: 96 s
+  pipeline 20261213T225518Z_71270d, scope 2026-02: 231 s
 
 checks
   ok   products: same contents (1,200 rows in 1 groups)
@@ -103,6 +144,7 @@ checks
   ok   order_lines: same contents (5,089,479 rows in 24 groups)
   ok   finance_corrections: same contents (1,891 rows in 1 groups)
   ok   quarantine: same contents (650,306 rows in 3 groups)
+  ok   promotion_performance: same contents (74 rows in 1 groups)
   ok   events: same partitions (26)
   ok   events: other months keep the same data files (25 of 25)
   ok   events: 2026-02 rewritten (1 files replaced by 1)
@@ -116,3 +158,4 @@ checks
   ok   promotions: not touched (same snapshot)
 
 all checks passed
+exit 0

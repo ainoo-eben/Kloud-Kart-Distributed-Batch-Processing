@@ -34,7 +34,7 @@ Listed in the recommended reading order.
 | Deliverable | Location | Status |
 |---|---|---|
 | Data findings and row reconciliation | [work/data_findings.md](work/data_findings.md) | In progress |
-| Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | [work/jobs/](work/jobs/) | In progress: reference tables, curated events and order lines built |
+| Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | [work/jobs/](work/jobs/) | In progress: reference tables, curated events and order lines, and the promotion table built |
 | Decision records (4 to 6) | [work/decisions/](work/decisions/) | In progress |
 | Measurement report | [work/runtime_report.md](work/runtime_report.md) | In progress |
 | Memo to the client | `work/client_memo.md` | Not started |
@@ -86,10 +86,10 @@ In Git Bash, prefix the commands with `MSYS_NO_PATHCONV=1` so the container
 paths are not rewritten.
 
 ```bash
-# Full rebuild: reference tables, then events, then order lines
+# Full rebuild: reference tables, events, order lines, then the promotion table
 docker compose exec spark spark-submit /home/jovyan/work/jobs/run_pipeline.py history
 
-# One month: that month's events and order lines only
+# One month: that month's events and order lines, then the promotion table in full
 docker compose exec spark spark-submit /home/jovyan/work/jobs/run_pipeline.py history 2026-03
 ```
 
@@ -101,10 +101,12 @@ step after a stop:
 | Product catalogue and promotion calendar | `build_reference.py history` | always in full |
 | Curated events and their quarantine rows | `build_events.py history [YYYY-MM]` | full or one month |
 | Curated order lines with Finance's corrections | `build_order_lines.py history [YYYY-MM]` | full or one month |
+| Promotion performance: each promotion against comparable ordinary days ([ADR-003](work/decisions/ADR-003-promotion-lift-baseline.md)) | `build_promotion_performance.py history` | always in full |
 
-The `history` dataset writes to the namespaces `lake.curated` and
-`lake.audit`. Any other dataset writes to its own, prefixed with its name
-(`dev` writes to `lake.dev_curated` and `lake.dev_audit`), so test runs never
+The `history` dataset writes to the namespaces `lake.curated`, `lake.audit`
+and `lake.marts` (the promotion table, `lake.marts.promotion_performance`).
+Any other dataset writes to its own, prefixed with its name (`dev` writes to
+`lake.dev_curated`, `lake.dev_audit` and `lake.dev_marts`), so test runs never
 mix with the real history.
 
 A run prints its counts and records them in `lake.audit.reconciliation`. If
@@ -117,7 +119,7 @@ pipeline does not run the steps after it.
 | Check | Command (inside the `spark` container) | What it proves |
 |---|---|---|
 | Rerun and month isolation | `spark-submit /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result](work/results/checks/rerun_check_history_2026_02.txt)) |
-| Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` | Each of 12 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged ([result](work/results/checks/stop_rule_check.txt)) |
+| Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` | Each of 13 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged ([result](work/results/checks/stop_rule_check.txt)) |
 
 ### Recovering from a failed run
 

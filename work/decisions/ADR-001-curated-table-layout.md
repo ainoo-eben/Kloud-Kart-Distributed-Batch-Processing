@@ -63,7 +63,7 @@ generator wrote them, `curated` is silver, and `marts` is gold.
 | `lake.curated.finance_corrections` | row of Finance's list, with its outcome: applied, repeated row, or order not in exports | none (1,891 rows) | replaced each run |
 | `lake.audit.quarantine` | raw row that did not reach a curated table, with its reason | `source`, then the month of the row's time | replaced together with the curated rows of the same month |
 | `lake.audit.reconciliation` | stage of one run: rows in, rows out, delta, reason | none | appended by each run |
-| `lake.marts.promotion_performance` | promotion | decided in its own ADR | decided in its own ADR |
+| `lake.marts.promotion_performance` | promotion ([ADR-003](ADR-003-promotion-lift-baseline.md)) | none (74 rows) | replaced in full by every pipeline run, full or one month, because a promotion's comparison days and the margin of error reach across months |
 
 ### What a curated row holds
 
