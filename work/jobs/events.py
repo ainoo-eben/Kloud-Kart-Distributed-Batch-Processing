@@ -14,6 +14,10 @@ Rules and where they come from (data_findings.md, ADR-001, ADR-002):
 
 Every row read comes out either curated or quarantined with a reason, so raw
 rows always equal curated rows plus quarantined rows.
+
+The stop rules are written into the rows themselves (stop_if): the first
+offending row fails the task, and with it the write, while the data is read
+once. No separate counting pass reads the history again.
 """
 
 from dataclasses import dataclass
@@ -28,6 +32,14 @@ import schemas
 
 class StopRun(Exception):
     """The data broke an assumption the evidence has not covered; a person must decide."""
+
+
+STOP_PREFIX = "STOP RUN: "
+
+
+def stop_if(condition: Column, message: Column, value: Column) -> Column:
+    """value, or a failed task carrying message when condition holds (see module docstring)."""
+    return F.when(condition, F.raise_error(F.concat(F.lit(STOP_PREFIX), message))).otherwise(value)
 
 
 # F-01: each platform's own names, mapped to the curated (new-platform) names.
@@ -69,12 +81,12 @@ class EventsResult:
     read: DataFrame         # every raw row read: row_month, platform and arrival
 
 
-def _month_start(month: str) -> date:
+def month_start(month: str) -> date:
     year, number = (int(part) for part in month.split("-"))
     return date(year, number, 1)
 
 
-def _next_month(start: date) -> date:
+def next_month(start: date) -> date:
     return date(start.year + start.month // 12, start.month % 12 + 1, 1)
 
 
@@ -82,8 +94,8 @@ def _folder_filters(month: str | None):
     """Which arrival folders can hold a month's events (ADR-001); None reads all."""
     if month is None:
         return None, None
-    start = _month_start(month)
-    following = _next_month(start)
+    start = month_start(month)
+    following = next_month(start)
     old_folders = {f"year={d.year}/month={d.month:02d}" for d in (start, following)}
     last_day = following.replace(day=NEW_PLATFORM_LOOKAHEAD_DAYS).isoformat()
     first_day = start.isoformat()
@@ -162,25 +174,6 @@ def _quarantine_rows(rows: DataFrame, reason: Column) -> DataFrame:
     )
 
 
-def _stop_on_unknown_values(events: DataFrame) -> None:
-    unknown = (events.filter(F.col("source_event_type").isNotNull() & F.col("event_type").isNull())
-               .groupBy("platform", "source_event_type").count().collect())
-    if unknown:
-        raise StopRun(f"event types outside the known list (F-01): {[tuple(r) for r in unknown]}")
-    negative = events.filter(F.col("source_customer_id") < 0).count()
-    if negative:
-        raise StopRun(f"{negative} events with a negative customer_id (F-07)")
-
-
-def _stop_on_differing_copies(ranked: DataFrame) -> None:
-    differing = ranked.filter("versions > 1").select("event_id").distinct()
-    count = differing.count()
-    if count:
-        sample = [r.event_id for r in differing.limit(5).collect()]
-        raise StopRun(f"{count} events whose copies differ beyond their arrival (ADR-002), "
-                      f"e.g. {sample}")
-
-
 def outside_reprocess_window() -> Column:
     """True for a row that a one-month reprocess of its own month would not read (ADR-001)."""
     month = _row_month()
@@ -202,15 +195,19 @@ def build_events(spark: SparkSession, dataset: str, products: DataFrame,
     old_keep, new_keep = _folder_filters(month)
     events = (_old_platform(spark, dataset, old_keep)
               .unionByName(_new_platform(spark, dataset, new_keep))
-              .withColumn("event_type", _mapped_event_type())
-              .withColumn("customer_id", F.when(F.col("source_customer_id") != 0,
-                                                F.col("source_customer_id")))
+              .withColumn("event_type", stop_if(
+                  F.col("source_event_type").isNotNull() & _mapped_event_type().isNull(),
+                  F.concat(F.lit("event type outside the known list (F-01): "),
+                           F.col("platform"), F.lit(" "), F.col("source_event_type")),
+                  _mapped_event_type()))
+              .withColumn("customer_id", stop_if(
+                  F.col("source_customer_id") < 0,
+                  F.concat(F.lit("negative customer_id (F-07) on event "), F.col("event_id")),
+                  F.when(F.col("source_customer_id") != 0, F.col("source_customer_id"))))
               .join(F.broadcast(products.select("product_id", "category")), "product_id", "left")
               .withColumn("row_month", _row_month()))
     if month is not None:
-        events = events.filter(F.col("row_month") == F.lit(_month_start(month)))
-
-    _stop_on_unknown_values(events)
+        events = events.filter(F.col("row_month") == F.lit(month_start(month)))
 
     checked = events.withColumn("reject_reason", _rejection_reason())
     rejected = checked.filter(F.col("reject_reason").isNotNull())
@@ -221,8 +218,12 @@ def build_events(spark: SparkSession, dataset: str, products: DataFrame,
     per_event = Window.partitionBy("event_id")
     content = F.xxhash64(*COMPARED_COLUMNS)
     ranked = (valid.withColumn("copy_rank", F.row_number().over(first_delivery))
-              .withColumn("versions", F.size(F.collect_set(content).over(per_event))))
-    _stop_on_differing_copies(ranked)
+              .withColumn("versions", F.size(F.collect_set(content).over(per_event)))
+              .withColumn("event_id", stop_if(
+                  F.col("versions") > 1,
+                  F.concat(F.lit("copies differ beyond their arrival (ADR-002): event "),
+                           F.col("event_id")),
+                  F.col("event_id"))))
 
     curated = ranked.filter("copy_rank = 1").select(*CURATED_COLUMNS)
     quarantine = (_quarantine_rows(rejected, F.col("reject_reason"))

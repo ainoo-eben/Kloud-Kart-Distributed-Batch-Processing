@@ -1,0 +1,12 @@
+run 20261213T194816Z_4face0: events, dataset history, scope 2026-02, branch run_20261213T194816Z_4face0
+  tables ready, branch created: 2 s
+  curated events written to the branch: 55 s
+  quarantine written to the branch: 29 s
+    rows read: 4,849,196
+    curated: 4,419,701
+    quarantined: repeated delivery: 429,495
+    unexplained: 0
+  reconciled from the branch: 2 s
+  published and recorded: 0 s
+
+published
