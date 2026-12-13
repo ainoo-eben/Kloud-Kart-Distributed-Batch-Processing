@@ -138,8 +138,10 @@ added when it is.
   FS2511C) and by 103.8% for Black Friday: 37,039,292.46 GHS instead of
   18,177,870.76 GHS
   ([output](results/profiling/duplicate_effects_history.txt)). Black Friday is
-  inflated by more than double because 1,751 lines are still `pending` in the
-  earlier copy, so they count as revenue although they were later cancelled.
+  inflated by more than double because some of its lines are still `pending`
+  in the earlier copy, so they count as revenue although the later export
+  shows them cancelled; across November, 1,751 copies change from `pending`
+  to `cancelled`.
 - **What I did about it:** I proved the rule in the data before choosing it:
   where a line appears in more than one export, keep the copy from the latest
   export, because the evidence shows the later copy only ever completes a
