@@ -35,7 +35,7 @@ Listed in the recommended reading order.
 |---|---|---|
 | Data findings and row reconciliation | [work/data_findings.md](work/data_findings.md) | In progress |
 | Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | `work/jobs/` | Not started |
-| Decision records (4 to 6) | `work/decisions/` | Not started |
+| Decision records (4 to 6) | [work/decisions/](work/decisions/) | In progress |
 | Measurement report | [work/runtime_report.md](work/runtime_report.md) | In progress |
 | Memo to the client | `work/client_memo.md` | Not started |
 | Improvement beyond the brief | `work/improvement.md` | Not started |

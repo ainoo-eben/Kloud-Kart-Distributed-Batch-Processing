@@ -1,0 +1,198 @@
+# ADR-001: Store the curated history as month-partitioned Iceberg tables by event time
+
+- **Status:** Accepted
+- **Date:** 2026-12-13
+- **Decision owner:** Ainoo Ebenezer (Data Engineer)
+
+## Context
+
+Nana wants a curated history of every shopper event and order line that
+Adwoa can query with SQL and that the Module 5B pipeline will read. The
+layout has to meet five demands at once:
+
+- a full rebuild in under 20 minutes, and one month reprocessed in under 3
+  minutes without touching the other months;
+- every raw row accounted for, with a reason for each row that does not make
+  it through;
+- Finance's corrections applied, with the numbers before and after
+  available to an auditor;
+- two announced changes absorbed without rebuilding two years of history:
+  questions about the last 90 days by day and by category, and a correction
+  reason on every corrected line;
+- a job stopped part-way through a write must never leave a half-written
+  result visible.
+
+The raw exports are laid out by arrival, not by event time: old-platform
+clickstream by arrival month, new-platform clickstream by arrival day, orders
+by monthly export. They total 2,057 MiB for 24 months, about 86 MiB a month
+across all sources, in 9,255 files. Profiling ([data findings](../data_findings.md))
+showed which rules the curated tables must apply and which facts shape the
+layout.
+
+- (+) **Assumptions:**
+
+| Assumption | Verified? | How |
+|---|---|---|
+| All timestamps are UTC, so one time axis serves every source | Yes | Purchase events sit 5 to 59 s before their order on both platforms, and traffic jumps exactly at each promotion's calendar start ([output](../results/profiling/time_zones_history.txt)) |
+| New-platform events arrive at most 4 days after they happen; old-platform events at most one month folder late | Yes | Arrival lag counted at each event's first delivery ([output](../results/profiling/event_times_history.txt)) |
+| An event's `event_id` identifies it, and its copies carry the same time, so all copies fall in the same month | Yes | F-03: the copies are identical in every column ([output](../results/profiling/duplicates_history.txt)) |
+| Every order has a purchase event, so its true time is always known | Yes | 0 orders without one across the history ([output](../results/profiling/dark_days_history.txt)) |
+| Reading all order exports for a one-month reprocess fits the 3-minute target | No | 5,310,290 raw lines in total; measured in Phase 7 |
+| Month partitions with about 128 MiB files and zstd compression are a good starting layout | No | Starting values only; the file-layout experiments in Phase 7 measure them |
+
+## Decision
+
+I store the curated history as Iceberg tables in the `lake` catalog,
+partitioned by the month of when each event or order really happened, with
+every cleaning rule applied as a column and the raw value kept beside it. A
+full rebuild and a one-month reprocess each replace data in a single
+commit, and Finance's corrections are applied as a separate, tagged commit.
+
+### Namespaces and tables
+
+The names follow the brief's own words. For readers used to the medallion
+convention: the raw exports play the role of bronze and stay where the
+generator wrote them, `curated` is silver, and `marts` is gold.
+
+| Table | One row per | Partitioned by | Written by |
+|---|---|---|---|
+| `lake.curated.events` | distinct shopper event (`event_id`) | `months(event_ts)` | full rebuild, or overwrite of one month |
+| `lake.curated.order_lines` | order line (`order_id`, `line_no`), latest export copy | `months(order_ts)`, true order time | full rebuild, or overwrite of one month; then the corrections commit |
+| `lake.curated.products` | product | none (1,200 rows) | replaced each run |
+| `lake.curated.promotions` | promotion | none (74 rows) | replaced each run |
+| `lake.curated.finance_corrections` | row of Finance's list, with its outcome: applied, repeated row, or order not in exports | none (1,891 rows) | replaced each run |
+| `lake.audit.quarantine` | raw row that did not reach a curated table, with its reason | `source` | appended by each run |
+| `lake.audit.reconciliation` | stage of one run: rows in, rows out, delta, reason | none | appended by each run |
+| `lake.marts.promotion_performance` | promotion | decided in its own ADR | decided in its own ADR |
+
+### What a curated row holds
+
+| Table | Cleaned column | Raw value kept as | Rule |
+|---|---|---|---|
+| events | `event_type` in the new platform's names: `view`, `add_to_cart`, `search`, `wishlist`, `purchase` | `source_event_type` | F-01 |
+| events | `price_ghs` as `decimal(12,2)`, converted from pesewas on the new platform | none: an exact unit conversion | price units check |
+| events | `customer_id` as a number, empty when anonymous | none: `0` and empty both mean anonymous | F-07 |
+| events | `event_ts` as a UTC instant | none: no change of value | time zones check |
+| order lines | `order_ts`, the purchase event time | `recorded_order_ts` | F-05 |
+| order lines | `customer_id` as a number | `source_customer_id` | F-07 |
+| order lines | `discount_ghs` after Finance's correction | `exported_discount_ghs` | F-06 |
+
+Both tables also carry `category` from the product catalogue, `platform` or
+`channel`, the raw `source_file` and arrival or export date, and the `run_id`
+that wrote the row. `status` stays on order lines as exported; how each
+status counts as revenue is set in the promotion ADR. Classifying the
+largest buyer (F-09) depends on the whole history, so it belongs in the mart,
+not in a curated row that a one-month reprocess rewrites.
+
+### How each write works
+
+- **Full rebuild:** each curated table is written with one overwrite commit,
+  `events` first, because `order_lines` takes each order's true time from
+  its purchase event.
+- **One-month reprocess:** the job replaces exactly that month's rows with
+  one `overwrite` commit filtered on the month, so the other 23 months' data
+  files stay exactly as they were. For events it reads
+  the arrival folders that can hold the month's events: new-platform folders
+  from the first day of the month to the seventh day of the next (the
+  measured maximum lag is 4 days, plus a 3-day margin), and old-platform
+  folders for the month and the next. For order lines it reads every export,
+  5,310,290 raw lines, and keeps the lines whose true time falls in the
+  month, so a re-export such as F-02's is handled without special cases.
+- **Corrections:** after the order lines are written, I tag that snapshot
+  `before_corrections`, apply Finance's list with one `MERGE`, and tag the
+  result `after_corrections`. An auditor can query either tag, and the
+  exported discount also stays in its own column.
+- **Every commit** carries the run's `run_id` as a snapshot property, so the
+  table's own history shows which run wrote what.
+- **Starting file settings:** zstd compression, a 128 MiB target file size,
+  and rows sorted by event time within each month. Phase 7 measures
+  alternatives before these are fixed.
+
+### How the announced changes land
+
+- **Last 90 days by day and by category:** `category` and the event time are
+  already on every row, so the change is a sort-order or partition-spec
+  evolution that applies to new writes, with no rewrite of history.
+- **A reason on every corrected line:** one added column on
+  `order_lines`, filled from `finance_corrections` for the 1,884 corrected
+  lines. Iceberg adds a column without rewriting data files, and the update
+  rewrites only the files that hold those lines.
+
+## Alternatives considered
+
+### Alternative A: Partition by day
+
+- **How it would work:** `days(event_ts)` and `days(order_ts)`, one
+  partition per day.
+- **Why it is attractive:** it matches the announced "last 90 days by day"
+  questions directly, and reprocessing could go down to a single day.
+- **Why rejected:** 730 partitions per table for about 86 MiB of raw data a
+  month gives files of under 3 MiB, the small-files problem the raw exports
+  already have, and every query pays its overhead. A month is the unit the
+  brief asks to reprocess, and Iceberg can still skip months and, inside
+  them, files by their time ranges. If day partitions prove better for the
+  90-day questions, Iceberg can evolve the spec for new data later without
+  rewriting the old.
+
+### Alternative B: Keep the raw layout, partitioned by arrival
+
+- **How it would work:** curated tables partitioned by arrival day or export
+  date, as the raw exports are.
+- **Why it is attractive:** a reprocess would read exactly one arrival
+  folder, with no look-ahead into the next month.
+- **Why rejected:** Adwoa and Nana ask what happened in a month, not what
+  arrived in it. Up to 13% of new-platform events arrive one or more days
+  late, and F-02 re-exported November 2025's lines in January 2026, so arrival
+  partitions would scatter one month's events and orders across several
+  partitions. A query by event time could not skip partitions, and a
+  reprocess of "July" would not mean July's events.
+
+### Alternative C: Count duplicate copies instead of quarantining them
+
+- **How it would work:** the 650,306 duplicate copies (F-02 and F-03) are
+  dropped and only their number is written to `audit.reconciliation`.
+- **Why it is attractive:** the quarantine stays small and holds only rows
+  that failed a check.
+- **Why rejected:** a count cannot show which rows were removed or why. With
+  each copy in `audit.quarantine` under its reason, raw rows equal curated
+  rows plus quarantined rows, row by row, and any removed row can be traced
+  to its source file.
+
+## Consequences
+
+- **What this buys:** month reprocessing that touches one partition in one
+  commit; no half-written state visible to readers; queries by time that skip
+  whole months; both announced changes absorbed without a rewrite of
+  history; before and after corrections available two ways; every raw row
+  traceable to a curated row or a quarantine reason.
+- **What this costs:** a one-month reprocess reads more than one month of
+  raw input (the next month's first folders for events, every export for
+  orders). `order_lines` depends on `events`, so the jobs run in that order.
+  Quarantining duplicates stores about 650,000 extra rows.
+- **What it costs the client if I am wrong:** if events can arrive more than
+  7 days late, a one-month reprocess would silently miss them and the month
+  would undercount. The pipeline therefore counts events whose arrival lag
+  exceeds the window during every full rebuild and reports them. If the
+  starting file settings are poor, rebuilds are slower but still correct.
+- **What would make me revisit this:** a month reprocess over 3 minutes
+  because of the extra reads; Phase 7 file-layout results favouring another
+  partitioning, file size or compression; arrival lags beyond 7 days; the
+  90-day queries proving slow on month partitions.
+
+## What this survives
+
+- (+) **Evidence / tests run:** profiling of the full history: arrival lags,
+  time zones, duplicate copies, true order times and the skew profile
+  ([data findings](../data_findings.md)). Timings at 1× and 3× come in
+  Phase 7 and are recorded in the [runtime report](../runtime_report.md).
+- (+) **Challenges it withstands:**
+  - **3× growth:** partitions stay monthly and grow to about 260 MiB of raw
+    input a month, still a few files each, so the layout needs no change.
+  - **The known data issues:** duplicate copies, late arrivals, the app time
+    shift and re-exports are all handled by event-time partitioning and
+    reading enough raw input, not by special cases.
+  - **The incident drill:** every write is one commit, so a job killed
+    mid-write leaves the previous snapshot as the visible table.
+  - **The strongest alternative, day partitions:** the 90-day questions
+    can be served by month partitions with file skipping, and if not, the
+    partition spec can evolve without rebuilding.
