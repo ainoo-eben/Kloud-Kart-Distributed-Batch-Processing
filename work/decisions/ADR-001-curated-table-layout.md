@@ -61,7 +61,7 @@ generator wrote them, `curated` is silver, and `marts` is gold.
 | `lake.curated.products` | product | none (1,200 rows) | replaced each run |
 | `lake.curated.promotions` | promotion | none (74 rows) | replaced each run |
 | `lake.curated.finance_corrections` | row of Finance's list, with its outcome: applied, repeated row, or order not in exports | none (1,891 rows) | replaced each run |
-| `lake.audit.quarantine` | raw row that did not reach a curated table, with its reason | `source` | appended by each run |
+| `lake.audit.quarantine` | raw row that did not reach a curated table, with its reason | `source`, then the month of the row's time | replaced together with the curated rows of the same month |
 | `lake.audit.reconciliation` | stage of one run: rows in, rows out, delta, reason | none | appended by each run |
 | `lake.marts.promotion_performance` | promotion | decided in its own ADR | decided in its own ADR |
 
@@ -98,6 +98,8 @@ not in a curated row that a one-month reprocess rewrites.
   folders for the month and the next. For order lines it reads every export,
   5,310,290 raw lines, and keeps the lines whose true time falls in the
   month, so a re-export such as F-02's is handled without special cases.
+  The month's quarantined rows are replaced in the same way, so reprocessing
+  a month never counts its removed rows twice.
 - **Corrections:** after the order lines are written, I tag that snapshot
   `before_corrections`, apply Finance's list with one `MERGE`, and tag the
   result `after_corrections`. An auditor can query either tag, and the
