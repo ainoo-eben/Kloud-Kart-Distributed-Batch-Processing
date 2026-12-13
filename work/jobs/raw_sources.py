@@ -5,6 +5,7 @@ DataFrame exactly as exported (no cleaning), plus a source_file column so each
 row can be traced back to the file it came from.
 """
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,8 +13,11 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 import schemas
+from pipeline_run import StopRun
 
-DATA_ROOT = Path("/home/jovyan/data")
+# Where the raw exports live. KK_DATA_ROOT points the jobs at test fixtures
+# instead (work/checks/stop_rule_check.py); it is never set for real runs.
+DATA_ROOT = Path(os.environ.get("KK_DATA_ROOT", "/home/jovyan/data"))
 
 # Chooses which arrival folders to read, from the folder's path relative to
 # the source's base, e.g. "year=2025/month=03" or "ingest_date=2025-08-01".
@@ -54,8 +58,18 @@ def clickstream_platform(spark: SparkSession, dataset: str, keep: FolderFilter =
 
 
 def _order_exports(dataset: str, keep: FolderFilter) -> list[Path]:
-    """One order-export variant's folders; stops if the variant has none."""
-    paths = _folders(DATA_ROOT / dataset / "orders", "export_date=*", keep)
+    """One order-export variant's folders.
+
+    Stops if the variant has none, and if any export folder is claimed by
+    neither variant: its lines would otherwise be skipped without a trace.
+    """
+    every = _folders(DATA_ROOT / dataset / "orders", "export_date=*")
+    unclaimed = [p.name for p in every
+                 if schemas.ORDERS_V1_LAST_EXPORT < p.name.split("=")[1]
+                 < schemas.ORDERS_V2_FIRST_EXPORT]
+    if unclaimed:
+        raise StopRun(f"order exports in neither known format: {unclaimed}")
+    paths = [p for p in every if keep(p.name)]
     if not paths:
         raise SystemExit(f"no order exports of this variant in {dataset}")
     return paths

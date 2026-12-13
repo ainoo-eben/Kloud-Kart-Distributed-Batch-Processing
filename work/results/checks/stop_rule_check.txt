@@ -1,0 +1,99 @@
+building fixtures
+
+=== clean fixture: the whole pipeline must publish
+  ok   clean fixture published (exit 0)
+
+=== duplicate_product: build_reference
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: 1 problem in the product catalogue: 10001: product_id listed more than once
+  ok   stop_test_curated/products: main unchanged
+  ok   stop_test_curated/promotions: main unchanged
+  branch left on stop_test_curated/products for inspection: none (stopped before it was made)
+
+=== promotion_ends_before_start: build_reference
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: 1 problem in the promotion calendar: BLACKFRI24: ends before it starts
+  ok   stop_test_curated/products: main unchanged
+  ok   stop_test_curated/promotions: main unchanged
+  branch left on stop_test_curated/products for inspection: none (stopped before it was made)
+
+=== unknown_event_type: build_events
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: event type outside the known list (F-01): new click
+  ok   stop_test_curated/events: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  branch left on stop_test_curated/events for inspection: run_20261213T213801Z_a4508e
+
+=== negative_customer: build_events
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: negative customer_id (F-07) on event E600626
+  ok   stop_test_curated/events: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  branch left on stop_test_curated/events for inspection: run_20261213T213819Z_095d59
+
+=== differing_event_copies: build_events
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: copies differ beyond their arrival (ADR-002): event ev713521
+  ok   stop_test_curated/events: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  branch left on stop_test_curated/events for inspection: run_20261213T213834Z_9bad08
+
+=== unknown_status: build_order_lines
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: unknown order status: lost
+  ok   stop_test_curated/order_lines: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  ok   stop_test_curated/finance_corrections: main unchanged
+  branch left on stop_test_curated/order_lines for inspection: run_20261213T213856Z_850e38
+
+=== unknown_channel: build_order_lines
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: unknown order channel: kiosk
+  ok   stop_test_curated/order_lines: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  ok   stop_test_curated/finance_corrections: main unchanged
+  branch left on stop_test_curated/order_lines for inspection: run_20261213T213912Z_4735e7
+
+=== malformed_customer: build_order_lines
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: customer_id in an unexpected form (F-07): X0000001
+  ok   stop_test_curated/order_lines: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  ok   stop_test_curated/finance_corrections: main unchanged
+  branch left on stop_test_curated/order_lines for inspection: run_20261213T213928Z_f14cb5
+
+=== two_hour_gap: build_order_lines
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: order time neither seconds nor, for an app order, an hour after its purchase (F-05): KK-1019096 gap 7256.0 s
+  ok   stop_test_curated/order_lines: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  ok   stop_test_curated/finance_corrections: main unchanged
+  branch left on stop_test_curated/order_lines for inspection: run_20261213T213944Z_9f8e22
+
+=== status_goes_back_to_pending: build_order_lines
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: copies of a line differ beyond a pending status completing (ADR-002): KK-1018121 line 1
+  ok   stop_test_curated/order_lines: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  ok   stop_test_curated/finance_corrections: main unchanged
+  branch left on stop_test_curated/order_lines for inspection: run_20261213T213959Z_8f46a6
+
+=== export_in_no_format: build_order_lines
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: order exports in neither known format: ['export_date=2025-07-20']
+  ok   stop_test_curated/order_lines: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  ok   stop_test_curated/finance_corrections: main unchanged
+  branch left on stop_test_curated/order_lines for inspection: run_20261213T214024Z_aa5eff
+
+=== conflicting_corrections: build_order_lines
+  ok   exit code 2 (expected 2)
+  ok   message: STOPPED, nothing published by this step: 1 line listed twice with different amounts or reasons (ADR-002), e.g. ['KK-1039340 line 1']
+  ok   stop_test_curated/order_lines: main unchanged
+  ok   stop_test_audit/quarantine: main unchanged
+  ok   stop_test_curated/finance_corrections: main unchanged
+  branch left on stop_test_curated/order_lines for inspection: run_20261213T214036Z_70f049
+
+cleaned up: stop_test tables and fixtures deleted
+
+all checks passed

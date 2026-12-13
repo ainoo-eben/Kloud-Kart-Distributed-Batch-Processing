@@ -43,8 +43,7 @@ LIST_SOURCE = "finance_corrections"
 
 def main() -> None:
     spark, run = pipeline_run.start("build_order_lines", __doc__)
-    run_job(spark, run)
-    spark.stop()
+    pipeline_run.run_or_stop(spark, run, run_job)
 
 
 def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
@@ -62,13 +61,8 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     try:
         listed = corrections.checked_list(raw_sources.corrections(spark, run.dataset)).cache()
         read = build(spark, run, listed, stage)
-    except StopRun as error:
-        pipeline_run.stopped(spark, run, str(error))
     except PySparkException as error:
-        reason = pipeline_run.stop_reason(error)
-        if reason is None:
-            raise
-        pipeline_run.stopped(spark, run, reason)
+        raise pipeline_run.stop_from(error) from error
 
     counts = reconcile(spark, run, listed, read)
     pipeline_run.show(counts)
@@ -77,8 +71,7 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
                                                      "Finance's amount") and c.rows != 0]
     if must_be_zero:
         pipeline_run.record(spark, run, counts, outcome="not published")
-        pipeline_run.stopped(spark, run, "; ".join(f"{c.source} {c.stage}: {c.rows:,}"
-                                                   for c in must_be_zero))
+        raise StopRun("; ".join(f"{c.source} {c.stage}: {c.rows:,}" for c in must_be_zero))
 
     audit_branch.publish(spark, written, run.branch)
     pipeline_run.record(spark, run, counts, outcome="published")

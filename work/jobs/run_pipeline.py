@@ -10,7 +10,8 @@ they must already exist.
 All jobs run in one Spark session under one run id, so every table the run
 publishes carries the same run id in its snapshot history. Each job writes on
 its own branch and publishes only after it reconciles (ADR-002). If any job
-stops, the pipeline stops with exit code 2 and the later jobs do not run.
+stops, the pipeline stops with exit code 2 and the later jobs do not run;
+the jobs before it have already published.
 """
 
 from pyspark.sql import SparkSession
@@ -24,8 +25,7 @@ import pipeline_run
 def main() -> None:
     run = pipeline_run.parse("run_pipeline", __doc__)
     spark = pipeline_run.open_session(run)
-    run_all(spark, run)
-    spark.stop()
+    pipeline_run.run_or_stop(spark, run, run_all)
 
 
 def run_all(spark: SparkSession, run: pipeline_run.Run) -> None:

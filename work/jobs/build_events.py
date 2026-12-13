@@ -27,15 +27,14 @@ import audit_branch
 import events
 import lake_tables
 import pipeline_run
-from pipeline_run import Count
+from pipeline_run import Count, StopRun
 
 SOURCE = "events"
 
 
 def main() -> None:
     spark, run = pipeline_run.start("build_events", __doc__)
-    run_job(spark, run)
-    spark.stop()
+    pipeline_run.run_or_stop(spark, run, run_job)
 
 
 def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
@@ -62,10 +61,7 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
          .overwrite(quarantine_scope))
         stage.done("quarantine written to the branch")
     except PySparkException as error:
-        reason = pipeline_run.stop_reason(error)
-        if reason is None:
-            raise
-        pipeline_run.stopped(spark, run, reason)
+        raise pipeline_run.stop_from(error) from error
 
     counts = reconcile(spark, run, result, events_scope, quarantine_scope)
     pipeline_run.show(counts)
@@ -73,7 +69,7 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     unexplained = next(c.rows for c in counts if c.stage == "unexplained")
     if unexplained != 0:
         pipeline_run.record(spark, run, counts, outcome="not published")
-        pipeline_run.stopped(spark, run, f"{unexplained:,} rows unexplained")
+        raise StopRun(f"{unexplained:,} rows unexplained")
 
     audit_branch.publish(spark, written, run.branch)
     pipeline_run.record(spark, run, counts, outcome="published")

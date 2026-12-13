@@ -18,7 +18,7 @@
 from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
-from pipeline_run import StopRun
+from pipeline_run import StopRun, plural
 
 LINE_KEY = ["order_id", "line_no"]
 
@@ -30,8 +30,8 @@ def checked_list(corrections: DataFrame) -> DataFrame:
                    .filter("versions > 1").collect())
     if conflicting:
         sample = [f"{r.order_id} line {r.line_no}" for r in conflicting[:5]]
-        raise StopRun(f"{len(conflicting)} lines listed twice with different amounts or "
-                      f"reasons (ADR-002), e.g. {sample}")
+        raise StopRun(f"{plural(len(conflicting), 'line')} listed twice with different "
+                      f"amounts or reasons (ADR-002), e.g. {sample}")
     first = Window.partitionBy(*LINE_KEY).orderBy("raised_on")
     return corrections.withColumn("list_copy", F.row_number().over(first))
 

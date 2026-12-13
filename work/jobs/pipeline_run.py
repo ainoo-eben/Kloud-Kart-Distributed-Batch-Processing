@@ -146,18 +146,33 @@ class Stage:
         self.started = now
 
 
-def stop_reason(error: PySparkException) -> str | None:
-    """The stop rule's message if a stop rule failed the job, else None."""
+def stop_from(error: PySparkException) -> StopRun:
+    """The StopRun behind a task failed by stop_if; any other error is raised again."""
     text = str(error)
     if STOP_PREFIX not in text:
-        return None
-    return text.split(STOP_PREFIX, 1)[1].splitlines()[0]
+        raise error
+    message = text.split(STOP_PREFIX, 1)[1].splitlines()[0]
+    return StopRun(message.split(" SQLSTATE:", 1)[0])  # drop Spark's error code
 
 
-def stopped(spark: SparkSession, run: Run, reason: str) -> None:
-    print(f"\nSTOPPED, nothing published: {reason}\nbranch {run.branch} left for inspection")
+def plural(count: int, noun: str) -> str:
+    return f"{count:,} {noun}" + ("" if count == 1 else "s")
+
+
+def run_or_stop(spark: SparkSession, run: Run, work) -> None:
+    """Run work(spark, run) and stop the session. A StopRun ends the command with exit code 2.
+
+    Every step publishes only at its end, so a stop leaves `main` as it was;
+    the run's branch, if the step had made it, stays for inspection.
+    """
+    try:
+        work(spark, run)
+    except StopRun as stop:
+        print(f"\nSTOPPED, nothing published by this step: {stop}\n"
+              f"its branch {run.branch}, if made, is left for inspection", flush=True)
+        spark.stop()
+        sys.exit(STOPPED_EXIT_CODE)
     spark.stop()
-    sys.exit(STOPPED_EXIT_CODE)
 
 
 @dataclass

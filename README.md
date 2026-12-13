@@ -112,6 +112,13 @@ a stop rule fires or any row is unexplained, the step publishes nothing,
 leaves its branch (`run_<run id>`) for inspection and exits with code 2; the
 pipeline does not run the steps after it.
 
+### Checking the pipeline
+
+| Check | Command (inside the `spark` container) | What it proves |
+|---|---|---|
+| Rerun and month isolation | `spark-submit /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result](work/results/checks/rerun_check_history_2026_02.txt)) |
+| Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` | Each of 12 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged ([result](work/results/checks/stop_rule_check.txt)) |
+
 ## Repository layout
 
 | Path | What it holds |

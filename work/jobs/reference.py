@@ -13,7 +13,7 @@ check showed they are UTC, so they become UTC instants with no change of value.
 from pyspark.sql import Column, DataFrame, Window
 from pyspark.sql import functions as F
 
-from pipeline_run import StopRun
+from pipeline_run import StopRun, plural
 
 PRODUCT_COLUMNS = ["product_id", "product_name", "category", "subcategory", "brand",
                    "list_price_ghs", "launched_on"]
@@ -31,10 +31,11 @@ def _stop_on_problems(rows: DataFrame, rules: dict[str, Column], key: str, name:
     """Stop listing every row that breaks a rule; rules map a problem to its condition."""
     problems = []
     for problem, condition in rules.items():
-        for row in rows.filter(condition).select(key).collect():
+        for row in rows.filter(condition).select(key).distinct().orderBy(key).collect():
             problems.append(f"{row[0]}: {problem}")
     if problems:
-        raise StopRun(f"{len(problems)} problems in the {name}: " + "; ".join(problems[:20]))
+        raise StopRun(f"{plural(len(problems), 'problem')} in the {name}: "
+                      + "; ".join(problems[:20]))
 
 
 def curated_products(raw: DataFrame) -> DataFrame:

@@ -24,8 +24,7 @@ from pipeline_run import Count, StopRun
 
 def main() -> None:
     spark, run = pipeline_run.start("build_reference", __doc__, monthly=False)
-    run_job(spark, run)
-    spark.stop()
+    pipeline_run.run_or_stop(spark, run, run_job)
 
 
 def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
@@ -38,13 +37,8 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
 
     raw_products = raw_sources.products(spark, run.dataset).cache()
     raw_promotions = raw_sources.promotions(spark, run.dataset).cache()
-    try:
-        products = reference.curated_products(raw_products)
-        promotions = reference.curated_promotions(raw_promotions, products)
-    except StopRun as error:
-        print(f"\nSTOPPED, nothing written: {error}")
-        spark.stop()
-        raise SystemExit(pipeline_run.STOPPED_EXIT_CODE) from None
+    products = reference.curated_products(raw_products)
+    promotions = reference.curated_promotions(raw_promotions, products)
     stage.done("checked")
 
     audit_branch.start(spark, written, run.branch)
@@ -59,8 +53,7 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     unexplained = [c for c in counts if c.stage == "unexplained" and c.rows != 0]
     if unexplained:
         pipeline_run.record(spark, run, counts, outcome="not published")
-        pipeline_run.stopped(spark, run, "; ".join(f"{c.source} unexplained: {c.rows:,}"
-                                                   for c in unexplained))
+        raise StopRun("; ".join(f"{c.source} unexplained: {c.rows:,}" for c in unexplained))
 
     audit_branch.publish(spark, written, run.branch)
     pipeline_run.record(spark, run, counts, outcome="published")
