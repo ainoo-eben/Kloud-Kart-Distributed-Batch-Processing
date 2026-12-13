@@ -119,6 +119,7 @@ pipeline does not run the steps after it.
 | Check | Command (inside the `spark` container) | What it proves |
 |---|---|---|
 | Rerun and month isolation | `spark-submit /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result](work/results/checks/rerun_check_history_2026_02.txt)) |
+| Agreement with the analyst | `spark-submit /home/jovyan/work/checks/analyst_comparison.py dev /home/jovyan/work/results/baseline/20261212T124115Z_scale_0_02/baseline_report.csv` | The analyst's rules, recomputed from the raw exports, reproduce her report exactly; correcting one finding at a time then reaches the promotion table exactly, so every difference is explained ([result](work/results/checks/analyst_comparison_dev.txt)) |
 | Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` | Each of 13 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged ([result](work/results/checks/stop_rule_check.txt)) |
 
 ### Recovering from a failed run

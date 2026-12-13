@@ -1,0 +1,58 @@
+published
+dataset dev: 74 promotions; analyst report /home/jovyan/work/results/baseline/20261212T124115Z_scale_0_02/baseline_report.csv (74 rows); table lake.dev_marts.promotion_performance
+
+=== views
+  step                                                                        total  promotions changed  largest change
+  0. the analyst's report                                                    38,769
+  1. her rules, recomputed from the raw exports                              38,769                   0  
+  2. one copy of each event (F-03: repeated delivery)                        38,769                   0  
+  3. the new platform's names counted too (F-01) = the table                110,127                  43  BLACKFRI25 +5,817
+  ok   views: her report = her rules recomputed for all 74 promotions
+  ok   views: last step = the table for all 74 promotions
+
+=== cart_adds
+  step                                                                        total  promotions changed  largest change
+  0. the analyst's report                                                     5,385
+  1. her rules, recomputed from the raw exports                               5,385                   0  
+  2. one copy of each event (F-03: repeated delivery)                         5,385                   0  
+  3. the new platform's names counted too (F-01) = the table                 15,122                  43  BLACKFRI25 +806
+  ok   cart_adds: her report = her rules recomputed for all 74 promotions
+  ok   cart_adds: last step = the table for all 74 promotions
+
+=== purchases
+  step                                                                        total  promotions changed  largest change
+  0. the analyst's report                                                     7,325
+  1. her rules, recomputed from the raw exports                               7,325                   0  
+  2. one copy of each event (F-03: repeated delivery)                         7,325                   0  
+  3. the new platform's names counted too (F-01) = the table                  7,325                   0  
+  ok   purchases: her report = her rules recomputed for all 74 promotions
+  ok   purchases: last step = the table for all 74 promotions
+
+=== orders
+  step                                                                        total  promotions changed  largest change
+  0. the analyst's report                                                     3,526
+  1. her rules, recomputed from the raw exports                               3,526                   0  
+  2. one copy of each line, the latest export (F-02)                          3,513                   1  BLACKFRI25 -13
+  3. true order time, the purchase event (F-05)                               3,946                  54  FS2512A +20
+  4. Finance's corrections applied (F-06)                                     3,946                   0  
+  5. cancelled lines counted, every status (ADR-003) = table total              4,171                  64  BLACKFRI25 +18
+  6. large buyers left out (F-09) = table retail, the verdict                 4,152                  17  FS2502C -2
+  ok   orders: her report = her rules recomputed for all 74 promotions
+  ok   orders: step 5 = the table's total_orders for all 74 promotions
+  ok   orders: step 6 = the table's retail_orders for all 74 promotions
+
+=== revenue_ghs
+  step                                                                        total  promotions changed  largest change
+  0. the analyst's report                                              8,436,924.51
+  1. her rules, recomputed from the raw exports                        8,436,924.51                   0  
+  2. one copy of each line, the latest export (F-02)                   7,876,478.12                   4  BLACKFRI25 -313,683.58
+  3. true order time, the purchase event (F-05)                        8,578,556.35                  54  FS2510A +127,924.20
+  4. Finance's corrections applied (F-06)                              8,576,677.85                   1  FS2603A -1,878.50
+  5. cancelled lines counted, every status (ADR-003) = table total       8,943,921.90                  68  FS2608B +62,938.08
+  6. large buyers left out (F-09) = table retail, the verdict          6,259,919.11                  17  FS2606A -1,324,313.78
+  ok   revenue_ghs: her report = her rules recomputed for all 74 promotions (largest gap 0.0000)
+  ok   revenue_ghs: step 5 = the table's total_revenue_ghs for all 74 promotions (largest gap 0.0000)
+  ok   revenue_ghs: step 6 = the table's retail_revenue_ghs for all 74 promotions (largest gap 0.0000)
+
+all checks passed: every difference from the analyst's report is explained
+exit 0

@@ -75,6 +75,42 @@ quarantined:
 
 Every run also appends these counts to `lake.audit.reconciliation`.
 
+## From the analyst's report to the promotion table
+
+The analyst's script finishes only on small data, so I compared it with the
+promotion table on the `dev` dataset (scale 0.02), where it ran unmodified
+under the 2 GB limit. A check recomputes her rules from the raw exports,
+then corrects one finding at a time
+([script](checks/analyst_comparison.py),
+[output](results/checks/analyst_comparison_dev.txt)). Her rules reproduce her
+report exactly for all 74 promotions, and the last step equals the table
+exactly, so every difference is accounted for:
+
+Shopper events, totals over the 74 promotions:
+
+| Step | Views | Cart adds | Purchases |
+|---|---|---|---|
+| The analyst's report | 38,769 | 5,385 | 7,325 |
+| One copy of each event (F-03) | 38,769 | 5,385 | 7,325 |
+| The new platform's names counted (F-01): the table | 110,127 | 15,122 | 7,325 |
+
+Orders and revenue, totals over the 74 promotions:
+
+| Step | Orders | Revenue (GHS) |
+|---|---|---|
+| The analyst's report | 3,526 | 8,436,924.51 |
+| One copy of each line, the latest export (F-02) | 3,513 | 7,876,478.12 |
+| True order time (F-05) | 3,946 | 8,578,556.35 |
+| Finance's corrections (F-06) | 3,946 | 8,576,677.85 |
+| Every status counted (ADR-003): the table's total | 4,171 | 8,943,921.90 |
+| Large buyers left out (F-09): the table's retail figures, which the verdict uses | 4,152 | 6,259,919.11 |
+
+Her script counts only the old platform's names for views and cart adds, so
+it misses every one after the platform move; purchases do not move, because
+both platforms call a purchase `purchase`. Removing repeated event deliveries
+(F-03) changes no promotion window, because the doubled days hold no
+promotion; it changes only the ordinary days they are compared with.
+
 ## Findings, ranked by risk
 
 ### F-05: App order times shifted by one hour — Severity: Critical
