@@ -213,13 +213,20 @@ added when it is.
   understates them by whatever was delivered. The final outcome is not in the
   data, so neither choice can be checked.
 - **What I did about it:** I decided to report it rather than guess it. The
-  promotion figures will show confirmed revenue (lines with a final status) and
-  pending revenue separately, plus an estimate of how pending revenue ends,
-  clearly labelled as an estimate. Whether returned lines count as revenue is a
-  separate decision, still open. The estimate uses the only observed outcome of pending lines:
-  in the November 2025 re-export, 90.7% of them became `delivered`, 5.6%
-  `cancelled` and 3.7% `returned`. The decision will be recorded in an ADR; the
-  pipeline that applies it is not built yet.
+  promotion figures will show delivered revenue as the headline and returned,
+  cancelled and pending revenue each in its own column, plus an estimate of
+  how pending revenue ends, clearly labelled as an estimate. Headline revenue
+  counts delivered lines only, the money Kloud Kart kept: across all
+  promotions, retail customers return and cancel at the same rates inside and
+  outside promotion windows (3.57% against 3.49% returned, 6.05% against 5.99%
+  cancelled), so this choice does not bias the comparison, but single
+  promotions range from 1.2% to 20.7% returned and 2.1% to 28.4% cancelled,
+  so each is shown rather than hidden
+  ([output](results/profiling/returns_history.txt)). The estimate uses the
+  only observed outcome of pending lines: in the November 2025 re-export,
+  90.7% of them became `delivered`, 5.6% `cancelled` and 3.7% `returned`, so
+  only the delivered share is estimated as headline revenue. The decisions
+  will be recorded in an ADR; the pipeline that applies them is not built yet.
 - **Residual risk:** the estimate rests on one month. November holds Black
   Friday, so its cancellation and return rates may not represent other months.
 
