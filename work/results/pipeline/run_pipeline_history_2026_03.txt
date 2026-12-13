@@ -1,0 +1,35 @@
+reference tables left as they are: a month run does not rebuild them
+run 20261213T204958Z_c3daae: build_events, dataset history, scope 2026-03, branch run_20261213T204958Z_c3daae
+  tables ready, branch created: 1 s
+  curated events written to the branch: 57 s
+  quarantine written to the branch: 27 s
+    events | rows read: 4,951,418
+    events | curated: 4,951,418
+    events | unexplained: 0
+  reconciled from the branch: 2 s
+  published and recorded: 0 s
+published
+run 20261213T204958Z_c3daae: build_order_lines, dataset history, scope 2026-03, branch run_20261213T204958Z_c3daae
+  tables ready, branch created: 0 s
+  curated order lines written to the branch: 10 s
+  Finance's corrections merged on the branch: 7 s
+  quarantine written to the branch: 8 s
+  correction outcomes written to the branch: 12 s
+    order_lines | rows read: 233,851
+    order_lines | curated: 233,851
+    order_lines | unexplained: 0
+    order_lines | lines read with no purchase event (recorded time kept): 0
+    order_lines | lines read recorded an hour after purchase (F-05): 100,932
+    order_lines | days without orders: 0
+    finance_corrections | list rows: 1,891
+    finance_corrections | outcome: applied: 1,884
+    finance_corrections | outcome: order not in exports: 5
+    finance_corrections | outcome: repeated row, same values: 2
+    finance_corrections | unexplained: 0
+    finance_corrections | flag: bought outside every promotion window: 12
+    finance_corrections | flag: differs from the implied promotion discount: 13
+    finance_corrections | applied lines without Finance's amount: 0
+  reconciled from the branch: 6 s
+  published and recorded: 0 s
+published
+  pipeline 20261213T204958Z_c3daae, scope 2026-03: 131 s

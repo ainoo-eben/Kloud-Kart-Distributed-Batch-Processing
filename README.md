@@ -78,24 +78,29 @@ history server are described in
 
 ## Running the pipeline
 
-Each job writes on its own Iceberg branch and publishes only after every raw
+Each step writes on its own Iceberg branch and publishes only after every raw
 row reconciles (see [ADR-002](work/decisions/ADR-002-duplicates-and-corrections.md)).
-Run one job at a time: the `lake` catalog is not safe for concurrent writers.
+Run one pipeline or step at a time: the `lake` catalog is not safe for
+concurrent writers.
 In Git Bash, prefix the commands with `MSYS_NO_PATHCONV=1` so the container
 paths are not rewritten.
 
 ```bash
-# 1. Product catalogue and promotion calendar, always in full
-docker compose exec spark spark-submit /home/jovyan/work/jobs/build_reference.py history
+# Full rebuild: reference tables, then events, then order lines
+docker compose exec spark spark-submit /home/jovyan/work/jobs/run_pipeline.py history
 
-# 2. Curated events and their quarantine rows: the full history, or one month
-docker compose exec spark spark-submit /home/jovyan/work/jobs/build_events.py history
-docker compose exec spark spark-submit /home/jovyan/work/jobs/build_events.py history 2026-02
-
-# 3. Curated order lines with Finance's corrections (needs the events first)
-docker compose exec spark spark-submit /home/jovyan/work/jobs/build_order_lines.py history
-docker compose exec spark spark-submit /home/jovyan/work/jobs/build_order_lines.py history 2025-11
+# One month: that month's events and order lines only
+docker compose exec spark spark-submit /home/jovyan/work/jobs/run_pipeline.py history 2026-03
 ```
+
+Each step can also run on its own, in this order, for example to rerun one
+step after a stop:
+
+| Step | Command (after `docker compose exec spark spark-submit /home/jovyan/work/jobs/`) | Scope |
+|---|---|---|
+| Product catalogue and promotion calendar | `build_reference.py history` | always in full |
+| Curated events and their quarantine rows | `build_events.py history [YYYY-MM]` | full or one month |
+| Curated order lines with Finance's corrections | `build_order_lines.py history [YYYY-MM]` | full or one month |
 
 The `history` dataset writes to the namespaces `lake.curated` and
 `lake.audit`. Any other dataset writes to its own, prefixed with its name
@@ -103,8 +108,9 @@ The `history` dataset writes to the namespaces `lake.curated` and
 mix with the real history.
 
 A run prints its counts and records them in `lake.audit.reconciliation`. If
-a stop rule fires or any row is unexplained, it exits with code 2, publishes
-nothing and leaves its branch (`run_<run id>`) for inspection.
+a stop rule fires or any row is unexplained, the step publishes nothing,
+leaves its branch (`run_<run id>`) for inspection and exits with code 2; the
+pipeline does not run the steps after it.
 
 ## Repository layout
 

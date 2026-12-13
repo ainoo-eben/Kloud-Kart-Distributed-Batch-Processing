@@ -43,6 +43,13 @@ LIST_SOURCE = "finance_corrections"
 
 def main() -> None:
     spark, run = pipeline_run.start("build_order_lines", __doc__)
+    run_job(spark, run)
+    spark.stop()
+
+
+def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
+    """The whole job in an open session; run_pipeline.py calls it too."""
+    pipeline_run.announce("build_order_lines", run)
     stage = pipeline_run.Stage()
     tables = run.tables
     written = [tables.order_lines, tables.quarantine, tables.finance_corrections]
@@ -76,8 +83,7 @@ def main() -> None:
     audit_branch.publish(spark, written, run.branch)
     pipeline_run.record(spark, run, counts, outcome="published")
     stage.done("published and recorded")
-    spark.stop()
-    print("\npublished")
+    print("published", flush=True)
 
 
 def on_branch(spark: SparkSession, table: str, branch: str) -> DataFrame:

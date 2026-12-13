@@ -24,6 +24,13 @@ from pipeline_run import Count, StopRun
 
 def main() -> None:
     spark, run = pipeline_run.start("build_reference", __doc__, monthly=False)
+    run_job(spark, run)
+    spark.stop()
+
+
+def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
+    """The whole job in an open session; run_pipeline.py calls it too."""
+    pipeline_run.announce("build_reference", run)
     stage = pipeline_run.Stage()
     tables = run.tables
     written = [tables.products, tables.promotions]
@@ -58,8 +65,7 @@ def main() -> None:
     audit_branch.publish(spark, written, run.branch)
     pipeline_run.record(spark, run, counts, outcome="published")
     stage.done("published and recorded")
-    spark.stop()
-    print("\npublished")
+    print("published", flush=True)
 
 
 def reconcile(spark: SparkSession, branch: str,

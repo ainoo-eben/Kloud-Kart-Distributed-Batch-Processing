@@ -1,0 +1,48 @@
+run 20261213T202819Z_f35812: build_reference, dataset history, scope full, branch run_20261213T202819Z_f35812
+  checked: 8 s
+  written to the branch: 2 s
+    products | rows read: 1,200
+    products | curated: 1,200
+    products | unexplained: 0
+    promotions | rows read: 74
+    promotions | curated: 74
+    promotions | unexplained: 0
+  published and recorded: 2 s
+published
+run 20261213T202819Z_f35812: build_events, dataset history, scope full, branch run_20261213T202819Z_f35812
+  tables ready, branch created: 0 s
+  curated events written to the branch: 703 s
+  quarantine written to the branch: 433 s
+    events | rows read: 107,923,388
+    events | curated: 107,493,893
+    events | quarantined: repeated delivery: 429,495
+    events | unexplained: 0
+    events | outside the month reprocess window: 0
+  reconciled from the branch: 19 s
+  published and recorded: 0 s
+published
+run 20261213T202819Z_f35812: build_order_lines, dataset history, scope full, branch run_20261213T202819Z_f35812
+  tables ready, branch created: 0 s
+  curated order lines written to the branch: 53 s
+  Finance's corrections merged on the branch: 7 s
+  quarantine written to the branch: 38 s
+  correction outcomes written to the branch: 10 s
+    order_lines | rows read: 5,310,290
+    order_lines | curated: 5,089,479
+    order_lines | quarantined: copy in an earlier export: 220,811
+    order_lines | unexplained: 0
+    order_lines | lines read with no purchase event (recorded time kept): 0
+    order_lines | lines read recorded an hour after purchase (F-05): 1,369,287
+    order_lines | days without orders: 1  (2025-07-12)
+    finance_corrections | list rows: 1,891
+    finance_corrections | outcome: applied: 1,884
+    finance_corrections | outcome: order not in exports: 5
+    finance_corrections | outcome: repeated row, same values: 2
+    finance_corrections | unexplained: 0
+    finance_corrections | flag: bought outside every promotion window: 12
+    finance_corrections | flag: differs from the implied promotion discount: 13
+    finance_corrections | applied lines without Finance's amount: 0
+  reconciled from the branch: 13 s
+  published and recorded: 0 s
+published
+  pipeline 20261213T202819Z_f35812, scope full: 1,289 s

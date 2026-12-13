@@ -89,8 +89,8 @@ class Run:
         return audit_branch.branch_name(self.run_id)
 
 
-def start(job: str, usage: str, monthly: bool = True) -> tuple[SparkSession, Run]:
-    """Parse `<dataset> [YYYY-MM]`, open a UTC session stamped with a new run id.
+def parse(job: str, usage: str, monthly: bool = True) -> Run:
+    """Parse `<dataset> [YYYY-MM]` into a new run.
 
     A job that is not monthly takes only `<dataset>` and always runs in full.
     """
@@ -99,15 +99,28 @@ def start(job: str, usage: str, monthly: bool = True) -> tuple[SparkSession, Run
     month = sys.argv[2] if len(sys.argv) == 3 else None
     if month is not None and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
         raise SystemExit(f"month must be YYYY-MM, got {month!r}")
-    run = Run(job=job, dataset=sys.argv[1], month=month)
-    spark = (SparkSession.builder.appName(f"{job} {run.dataset} {run.scope}")
+    return Run(job=job, dataset=sys.argv[1], month=month)
+
+
+def open_session(run: Run) -> SparkSession:
+    """A UTC session whose every Iceberg commit carries the run id."""
+    spark = (SparkSession.builder.appName(f"{run.job} {run.dataset} {run.scope}")
              .config("spark.sql.session.timeZone", "UTC")
              .config("spark.sql.iceberg.snapshot-property.run_id", run.run_id)
              .getOrCreate())
     spark.sparkContext.setLogLevel("WARN")
+    return spark
+
+
+def start(job: str, usage: str, monthly: bool = True) -> tuple[SparkSession, Run]:
+    """For a job run on its own: parse its arguments and open its session."""
+    run = parse(job, usage, monthly)
+    return open_session(run), run
+
+
+def announce(job: str, run: Run) -> None:
     print(f"run {run.run_id}: {job}, dataset {run.dataset}, scope {run.scope}, "
           f"branch {run.branch}", flush=True)
-    return spark, run
 
 
 def require(spark: SparkSession, table: str, built_by: str) -> None:
