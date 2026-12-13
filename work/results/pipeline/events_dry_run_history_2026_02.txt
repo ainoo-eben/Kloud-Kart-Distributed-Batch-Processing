@@ -1,0 +1,17 @@
+dataset history, month 2026-02
+
+rows read, by platform
+  new: 4,849,196
+
+curated events: 4,419,701
+quarantined, by reason
+  repeated delivery: 429,495
+
+checks
+  ok   rows read 4,849,196 = curated 4,419,701 + quarantined 429,495
+  ok   one curated row per event_id (4,419,701 distinct)
+  ok   every curated event has a curated type (0 without)
+
+elapsed 73 s (dry run, not a measurement)
+
+all checks passed

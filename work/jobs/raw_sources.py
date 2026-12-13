@@ -5,6 +5,7 @@ DataFrame exactly as exported (no cleaning), plus a source_file column so each
 row can be traced back to the file it came from.
 """
 
+from collections.abc import Callable
 from pathlib import Path
 
 from pyspark.sql import DataFrame, SparkSession
@@ -14,38 +15,61 @@ import schemas
 
 DATA_ROOT = Path("/home/jovyan/data")
 
+# Chooses which arrival folders to read, from the folder's path relative to
+# the source's base, e.g. "year=2025/month=03" or "ingest_date=2025-08-01".
+# None reads every folder.
+FolderFilter = Callable[[str], bool] | None
+
+
+def _folders(base: Path, pattern: str, keep: FolderFilter = None) -> list[Path]:
+    """The export folders matching pattern that keep accepts.
+
+    Stops if the source has no folders at all, which means a wrong path. A
+    filter that accepts none of them is fine: e.g. a month after the old
+    platform closed has no old-platform folders.
+    """
+    paths = sorted(base.glob(pattern))
+    if not paths:
+        raise SystemExit(f"no export folders matching {pattern} under {base}")
+    return [p for p in paths if keep is None or keep(p.relative_to(base).as_posix())]
+
 
 def _parquet(spark: SparkSession, schema, base: Path, paths: list[Path]) -> DataFrame:
-    if not paths:
-        raise SystemExit(f"no export folders found under {base}")
+    if not paths:  # the filter accepted no folder: an empty read, same columns
+        return (spark.createDataFrame([], schema)
+                .withColumn("source_file", F.lit(None).cast("string")))
     return (spark.read.schema(schema).option("basePath", str(base))
             .parquet(*[str(path) for path in paths])
             .withColumn("source_file", F.col("_metadata.file_path")))
 
 
-def clickstream_legacy(spark: SparkSession, dataset: str) -> DataFrame:
+def clickstream_legacy(spark: SparkSession, dataset: str, keep: FolderFilter = None) -> DataFrame:
     base = DATA_ROOT / dataset / "clickstream"
-    return _parquet(spark, schemas.CLICKSTREAM_LEGACY, base, sorted(base.glob("year=*/month=*")))
+    return _parquet(spark, schemas.CLICKSTREAM_LEGACY, base, _folders(base, "year=*/month=*", keep))
 
 
-def clickstream_platform(spark: SparkSession, dataset: str) -> DataFrame:
+def clickstream_platform(spark: SparkSession, dataset: str, keep: FolderFilter = None) -> DataFrame:
     base = DATA_ROOT / dataset / "clickstream"
-    return _parquet(spark, schemas.CLICKSTREAM_PLATFORM, base, sorted(base.glob("ingest_date=*")))
+    return _parquet(spark, schemas.CLICKSTREAM_PLATFORM, base, _folders(base, "ingest_date=*", keep))
 
 
-def _order_exports(dataset: str) -> list[Path]:
-    return sorted((DATA_ROOT / dataset / "orders").glob("export_date=*"))
+def _order_exports(dataset: str, keep: FolderFilter) -> list[Path]:
+    """One order-export variant's folders; stops if the variant has none."""
+    paths = _folders(DATA_ROOT / dataset / "orders", "export_date=*", keep)
+    if not paths:
+        raise SystemExit(f"no order exports of this variant in {dataset}")
+    return paths
 
 
 def orders_v1(spark: SparkSession, dataset: str) -> DataFrame:
-    paths = [p for p in _order_exports(dataset)
-             if p.name.split("=")[1] <= schemas.ORDERS_V1_LAST_EXPORT]
+    paths = _order_exports(
+        dataset, lambda folder: folder.split("=")[1] <= schemas.ORDERS_V1_LAST_EXPORT)
     return _parquet(spark, schemas.ORDERS_V1, DATA_ROOT / dataset / "orders", paths)
 
 
 def orders_v2(spark: SparkSession, dataset: str) -> DataFrame:
-    paths = [p for p in _order_exports(dataset)
-             if p.name.split("=")[1] >= schemas.ORDERS_V2_FIRST_EXPORT]
+    paths = _order_exports(
+        dataset, lambda folder: folder.split("=")[1] >= schemas.ORDERS_V2_FIRST_EXPORT)
     return _parquet(spark, schemas.ORDERS_V2, DATA_ROOT / dataset / "orders", paths)
 
 

@@ -1,0 +1,22 @@
+dataset history, full history
+
+rows read, by platform
+  new: 72,585,144
+  old: 35,338,244
+
+curated events: 107,493,893
+quarantined, by reason
+  repeated delivery: 429,495
+
+checks
+  ok   rows read 107,923,388 = curated 107,493,893 + quarantined 429,495
+  ok   one curated row per event_id (107,493,893 distinct)
+  ok   every curated event has a curated type (0 without)
+  ok   rows read that a month reprocess would miss: 0
+  ok   rows read match profiling (107,923,388)
+  ok   curated events match profiling (107,493,893)
+  ok   repeated deliveries match profiling (429,495)
+
+elapsed 1,545 s (dry run, not a measurement)
+
+all checks passed
