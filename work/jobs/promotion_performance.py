@@ -64,6 +64,7 @@ VERDICT_MEASURES = ["retail_orders", "retail_revenue_ghs"]
 STATUSES = ["delivered", "returned", "cancelled", "pending"]
 LINE_KEY = ["order_id", "line_no"]
 MONEY = "decimal(16, 2)"
+MONEY_SUM = "decimal(26, 2)"  # what Spark makes of a sum of MONEY values
 # Detail columns that are 0, not empty, for a promotion with no order line in its window.
 DETAIL_COUNTS_AND_MONEY = [
     *[f"retail_{s}_revenue_ghs" for s in STATUSES], "large_buyer_orders", "large_buyer_revenue_ghs",
@@ -123,7 +124,11 @@ def prepare(spark: SparkSession, events: DataFrame, lines: DataFrame) -> Inputs:
     lines = (lines.join(F.broadcast(large), "customer_id", "left")
              .withColumn("large_buyer", F.coalesce("large_buyer", F.lit(False)))
              .withColumn("revenue", line_revenue("discount_ghs")))
-    return Inputs(lines=lines, hours=hourly_measures(lines, events), first_day=first_day,
+    # The hourly measures feed both sides of every lift, the window's own day and
+    # its comparison days; kept for the run (a local checkpoint, about 200K
+    # rows) so they are built once, not once per side.
+    hours = hourly_measures(lines, events).localCheckpoint()
+    return Inputs(lines=lines, hours=hours, first_day=first_day,
                   last_day=last_day, left_out=left_out, large_buyers=large.count())
 
 
@@ -160,14 +165,21 @@ def hourly_measures(lines: DataFrame, events: DataFrame) -> DataFrame:
     """Every lift measure per scope and clock hour.
 
     Orders are counted per scope, so an order with lines in two categories is
-    one order site-wide."""
+    one order site-wide. They are counted in two levels, one row per order
+    first, rather than with two distinct counts in one aggregation, which
+    would copy every line three times. Each money total keeps the type of a
+    single sum (MONEY_SUM), so the figures are exactly those of one level."""
     retail = ~F.col("large_buyer")
-    orders = (with_scopes(lines)
-              .groupBy("scope", F.date_trunc("hour", "order_ts").alias("hour"))
-              .agg(F.countDistinct(F.when(retail, F.col("order_id"))).alias("retail_orders"),
-                   F.sum(F.when(retail, F.col("revenue")).otherwise(0)).alias("retail_revenue_ghs"),
-                   F.countDistinct("order_id").alias("total_orders"),
-                   F.sum("revenue").alias("total_revenue_ghs")))
+    per_order = (with_scopes(lines)
+                 .groupBy("scope", F.date_trunc("hour", "order_ts").alias("hour"), "order_id")
+                 .agg(F.max(retail.cast("int")).alias("retail"),
+                      F.sum(F.when(retail, F.col("revenue")).otherwise(0)).alias("retail_revenue_ghs"),
+                      F.sum("revenue").alias("total_revenue_ghs")))
+    orders = (per_order.groupBy("scope", "hour")
+              .agg(F.sum("retail").cast("long").alias("retail_orders"),
+                   F.sum("retail_revenue_ghs").cast(MONEY_SUM).alias("retail_revenue_ghs"),
+                   F.count(F.lit(1)).alias("total_orders"),
+                   F.sum("total_revenue_ghs").cast(MONEY_SUM).alias("total_revenue_ghs")))
     shopper = (with_scopes(events.filter(F.col("event_type").isin(*EVENT_MEASURES.values())))
                .groupBy("scope", F.date_trunc("hour", "event_ts").alias("hour"))
                .agg(*[F.sum((F.col("event_type") == kind).cast("long")).alias(name)
