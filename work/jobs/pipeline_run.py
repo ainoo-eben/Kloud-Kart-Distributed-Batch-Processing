@@ -104,13 +104,28 @@ def parse(job: str, usage: str, monthly: bool = True) -> Run:
     return Run(job=job, dataset=sys.argv[1], month=month)
 
 
+# Spark's heap must leave room in the 6 GB container for the JVM's memory
+# outside the heap, the Python driver and Jupyter. With spark-defaults.conf's
+# 4g, runs reached 97% of the limit and were killed (runtime_report.md, tuning
+# step 4), so every documented command passes --driver-memory 3g.
+MAX_HEAP = "3g"
+
+
 def open_session(run: Run) -> SparkSession:
-    """A UTC session whose every Iceberg commit carries the run id."""
+    """A UTC session whose every Iceberg commit carries the run id.
+
+    Refuses to run with a heap larger than MAX_HEAP."""
     spark = (SparkSession.builder.appName(f"{run.job} {run.dataset} {run.scope}")
              .config("spark.sql.session.timeZone", "UTC")
              .config("spark.sql.iceberg.snapshot-property.run_id", run.run_id)
              .getOrCreate())
     spark.sparkContext.setLogLevel("WARN")
+    heap = spark.sparkContext.getConf().get("spark.driver.memory", "1g")
+    to_mib = spark._jvm.org.apache.spark.util.Utils.memoryStringToMb
+    if to_mib(heap) > to_mib(MAX_HEAP):
+        spark.stop()
+        raise SystemExit(f"Spark's heap is {heap}, more than {MAX_HEAP}: the container would run "
+                         f"out of memory. Run spark-submit --driver-memory {MAX_HEAP} ...")
     return spark
 
 

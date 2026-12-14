@@ -1,0 +1,52 @@
+WARNING: Using incubator modules: jdk.incubator.vector
+26/12/14 23:15:06 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+26/12/14 23:15:08 INFO SparkContext: Running Spark version 4.1.2
+26/12/14 23:15:08 INFO SparkContext: OS info Linux, 6.18.58.1-microsoft-standard-WSL2, amd64
+26/12/14 23:15:08 INFO SparkContext: Java version 21.0.11+10-1-24.04.2-Ubuntu
+26/12/14 23:15:08 INFO ResourceUtils: ==============================================================
+26/12/14 23:15:08 INFO ResourceUtils: No custom resources configured for spark.driver.
+26/12/14 23:15:08 INFO ResourceUtils: ==============================================================
+26/12/14 23:15:08 INFO SparkContext: Submitted application: run_pipeline history 2026-02
+26/12/14 23:15:08 INFO SecurityManager: Changing view acls to: jovyan
+26/12/14 23:15:08 INFO SecurityManager: Changing modify acls to: jovyan
+26/12/14 23:15:08 INFO SecurityManager: Changing view acls groups to: jovyan
+26/12/14 23:15:08 INFO SecurityManager: Changing modify acls groups to: jovyan
+26/12/14 23:15:08 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: jovyan groups with view permissions: EMPTY; users with modify permissions: jovyan; groups with modify permissions: EMPTY; RPC SSL disabled
+26/12/14 23:15:08 INFO Utils: Successfully started service 'sparkDriver' on port 44995.
+26/12/14 23:15:08 INFO SparkEnv: Registering MapOutputTracker
+26/12/14 23:15:08 INFO SparkEnv: Registering BlockManagerMaster
+26/12/14 23:15:08 INFO BlockManagerMasterEndpoint: Using org.apache.spark.storage.DefaultTopologyMapper for getting topology information
+26/12/14 23:15:08 INFO BlockManagerMasterEndpoint: BlockManagerMasterEndpoint up
+26/12/14 23:15:08 INFO SparkEnv: Registering BlockManagerMasterHeartbeat
+26/12/14 23:15:08 INFO DiskBlockManager: Created local directory at /tmp/blockmgr-bd5d4f7e-8c1d-40dc-a6d0-34ffa27327ab
+26/12/14 23:15:08 INFO SparkEnv: Registering OutputCommitCoordinator
+26/12/14 23:15:09 INFO JettyUtils: Start Jetty 0.0.0.0:4040 for SparkUI
+26/12/14 23:15:09 INFO Utils: Successfully started service 'SparkUI' on port 4040.
+26/12/14 23:15:09 INFO SparkContext: Added JAR file:///opt/iceberg/iceberg-spark-runtime-4.1_2.13-1.11.0.jar at spark://1cdde43e1dcb:44995/jars/iceberg-spark-runtime-4.1_2.13-1.11.0.jar with timestamp 1797290108325
+26/12/14 23:15:09 INFO ResourceProfile: Default ResourceProfile created, executor resources: Map(cores -> name: cores, amount: 1, script: , vendor: , memory -> name: memory, amount: 1024, script: , vendor: , offHeap -> name: offHeap, amount: 0, script: , vendor: ), task resources: Map(cpus -> name: cpus, amount: 1.0)
+26/12/14 23:15:09 INFO ResourceProfile: Limiting resource is cpu
+26/12/14 23:15:09 INFO ResourceProfileManager: Added ResourceProfile id: 0
+26/12/14 23:15:09 INFO SecurityManager: Changing view acls to: jovyan
+26/12/14 23:15:09 INFO SecurityManager: Changing modify acls to: jovyan
+26/12/14 23:15:09 INFO SecurityManager: Changing view acls groups to: jovyan
+26/12/14 23:15:09 INFO SecurityManager: Changing modify acls groups to: jovyan
+26/12/14 23:15:09 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: jovyan groups with view permissions: EMPTY; users with modify permissions: jovyan; groups with modify permissions: EMPTY; RPC SSL disabled
+26/12/14 23:15:09 INFO Executor: Starting executor ID driver on host 1cdde43e1dcb
+26/12/14 23:15:09 INFO Executor: OS info Linux, 6.18.58.1-microsoft-standard-WSL2, amd64
+26/12/14 23:15:09 INFO Executor: Java version 21.0.11+10-1-24.04.2-Ubuntu
+26/12/14 23:15:09 INFO Executor: Starting executor with user classpath (userClassPathFirst = false): ''
+26/12/14 23:15:09 INFO Executor: Created or updated repl class loader org.apache.spark.util.MutableURLClassLoader@27d97b78 for default.
+26/12/14 23:15:09 INFO Executor: Fetching spark://1cdde43e1dcb:44995/jars/iceberg-spark-runtime-4.1_2.13-1.11.0.jar with timestamp 1797290108325
+26/12/14 23:15:09 INFO TransportClientFactory: Successfully created connection to 1cdde43e1dcb/172.21.0.2:44995 after 25 ms (0 ms spent in bootstraps)
+26/12/14 23:15:09 INFO Utils: Fetching spark://1cdde43e1dcb:44995/jars/iceberg-spark-runtime-4.1_2.13-1.11.0.jar to /tmp/spark-6f3740ed-ce13-4b2d-8fc2-220082ea48c2/userFiles-ae0b92c0-b31d-4278-b3b7-65ffa7b22f93/fetchFileTemp16387966237317719588.tmp
+26/12/14 23:15:09 INFO Executor: Adding file:/tmp/spark-6f3740ed-ce13-4b2d-8fc2-220082ea48c2/userFiles-ae0b92c0-b31d-4278-b3b7-65ffa7b22f93/iceberg-spark-runtime-4.1_2.13-1.11.0.jar to class loader default
+26/12/14 23:15:09 INFO Utils: Successfully started service 'org.apache.spark.network.netty.NettyBlockTransferService' on port 36887.
+26/12/14 23:15:09 INFO NettyBlockTransferService: Server created on 1cdde43e1dcb:36887
+26/12/14 23:15:09 INFO BlockManager: Using org.apache.spark.storage.RandomBlockReplicationPolicy for block replication policy
+26/12/14 23:15:09 INFO BlockManagerMaster: Registering BlockManager BlockManagerId(driver, 1cdde43e1dcb, 36887, None)
+26/12/14 23:15:09 INFO BlockManagerMasterEndpoint: Registering block manager 1cdde43e1dcb:36887 with 2.2 GiB RAM, BlockManagerId(driver, 1cdde43e1dcb, 36887, None)
+26/12/14 23:15:09 INFO BlockManagerMaster: Registered BlockManager BlockManagerId(driver, 1cdde43e1dcb, 36887, None)
+26/12/14 23:15:09 INFO BlockManager: Initialized BlockManager: BlockManagerId(driver, 1cdde43e1dcb, 36887, None)
+26/12/14 23:15:10 INFO RollingEventLogFilesWriter: Logging events to file:/home/jovyan/lake/spark-events/eventlog_v2_local-1797290109318/events_1_local-1797290109318.zstd
+26/12/14 23:16:07 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.

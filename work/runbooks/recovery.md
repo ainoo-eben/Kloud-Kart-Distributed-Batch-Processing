@@ -131,9 +131,9 @@ full. Keep this output for the incident record.
 
 ```bash
 # scope full
-spark-submit /home/jovyan/work/jobs/run_pipeline.py history
+spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history
 # scope one month, for example 2026-02
-spark-submit /home/jovyan/work/jobs/run_pipeline.py history 2026-02
+spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history 2026-02
 ```
 
 Each step ends with `published`. A full rebuild takes about 20 minutes, one
@@ -175,7 +175,7 @@ Use this when one month's source data has been corrected or re-delivered.
 2. Run the month:
 
    ```bash
-   spark-submit /home/jovyan/work/jobs/run_pipeline.py history 2026-02
+   spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history 2026-02
    ```
 
 3. Check that every step printed `unexplained: 0` and `published`.

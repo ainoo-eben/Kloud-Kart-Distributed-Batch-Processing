@@ -87,16 +87,22 @@ paths are not rewritten.
 
 ```bash
 # Full rebuild: reference tables, events, order lines, then the promotion table
-docker compose exec spark spark-submit /home/jovyan/work/jobs/run_pipeline.py history
+docker compose exec spark spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history
 
 # One month: that month's events and order lines, then the promotion table in full
-docker compose exec spark spark-submit /home/jovyan/work/jobs/run_pipeline.py history 2026-03
+docker compose exec spark spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history 2026-03
 ```
+
+Every pipeline command and the rerun check take `--driver-memory 3g`. The
+provided `spark-defaults.conf` gives Spark a 4 GB heap, which leaves too little
+room in the 6 GB container: runs reached 97% of the limit and were killed. The
+pipeline refuses to start with a larger heap
+([measurement report](work/runtime_report.md), tuning step 4).
 
 Each step can also run on its own, in this order, for example to rerun one
 step after a stop:
 
-| Step | Command (after `docker compose exec spark spark-submit /home/jovyan/work/jobs/`) | Scope |
+| Step | Command (after `docker compose exec spark spark-submit --driver-memory 3g /home/jovyan/work/jobs/`) | Scope |
 |---|---|---|
 | Product catalogue and promotion calendar | `build_reference.py history` | always in full |
 | Curated events and their quarantine rows | `build_events.py history [YYYY-MM]` | full or one month |
@@ -118,7 +124,7 @@ pipeline does not run the steps after it.
 
 | Check | Command (inside the `spark` container) | What it proves |
 |---|---|---|
-| Rerun and month isolation | `spark-submit /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result](work/results/checks/rerun_check_history_2026_02.txt)) |
+| Rerun and month isolation | `spark-submit --driver-memory 3g /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result](work/results/checks/rerun_check_history_2026_02.txt)) |
 | Agreement with the analyst | `spark-submit /home/jovyan/work/checks/analyst_comparison.py dev /home/jovyan/work/results/baseline/20261212T124115Z_scale_0_02/baseline_report.csv` | The analyst's rules, recomputed from the raw exports, reproduce her report exactly; correcting one finding at a time then reaches the promotion table exactly, so every difference is explained ([result](work/results/checks/analyst_comparison_dev.txt)) |
 | Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` | Each of 13 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged ([result](work/results/checks/stop_rule_check.txt)) |
 
@@ -145,7 +151,8 @@ MSYS_NO_PATHCONV=1 docker compose exec -T -e KK_COMMIT="$(git describe --always 
 ```
 
 Each run writes a folder under `work/results/spark/`:
-- the elapsed time, peak process memory and out-of-memory kills;
+- the elapsed time, Spark's heap (3 GB unless `KK_DRIVER_MEMORY` says
+  otherwise), peak process memory and out-of-memory kills;
 - the commit measured;
 - a report of each pipeline step's time, spill and data scanned, built from
   Spark's event log by `work/measurement/stage_report.py`.

@@ -85,7 +85,7 @@ def refs(table: str) -> dict[str, int]:
 
 def spark_submit(script: Path, args: list[str], scenario: str) -> subprocess.CompletedProcess:
     env = {**os.environ, "KK_DATA_ROOT": str(FIXTURES / scenario)}
-    return subprocess.run(["spark-submit", str(script), *args], env=env,
+    return subprocess.run(["spark-submit", "--driver-memory", "3g", str(script), *args], env=env,
                           capture_output=True, text=True)
 
 
@@ -97,7 +97,8 @@ def clean_up() -> None:
 def main() -> None:
     clean_up()
     print("building fixtures", flush=True)
-    built = subprocess.run(["spark-submit", str(WORK / "checks" / "stop_rule_fixtures.py"),
+    built = subprocess.run(["spark-submit", "--driver-memory", "3g",
+                            str(WORK / "checks" / "stop_rule_fixtures.py"),
                             str(FIXTURES)], capture_output=True, text=True)
     if built.returncode != 0:
         raise SystemExit(f"fixtures failed:\n{built.stderr[-3000:]}")
