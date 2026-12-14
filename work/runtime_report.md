@@ -10,8 +10,8 @@ their limits unchanged:
 
 It also asks where and why the analyst's Pandas script fails, with its peak
 memory and the largest scale it survives. This version of the report covers
-that baseline, the Spark pipeline's untuned baseline and the first tuning
-step. The other tuning steps and the file-layout experiments have not been
+that baseline, the Spark pipeline's untuned baseline and the first two tuning
+steps. The other tuning steps and the file-layout experiments have not been
 measured yet.
 
 ## Method
@@ -55,12 +55,22 @@ measured yet.
   provided `spark` service, same image, with Spark 4.1.2 in local mode and
   Iceberg 1.11.0. The harness reads the limits from the container's cgroup
   before every run and records them: 4 CPUs and 6,144 MiB of memory. The
-  container also runs Jupyter, which held 563–866 MiB before each job started;
-  that memory counts against the same limit, and each summary records it.
+  container also runs Jupyter, whose processes hold about 100 MiB; that memory
+  counts against the same limit.
+- **Spark settings:** Spark 4.1.2's defaults, read from the running session,
+  except the session time zone (UTC, which the events job requires) and the
+  driver's heap, 4 GB from the image's `spark-defaults.conf`. So the untuned
+  baseline runs with adaptive query execution (AQE) on, 200 shuffle partitions,
+  partition coalescing and skew-join handling on, a 64 MiB advisory partition
+  size, 128 MiB file splits and a 10 MiB broadcast threshold, on `local[*]`
+  with 4 cores.
 - **What was timed, from which event to which event:** from just before
   `spark-submit` starts to the moment it exits, including JVM start-up and
-  session creation. Peak memory is the highest container memory sampled every
-  0.5 s. Each step's start and end are logged by the pipeline itself, and
+  session creation. Memory is sampled every 0.5 s, in two parts: process
+  memory, which the kernel cannot free and which decides an out-of-memory
+  kill, and the file cache, which the kernel frees when it needs room. The
+  harness also counts out-of-memory kills during each run. Runs up to tuning
+  step 2 recorded only the total of the two (see Caveats). Each step's start and end are logged by the pipeline itself, and
   `work/measurement/stage_report.py` matches Spark's event log to those steps:
   time, task time, shuffle, spill and the data each step scanned.
 - **Runs, warm or cold, and which figure is reported:** three runs of each
@@ -89,6 +99,8 @@ measured yet.
 | Spark one month (2026-02), untuned, commit `5c42f97` (target 180 s) | 3 | 280.1 s | 281.3 s | 281.3 s | No: 56% over at the median |
 | Spark full rebuild, after tuning step 1, commit `9b4cf62` (target 1,200 s) | 3 | 1,052.4 s | 1,096.3 s | 1,096.3 s | Yes: 12% under at the median, 9% under at the worst |
 | Spark one month (2026-02), after tuning step 1, commit `9b4cf62` (target 180 s) | 3 | 245.2 s | 264.2 s | 264.2 s | No: 36% over at the median |
+| Spark full rebuild, after tuning step 2, commit `ffa96e5` (target 1,200 s) | 3 | 1,016.5 s | 1,034.7 s | 1,034.7 s | Yes: 15% under at the median, 14% under at the worst |
+| Spark one month (2026-02), after tuning step 2, commit `ffa96e5` (target 180 s) | 3 | 213.0 s | 217.6 s | 217.6 s | No: 18% over at the median |
 
 Evidence: full rebuild runs
 [1](results/spark/20261214T144332Z_baseline_full_rebuild_run1/summary.txt) (1,386.8 s),
@@ -106,7 +118,19 @@ month runs
 [1](results/spark/20261214T184532Z_quarantine_fix_month_2026_02_run1/summary.txt) (264.2 s),
 [2](results/spark/20261214T184958Z_quarantine_fix_month_2026_02_run2/summary.txt) (245.2 s),
 [3](results/spark/20261214T185404Z_quarantine_fix_month_2026_02_run3/summary.txt) (237.0 s).
-Every run peaked at 6,143–6,144 MiB, the whole memory limit.
+After tuning step 2: full rebuild runs
+[1](results/spark/20261214T194633Z_hourly_measures_full_rebuild_run1/summary.txt) (1,034.7 s),
+[2](results/spark/20261214T200349Z_hourly_measures_full_rebuild_run2/summary.txt) (1,007.6 s),
+[3](results/spark/20261214T202038Z_hourly_measures_full_rebuild_run3/summary.txt) (1,016.5 s);
+month runs
+[1](results/spark/20261214T203735Z_hourly_measures_month_2026_02_run1/summary.txt) (217.6 s),
+[2](results/spark/20261214T204114Z_hourly_measures_month_2026_02_run2/summary.txt) (207.0 s),
+[3](results/spark/20261214T204442Z_hourly_measures_month_2026_02_run3/summary.txt) (213.0 s).
+In every run the container's total memory reached the 6,144 MiB limit, but
+that total includes the file cache: an idle container holds about 100 MiB of
+process memory and 1,100 MiB of cache. These runs did not record process
+memory on its own, so they do not show how close Spark came to running out.
+No out-of-memory kill happened in any of them.
 
 ### Pandas baseline: peak memory by scale
 
@@ -208,11 +232,36 @@ unchanged; the rerun check shows the same contents in every table
 | Curated events written (full) | 672.2 s | 693.8 s | +21.6 s (+3%) |
 | One month, median | 280.1 s | 245.2 s | −34.9 s (−12%) |
 | One month, worst | 281.3 s | 264.2 s | −17.1 s (−6%) |
+| Events quarantine written (month) | 30.3 s | 9.1 s | −21.2 s (−70%) |
+| Curated events written (month) | 52.7 s | 66.4 s | +13.7 s (+26%) |
 
-The curated step is slightly slower: finding and ranking the repeated ids reads
-the raw files once more. Its largest cost is now the write into the
+The curated step is slower, slightly in the full rebuild and clearly in a
+month run: finding and ranking the repeated ids reads the raw files once more.
+February is the month with the repeated deliveries, so its run also ranks
+them all. Its largest cost is now the write into the
 month-partitioned table, which moves 9.3 GB between tasks and spills about
 7.7 GB to disk.
+
+### Step 2: build the promotion table's hourly measures once per run
+
+Most of the promotion table's "rules and margins of error" step was spent
+building hourly totals, not measuring the placebo windows. The totals feed
+both sides of every lift, the window's own day and its comparison days, so
+Spark built them twice; and counting retail orders and all orders as two
+distinct counts in one aggregation copied every order line three times. The
+totals are now kept for the run, and orders are counted in two levels, one
+row per order and hour first. Margins are still measured on every run
+(ADR-003), and the rerun check shows the same contents in every table.
+
+| Query / stage | Before | After | Change |
+|---|---|---|---|
+| Full rebuild, median | 1,052.4 s | 1,016.5 s | −35.9 s (−3%) |
+| Full rebuild, worst | 1,096.3 s | 1,034.7 s | −61.6 s (−6%) |
+| Rules and margins of error (full) | 105.3 s | 59.1 s | −46.2 s (−44%) |
+| One month, median | 245.2 s | 213.0 s | −32.2 s (−13%) |
+| One month, worst | 264.2 s | 217.6 s | −46.6 s (−18%) |
+| Rules and margins of error (month) | 94.7 s | 57.6 s | −37.1 s (−39%) |
+| Spill in that step (month, disk) | 145–286 MiB | 0 | none left |
 
 ## Caveats
 
@@ -226,10 +275,12 @@ month-partitioned table, which moves 9.3 GB between tasks and spills about
   during the check's month run, which follows a full rebuild in the same
   Spark session; the container counted one out-of-memory kill. It published
   nothing, and its branches were removed with the recovery runbook. The same
-  check then passed, and none of the six measured runs was killed. Spark's
-  heap is 4 GB inside a 6 GB container that also runs Jupyter, so memory
-  outside the heap has little room. The memory samples include the operating
-  system's file cache, so they cannot show how close a run came to the limit.
+  check then passed, and none of the measured runs was killed: the
+  container's count stayed at one. Spark's heap is 4 GB inside a 6 GB
+  container, so memory outside the heap has little room. The runs up to
+  tuning step 2 sampled only the container's total memory, which includes the
+  file cache, so they cannot show how close a run came to the limit; the
+  harness now samples process memory and counts kills per run.
 - **Run-to-run variation in the Spark pipeline.** The three full rebuilds range
   from 1,386.8 s to 1,474.8 s (6%). An earlier full run on 13 December, timed by
   the job alone and outside the harness, took 1,284 s; its events steps were

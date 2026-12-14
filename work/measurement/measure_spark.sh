@@ -3,10 +3,11 @@
 #
 # Records, per run, in work/results/spark/<UTC time>_<label>/:
 #   summary.txt         plain-language result: exit code, elapsed time, peak
-#                       memory, limits, the Spark application id, and how to
-#                       read each figure
+#                       process memory, out-of-memory kills, limits, the Spark
+#                       application id, and how to read each figure
 #   stdout.txt          the job's own output
-#   memory_samples.txt  container memory every 0.5 s, with a header
+#   memory_samples.txt  container memory every 0.5 s, with a header: the total,
+#                       and its two parts, process memory and file cache
 #   steps.tsv           each pipeline step's name, start and end (epoch s)
 #   stages.txt          per step and per stage, from Spark's event log
 #                       (work/measurement/stage_report.py)
@@ -48,9 +49,17 @@ fi
 mkdir -p "$OUT_DIR"
 marker=$(mktemp)   # event logs newer than this belong to this run
 
+# The container's total memory counts the file cache, which the kernel frees
+# when it needs room, so a full total does not mean a run was short of memory.
+# Process memory ("anon" in memory.stat) is what the kernel cannot free, and
+# what an out-of-memory kill is about.
+oom_kills() { awk '$1 == "oom_kill" {print $2}' "$CGROUP/memory.events"; }
+oom_before=$(oom_kills)
+
 start_s=$(date +%s.%N)
 ( while true; do
-      echo "$(date +%s.%N) $(cat "$CGROUP/memory.current")"
+      echo "$(date +%s.%N) $(cat "$CGROUP/memory.current")" \
+           "$(awk '$1 == "anon" || $1 == "file" {printf "%s ", $2}' "$CGROUP/memory.stat")"
       sleep "$SAMPLE_INTERVAL_S"
   done ) > "$OUT_DIR/memory_samples.raw" &
 sampler_pid=$!
@@ -63,8 +72,9 @@ kill "$sampler_pid" 2>/dev/null
 wait "$sampler_pid" 2>/dev/null
 
 {
-    echo "elapsed_s memory_mib"
-    awk -v s="$start_s" '{printf "%.1f %d\n", $1 - s, $2 / 1048576}' "$OUT_DIR/memory_samples.raw"
+    echo "elapsed_s total_mib process_mib file_cache_mib"
+    awk -v s="$start_s" '{printf "%.1f %d %d %d\n", $1 - s, $2 / 1048576, $3 / 1048576, $4 / 1048576}' \
+        "$OUT_DIR/memory_samples.raw"
 } > "$OUT_DIR/memory_samples.txt"
 rm "$OUT_DIR/memory_samples.raw"
 # Keep only the last lines of stderr: Spark's warnings, and the error if it failed.
@@ -77,10 +87,13 @@ if [ -n "$event_log" ]; then
     python "$WORK/measurement/stage_report.py" "$event_log" "$OUT_DIR/steps.tsv" > "$OUT_DIR/stages.txt" 2>&1
 fi
 
+oom_during=$(( $(oom_kills) - oom_before ))
 limit_mib=$(( $(cat "$CGROUP/memory.max") / 1048576 ))
-peak_mib=$(awk 'NR > 1 && $2 > m {m = $2} END {print m + 0}' "$OUT_DIR/memory_samples.txt")
-first_mib=$(awk 'NR == 2 {print $2}' "$OUT_DIR/memory_samples.txt")
-peak_pct=$(( 100 * peak_mib / limit_mib ))
+peak_of() { awk -v c="$1" 'NR > 1 && $c > m {m = $c} END {print m + 0}' "$OUT_DIR/memory_samples.txt"; }
+first_of() { awk -v c="$1" 'NR == 2 {print $c}' "$OUT_DIR/memory_samples.txt"; }
+process_peak=$(peak_of 3)
+process_pct=$(( 100 * process_peak / limit_mib ))
+total_peak=$(peak_of 2)
 cpus=$(awk '{printf "%g", $1 / $2}' "$CGROUP/cpu.max")
 elapsed=$(awk -v s="$start_s" -v e="$end_s" 'BEGIN {printf "%.1f", e - s}')
 case "$exit_code" in
@@ -95,7 +108,9 @@ esac
     echo "result:            $result"
     echo "command:           spark-submit ${SCRIPT#$WORK/} $*"
     echo "elapsed:           $elapsed s"
-    echo "peak_memory:       $peak_mib MiB (${peak_pct}% of the limit); $first_mib MiB before the job started"
+    echo "process_memory:    peak $process_peak MiB (${process_pct}% of the limit); $(first_of 3) MiB before the job started"
+    echo "total_memory:      peak $total_peak MiB, file cache included; $(first_of 2) MiB before the job started"
+    echo "oom_kills:         $oom_during during this run"
     echo "limits:            $cpus CPUs, $limit_mib MiB memory"
     echo "spark_app_id:      ${app_id:-not found}"
     echo "exit_code:         $exit_code"
@@ -105,13 +120,19 @@ esac
     echo "How to read this"
     echo "- elapsed: from just before spark-submit starts to the moment it exits,"
     echo "  including JVM start-up and session creation."
-    echo "- peak_memory: the highest container memory sampled every ${SAMPLE_INTERVAL_S} s"
-    echo "  during the run. The container also runs Jupyter, whose share is the"
-    echo "  'before the job started' figure."
+    echo "- process_memory: the highest process memory ('anon' in the container's"
+    echo "  memory.stat) sampled every ${SAMPLE_INTERVAL_S} s: memory the kernel cannot free,"
+    echo "  so the figure that decides an out-of-memory kill. A spike shorter than"
+    echo "  the interval can be missed. It includes Jupyter, which also runs in the"
+    echo "  container: see 'before the job started'."
+    echo "- total_memory: process memory plus the file cache. The kernel frees the"
+    echo "  cache when it needs room, so a total at the limit is not a shortage."
+    echo "- oom_kills: the container's out-of-memory kill count (memory.events)"
+    echo "  after the run minus before it."
     echo "- spark_app_id: open it in the history server (docker compose --profile"
     echo "  history up -d spark-history, then http://localhost:18080) for the stages."
     echo "- stages.txt: the same stages as text, matched to pipeline steps."
 } > "$OUT_DIR/summary.txt"
 
-sed -n '3,9p' "$OUT_DIR/summary.txt"
+sed -n '3,11p' "$OUT_DIR/summary.txt"
 exit "$exit_code"

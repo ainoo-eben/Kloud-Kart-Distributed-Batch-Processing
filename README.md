@@ -133,6 +133,25 @@ these tools. Each prints what it would do unless given `--apply`.
 | Clean up a failed run | `spark-submit /home/jovyan/work/ops/clean_up_run.py history <run id> [--apply]` | Drops the run's branches and deletes files it wrote that no table refers to |
 | Roll back | `spark-submit /home/jovyan/work/ops/roll_back.py history <run id> [--apply]` | Moves `main` of each table back to the snapshot that run published |
 
+### Measuring a run
+
+Timings in the [measurement report](work/runtime_report.md) come from this
+harness, which runs one job inside the `spark` container with its limits
+unchanged. Run one measurement at a time, from the project root:
+
+```bash
+MSYS_NO_PATHCONV=1 docker compose exec -T -e KK_COMMIT="$(git describe --always --dirty)" spark \
+    bash /home/jovyan/work/measurement/measure_spark.sh month_2026_02 jobs/run_pipeline.py history 2026-02
+```
+
+Each run writes a folder under `work/results/spark/`:
+- the elapsed time, peak process memory and out-of-memory kills;
+- the commit measured;
+- a report of each pipeline step's time, spill and data scanned, built from
+  Spark's event log by `work/measurement/stage_report.py`.
+
+Keep the computer from sleeping during a run: a pause counts as run time.
+
 ## Repository layout
 
 | Path | What it holds |

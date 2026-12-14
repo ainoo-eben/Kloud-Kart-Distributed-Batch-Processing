@@ -1,0 +1,21 @@
+Spark run
+=========
+result:            PUBLISHED
+command:           spark-submit jobs/run_pipeline.py history 2026-02
+elapsed:           217.6 s
+peak_memory:       6143 MiB (99% of the limit); 1221 MiB before the job started
+limits:            4 CPUs, 6144 MiB memory
+spark_app_id:      local-1797280661428
+exit_code:         0
+started_utc:       2026-12-14T20:37:35Z
+git_commit:        ffa96e5
+
+How to read this
+- elapsed: from just before spark-submit starts to the moment it exits,
+  including JVM start-up and session creation.
+- peak_memory: the highest container memory sampled every 0.5 s
+  during the run. The container also runs Jupyter, whose share is the
+  'before the job started' figure.
+- spark_app_id: open it in the history server (docker compose --profile
+  history up -d spark-history, then http://localhost:18080) for the stages.
+- stages.txt: the same stages as text, matched to pipeline steps.
