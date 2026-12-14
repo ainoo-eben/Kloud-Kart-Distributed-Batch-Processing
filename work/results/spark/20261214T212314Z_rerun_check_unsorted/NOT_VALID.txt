@@ -1,0 +1,11 @@
+This rerun check did not finish: the kernel killed Spark for running out of
+memory during the February reprocess (exit code 137; oom_kills 1 in
+summary.txt). Process memory peaked at 5,985 MiB, 97% of the 6,144 MiB limit,
+with Spark's heap at 4 GB. The full rebuild part had passed.
+
+The killed run published February's events and order lines but not the
+promotion table. Recovery followed runbooks/recovery.md: its branch was
+dropped with clean_up_run.py and February was rerun with run_pipeline.py.
+
+The same check was run again with a 3 GB heap and passed:
+20261214T220644Z_rerun_check_unsorted_3g.

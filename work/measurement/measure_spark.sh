@@ -22,6 +22,9 @@
 #   ... measure_spark.sh full_rebuild jobs/run_pipeline.py history
 #   ... measure_spark.sh month_2026_02 jobs/run_pipeline.py history 2026-02
 #
+# KK_DRIVER_MEMORY sets Spark's heap (spark-submit --driver-memory); unset, the
+# heap is spark-defaults.conf's 4g.
+#
 # Run one measurement at a time, with no other Spark job running: the time and
 # memory are the whole container's.
 
@@ -64,7 +67,9 @@ start_s=$(date +%s.%N)
   done ) > "$OUT_DIR/memory_samples.raw" &
 sampler_pid=$!
 
-KK_STEP_LOG="$OUT_DIR/steps.tsv" spark-submit "$SCRIPT" "$@" > "$OUT_DIR/stdout.txt" 2> "$OUT_DIR/stderr.txt"
+heap_args=()
+[ -n "${KK_DRIVER_MEMORY:-}" ] && heap_args=(--driver-memory "$KK_DRIVER_MEMORY")
+KK_STEP_LOG="$OUT_DIR/steps.tsv" spark-submit "${heap_args[@]}" "$SCRIPT" "$@" > "$OUT_DIR/stdout.txt" 2> "$OUT_DIR/stderr.txt"
 exit_code=$?
 end_s=$(date +%s.%N)
 
@@ -106,7 +111,8 @@ esac
     echo "Spark run"
     echo "========="
     echo "result:            $result"
-    echo "command:           spark-submit ${SCRIPT#$WORK/} $*"
+    echo "command:           spark-submit ${heap_args[*]} ${SCRIPT#$WORK/} $*"
+    echo "spark_heap:        ${KK_DRIVER_MEMORY:-4g (spark-defaults.conf)}"
     echo "elapsed:           $elapsed s"
     echo "process_memory:    peak $process_peak MiB (${process_pct}% of the limit); $(first_of 3) MiB before the job started"
     echo "total_memory:      peak $total_peak MiB, file cache included; $(first_of 2) MiB before the job started"
@@ -134,5 +140,5 @@ esac
     echo "- stages.txt: the same stages as text, matched to pipeline steps."
 } > "$OUT_DIR/summary.txt"
 
-sed -n '3,11p' "$OUT_DIR/summary.txt"
+sed -n '3,12p' "$OUT_DIR/summary.txt"
 exit "$exit_code"

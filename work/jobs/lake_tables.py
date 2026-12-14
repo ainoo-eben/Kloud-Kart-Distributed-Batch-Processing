@@ -209,12 +209,12 @@ _DEFINITIONS = {
     ) USING iceberg""",
 }
 
-# Within each month, rows are written sorted by time (ADR-001), one month per
-# write task so that each month's files are filled before a new one starts.
-_WRITE_ORDER = {
-    "events": "WRITE DISTRIBUTED BY PARTITION LOCALLY ORDERED BY event_ts, event_id",
-    "order_lines": "WRITE DISTRIBUTED BY PARTITION LOCALLY ORDERED BY order_ts, order_id, line_no",
-}
+# One month per write task, so that each month's files are filled before a new
+# one starts (ADR-001). Rows are not sorted within a month: each file is a
+# single row group, so a sort let no reader skip any data, and it was the
+# slowest part of every write (runtime_report.md, tuning step 3).
+WRITE_DISTRIBUTION = "WRITE DISTRIBUTED BY PARTITION"
+_DISTRIBUTED_BY_PARTITION = {"events", "order_lines"}
 
 
 # Columns added after a table was first created, as (table, column, type). A
@@ -234,7 +234,14 @@ def ensure_tables(spark: SparkSession, tables: Tables) -> None:
             for added_to, column, column_type in _ADDED_COLUMNS:
                 if added_to == table.name and column not in spark.table(name).columns:
                     spark.sql(f"ALTER TABLE {name} ADD COLUMN {column} {column_type}")
+            if table.name in _DISTRIBUTED_BY_PARTITION and _has_sort_order(spark, name):
+                # Created with the earlier sort: drop it. Metadata only; no file is rewritten.
+                spark.sql(f"ALTER TABLE {name} {WRITE_DISTRIBUTION}")
             continue
         spark.sql(f"CREATE TABLE {name} ({definition} TBLPROPERTIES ({FILE_PROPERTIES})")
-        if table.name in _WRITE_ORDER:
-            spark.sql(f"ALTER TABLE {name} {_WRITE_ORDER[table.name]}")
+        if table.name in _DISTRIBUTED_BY_PARTITION:
+            spark.sql(f"ALTER TABLE {name} {WRITE_DISTRIBUTION}")
+
+
+def _has_sort_order(spark: SparkSession, name: str) -> bool:
+    return any(row.key == "sort-order" for row in spark.sql(f"SHOW TBLPROPERTIES {name}").collect())
