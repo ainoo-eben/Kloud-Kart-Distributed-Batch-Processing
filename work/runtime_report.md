@@ -10,8 +10,9 @@ their limits unchanged:
 
 It also asks where and why the analyst's Pandas script fails, with its peak
 memory and the largest scale it survives. This version of the report covers
-that baseline and the Spark pipeline's untuned baseline. The tuning steps and
-the file-layout experiments have not been measured yet.
+that baseline, the Spark pipeline's untuned baseline and the first tuning
+step. The other tuning steps and the file-layout experiments have not been
+measured yet.
 
 ## Method
 
@@ -63,8 +64,8 @@ the file-layout experiments have not been measured yet.
   `work/measurement/stage_report.py` matches Spark's event log to those steps:
   time, task time, shuffle, spill and the data each step scanned.
 - **Runs, warm or cold, and which figure is reported:** three runs of each
-  scenario, one at a time, with no other Spark job running, all from commit
-  `5c42f97`. The runs followed one another, so the source files were probably
+  scenario, one at a time, with no other Spark job running. Each row names
+  the commit it was measured from. The runs followed one another, so the source files were probably
   in the operating system's cache (warm). The table reports the median and the
   worst. With three runs, p95 by nearest rank is the worst run.
 - **How to reproduce:** from the project root, in Git Bash:
@@ -84,8 +85,10 @@ the file-layout experiments have not been measured yet.
 | Scenario | Runs | Median | p95 | Worst | Target met? |
 |---|---|---|---|---|---|
 | Pandas baseline, full history (scale 1.0) | 1 | Killed after 19.5 s | n/a (1 run) | n/a (1 run) | No: killed by the kernel for running out of memory before producing any result |
-| Spark full rebuild, untuned (target 1,200 s) | 3 | 1,417.8 s | 1,474.8 s | 1,474.8 s | No: 18% over at the median |
-| Spark one month (2026-02), untuned (target 180 s) | 3 | 280.1 s | 281.3 s | 281.3 s | No: 56% over at the median |
+| Spark full rebuild, untuned, commit `5c42f97` (target 1,200 s) | 3 | 1,417.8 s | 1,474.8 s | 1,474.8 s | No: 18% over at the median |
+| Spark one month (2026-02), untuned, commit `5c42f97` (target 180 s) | 3 | 280.1 s | 281.3 s | 281.3 s | No: 56% over at the median |
+| Spark full rebuild, after tuning step 1, commit `9b4cf62` (target 1,200 s) | 3 | 1,052.4 s | 1,096.3 s | 1,096.3 s | Yes: 12% under at the median, 9% under at the worst |
+| Spark one month (2026-02), after tuning step 1, commit `9b4cf62` (target 180 s) | 3 | 245.2 s | 264.2 s | 264.2 s | No: 36% over at the median |
 
 Evidence: full rebuild runs
 [1](results/spark/20261214T144332Z_baseline_full_rebuild_run1/summary.txt) (1,386.8 s),
@@ -95,6 +98,14 @@ month runs
 [1](results/spark/20261214T142431Z_baseline_month_2026_02_run1/summary.txt) (280.1 s),
 [2](results/spark/20261214T142912Z_baseline_month_2026_02_run2/summary.txt) (272.1 s),
 [3](results/spark/20261214T143345Z_baseline_month_2026_02_run3/summary.txt) (281.3 s).
+After tuning step 1: full rebuild runs
+[1](results/spark/20261214T175225Z_quarantine_fix_full_rebuild_run1/summary.txt) (1,096.3 s),
+[2](results/spark/20261214T181042Z_quarantine_fix_full_rebuild_run2/summary.txt) (1,052.4 s),
+[3](results/spark/20261214T182816Z_quarantine_fix_full_rebuild_run3/summary.txt) (1,034.9 s);
+month runs
+[1](results/spark/20261214T184532Z_quarantine_fix_month_2026_02_run1/summary.txt) (264.2 s),
+[2](results/spark/20261214T184958Z_quarantine_fix_month_2026_02_run2/summary.txt) (245.2 s),
+[3](results/spark/20261214T185404Z_quarantine_fix_month_2026_02_run3/summary.txt) (237.0 s).
 Every run peaked at 6,143–6,144 MiB, the whole memory limit.
 
 ### Pandas baseline: peak memory by scale
@@ -174,8 +185,34 @@ whose pipeline steps took 1,401 s in all:
 
 ## Before / after
 
-No tuning has been measured yet. This section will record each Spark tuning
-step as a before/after pair.
+One change at a time, each measured with three runs of each scenario. Before
+is the median of the previous row's runs, after the median of the new runs;
+step times are medians of the three runs' stage reports.
+
+### Step 1: rank only the repeated copies of an event, once for both writes
+
+Duplicate copies of an event are ranked to keep the first delivery
+(ADR-002). Both the curated write and the quarantine write ranked all 108M
+events by `event_id`, so each moved the full rows between tasks: 9–10 GB,
+twice. Now a count by id finds the ids delivered more than once, only their
+rows (about 860K) are ranked, and both writes reuse the result. The rule is
+unchanged; the rerun check shows the same contents in every table
+([output](results/checks/rerun_check_history_2026_02.txt)).
+
+| Query / stage | Before | After | Change |
+|---|---|---|---|
+| Full rebuild, median | 1,417.8 s | 1,052.4 s | −365.4 s (−26%) |
+| Full rebuild, worst | 1,474.8 s | 1,096.3 s | −378.5 s (−26%) |
+| Events quarantine written (full) | 437.6 s | 70.3 s | −367.3 s (−84%) |
+| Raw clickstream files read by that step | 18,458 | 9,229 | −50% |
+| Curated events written (full) | 672.2 s | 693.8 s | +21.6 s (+3%) |
+| One month, median | 280.1 s | 245.2 s | −34.9 s (−12%) |
+| One month, worst | 281.3 s | 264.2 s | −17.1 s (−6%) |
+
+The curated step is slightly slower: finding and ranking the repeated ids reads
+the raw files once more. Its largest cost is now the write into the
+month-partitioned table, which moves 9.3 GB between tasks and spills about
+7.7 GB to disk.
 
 ## Caveats
 
@@ -184,6 +221,15 @@ step as a before/after pair.
   samples show the gap. It is kept as
   [evidence](results/spark/20261214T135017Z_baseline_full_rebuild/NOT_VALID.txt)
   and was replaced by three runs with sleep turned off on mains power.
+- **One run of the rerun check was killed for running out of memory.** On
+  14 December, testing tuning step 1, the kernel killed the Spark process
+  during the check's month run, which follows a full rebuild in the same
+  Spark session; the container counted one out-of-memory kill. It published
+  nothing, and its branches were removed with the recovery runbook. The same
+  check then passed, and none of the six measured runs was killed. Spark's
+  heap is 4 GB inside a 6 GB container that also runs Jupyter, so memory
+  outside the heap has little room. The memory samples include the operating
+  system's file cache, so they cannot show how close a run came to the limit.
 - **Run-to-run variation in the Spark pipeline.** The three full rebuilds range
   from 1,386.8 s to 1,474.8 s (6%). An earlier full run on 13 December, timed by
   the job alone and outside the harness, took 1,284 s; its events steps were
