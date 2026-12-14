@@ -1,0 +1,68 @@
+run 20261214T153121Z_aad5a0: build_reference, dataset history, scope full, branch run_20261214T153121Z_aad5a0
+  checked: 12 s
+  written to the branch: 2 s
+    products | rows read: 1,200
+    products | curated: 1,200
+    products | unexplained: 0
+    promotions | rows read: 74
+    promotions | curated: 74
+    promotions | unexplained: 0
+  published and recorded: 2 s
+published
+run 20261214T153121Z_aad5a0: build_events, dataset history, scope full, branch run_20261214T153121Z_aad5a0
+  tables ready, branch created: 0 s
+  curated events written to the branch: 671 s
+  quarantine written to the branch: 438 s
+    events | rows read: 107,923,388
+    events | curated: 107,493,893
+    events | quarantined: repeated delivery: 429,495
+    events | unexplained: 0
+    events | outside the month reprocess window: 0
+  reconciled from the branch: 18 s
+  published and recorded: 0 s
+published
+run 20261214T153121Z_aad5a0: build_order_lines, dataset history, scope full, branch run_20261214T153121Z_aad5a0
+  tables ready, branch created: 0 s
+  curated order lines written to the branch: 51 s
+  Finance's corrections merged on the branch: 6 s
+  quarantine written to the branch: 35 s
+  correction outcomes written to the branch: 10 s
+    order_lines | rows read: 5,310,290
+    order_lines | curated: 5,089,479
+    order_lines | quarantined: copy in an earlier export: 220,811
+    order_lines | unexplained: 0
+    order_lines | lines read with no purchase event (recorded time kept): 0
+    order_lines | lines read recorded an hour after purchase (F-05): 1,369,287
+    order_lines | days without orders: 1  (2025-07-12)
+    finance_corrections | list rows: 1,891
+    finance_corrections | outcome: applied: 1,884
+    finance_corrections | outcome: order not in exports: 5
+    finance_corrections | outcome: repeated row, same values: 2
+    finance_corrections | unexplained: 0
+    finance_corrections | flag: bought outside every promotion window: 12
+    finance_corrections | flag: differs from the implied promotion discount: 13
+    finance_corrections | applied lines without Finance's amount: 0
+  reconciled from the branch: 14 s
+  published and recorded: 0 s
+published
+run 20261214T153121Z_aad5a0: build_promotion_performance, dataset history, scope full, branch run_20261214T153121Z_aad5a0
+  table ready, branch created: 0 s
+  rules and margins of error measured: 109 s
+  written to the branch: 30 s
+    promotion_performance | promotions read: 74
+    promotion_performance | rows written: 74
+    promotion_performance | unexplained: 0
+    promotion_performance | rows whose retail revenue by status does not add up: 0
+    promotion_performance | rows whose retail and large-buyer revenue do not add up to the total: 0
+    promotion_performance | days of history: 732  (2024-09-30 to 2026-10-01)
+    promotion_performance | days with almost no orders, left out of baselines: 4  (2024-09-30, 2025-07-12, 2025-07-13, 2026-10-01)
+    promotion_performance | large buyers: 1
+    promotion_performance | placebo windows measured: 799  (views ±18.7%, cart_adds ±20.9%, purchases ±23.0%, retail_orders ±22.7%, retail_revenue_ghs ±29.7%, total_orders ±22.8%, total_revenue_ghs ±93.7%)
+    promotion_performance | promotions with fewer than 7 comparison days: 0
+    promotion_performance | promotions where one line is over 10% of revenue: 15
+    promotion_performance | promotions with retail orders higher than ordinary days: 74
+    promotion_performance | promotions with retail revenue higher than ordinary days: 74
+  reconciled from the branch: 0 s
+  published and recorded: 0 s
+published
+  pipeline 20261214T153121Z_aad5a0, scope full: 1,401 s

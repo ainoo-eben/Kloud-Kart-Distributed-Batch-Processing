@@ -10,8 +10,8 @@ their limits unchanged:
 
 It also asks where and why the analyst's Pandas script fails, with its peak
 memory and the largest scale it survives. This version of the report covers
-that baseline only. The Spark rebuild, the tuning steps and the file-layout
-experiments have not been measured yet.
+that baseline and the Spark pipeline's untuned baseline. The tuning steps and
+the file-layout experiments have not been measured yet.
 
 ## Method
 
@@ -48,11 +48,54 @@ experiments have not been measured yet.
   `work/results/baseline/`, indexed in
   [results/baseline/README.md](results/baseline/README.md).
 
+### Spark pipeline
+
+- **Hardware / container spec:** the same host. The pipeline runs in the
+  provided `spark` service, same image, with Spark 4.1.2 in local mode and
+  Iceberg 1.11.0. The harness reads the limits from the container's cgroup
+  before every run and records them: 4 CPUs and 6,144 MiB of memory. The
+  container also runs Jupyter, which held 563–866 MiB before each job started;
+  that memory counts against the same limit, and each summary records it.
+- **What was timed, from which event to which event:** from just before
+  `spark-submit` starts to the moment it exits, including JVM start-up and
+  session creation. Peak memory is the highest container memory sampled every
+  0.5 s. Each step's start and end are logged by the pipeline itself, and
+  `work/measurement/stage_report.py` matches Spark's event log to those steps:
+  time, task time, shuffle, spill and the data each step scanned.
+- **Runs, warm or cold, and which figure is reported:** three runs of each
+  scenario, one at a time, with no other Spark job running, all from commit
+  `5c42f97`. The runs followed one another, so the source files were probably
+  in the operating system's cache (warm). The table reports the median and the
+  worst. With three runs, p95 by nearest rank is the worst run.
+- **How to reproduce:** from the project root, in Git Bash:
+
+  ```bash
+  export MSYS_NO_PATHCONV=1
+  docker compose exec -T -e KK_COMMIT="$(git describe --always --dirty)" spark \
+      bash /home/jovyan/work/measurement/measure_spark.sh full_rebuild jobs/run_pipeline.py history
+  docker compose exec -T -e KK_COMMIT="$(git describe --always --dirty)" spark \
+      bash /home/jovyan/work/measurement/measure_spark.sh month_2026_02 jobs/run_pipeline.py history 2026-02
+  ```
+
+  Each run writes one folder under `work/results/spark/`.
+
 ## Results
 
 | Scenario | Runs | Median | p95 | Worst | Target met? |
 |---|---|---|---|---|---|
 | Pandas baseline, full history (scale 1.0) | 1 | Killed after 19.5 s | n/a (1 run) | n/a (1 run) | No: killed by the kernel for running out of memory before producing any result |
+| Spark full rebuild, untuned (target 1,200 s) | 3 | 1,417.8 s | 1,474.8 s | 1,474.8 s | No: 18% over at the median |
+| Spark one month (2026-02), untuned (target 180 s) | 3 | 280.1 s | 281.3 s | 281.3 s | No: 56% over at the median |
+
+Evidence: full rebuild runs
+[1](results/spark/20261214T144332Z_baseline_full_rebuild_run1/summary.txt) (1,386.8 s),
+[2](results/spark/20261214T150640Z_baseline_full_rebuild_run2/summary.txt) (1,474.8 s),
+[3](results/spark/20261214T153117Z_baseline_full_rebuild_run3/summary.txt) (1,417.8 s);
+month runs
+[1](results/spark/20261214T142431Z_baseline_month_2026_02_run1/summary.txt) (280.1 s),
+[2](results/spark/20261214T142912Z_baseline_month_2026_02_run2/summary.txt) (272.1 s),
+[3](results/spark/20261214T143345Z_baseline_month_2026_02_run3/summary.txt) (281.3 s).
+Every run peaked at 6,143–6,144 MiB, the whole memory limit.
 
 ### Pandas baseline: peak memory by scale
 
@@ -104,12 +147,47 @@ measurements (see Caveats). They are far beyond an ordinary laptop. The memory
 problem comes from how the script loads data, not only from the size of the
 data.
 
+### Spark baseline: where the time goes
+
+Figures from the median full rebuild
+([stages](results/spark/20261214T153117Z_baseline_full_rebuild_run3/stages.txt)),
+whose pipeline steps took 1,401 s in all:
+
+| Step | Time | Share | Read | Spill (memory / disk) |
+|---|---|---|---|---|
+| Curated events written | 671 s | 48% | 9,229 raw clickstream files, 1,963 MiB, 108M rows | 31,392 / 7,589 MiB |
+| Events quarantine written | 438 s | 31% | the same 9,229 files twice: 18,458 files, 3,927 MiB | none |
+| Promotion table: rules and margins of error | 109 s | 8% | curated events, 1,436 MiB | 5,860 / 286 MiB |
+| Everything else (13 steps) | 183 s | 13% | | |
+
+- **The two events steps take 79% of the rebuild.** The first removes
+  duplicates across 108M rows and does not fit in memory: it spills 31 GB from
+  memory, 7.6 GB of it to disk. The second rebuilds the same duplicate check
+  from the raw files, reading all 9,229 of them twice.
+- **The raw clickstream is many small files:** 9,229 files averaging about
+  0.2 MiB each.
+- **The cores are busy:** 94–95% of the run's time in all three runs, so the
+  time is work being done, not waiting.
+- **In a month run** the same pattern shows at a smaller size: the promotion
+  table's margins of error take 104–113 s of 272–281 s, and the table is computed
+  a second time when it is written.
+
 ## Before / after
 
 No tuning has been measured yet. This section will record each Spark tuning
 step as a before/after pair.
 
 ## Caveats
+
+- **A disrupted Spark run is left out.** The first full rebuild, on
+  14 December, includes 293 s during which the computer slept; its memory
+  samples show the gap. It is kept as
+  [evidence](results/spark/20261214T135017Z_baseline_full_rebuild/NOT_VALID.txt)
+  and was replaced by three runs with sleep turned off on mains power.
+- **Run-to-run variation in the Spark pipeline.** The three full rebuilds range
+  from 1,386.8 s to 1,474.8 s (6%). An earlier full run on 13 December, timed by
+  the job alone and outside the harness, took 1,284 s; its events steps were
+  faster (627 s and 397 s). I report only harness runs.
 
 - **One run per scale.** An earlier round of the same five small scales, using
   an older summary format, agreed with these runs within 1% (for example

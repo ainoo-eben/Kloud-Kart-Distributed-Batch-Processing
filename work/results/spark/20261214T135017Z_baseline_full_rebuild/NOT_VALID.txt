@@ -1,0 +1,9 @@
+This run is not a valid measurement and is left out of runtime_report.md.
+
+The computer slept during it. memory_samples.txt, sampled every 0.5 s, has a
+293.4 s gap starting 1,202.8 s into the run. The step log (wall clock, 2,030 s)
+and the job's own timer (which stops while the computer sleeps, 1,737 s) differ
+by the same 293 s.
+
+The full rebuild was measured again three times with sleep turned off on mains
+power: the folders ending in baseline_full_rebuild_run1, _run2 and _run3.
