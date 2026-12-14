@@ -48,10 +48,12 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     audit_branch.start(spark, written, run.branch)
     stage.done("tables ready, branch created")
 
-    result = events.build_events(spark, run.dataset, spark.table(tables.products), run.month)
     events_scope = pipeline_run.time_in_month("event_ts", run.month)
     quarantine_scope = pipeline_run.quarantine_scope(SOURCE, run.month)
     try:
+        # Inside the try: build_events ranks the repeated copies straight away,
+        # so a stop rule can fire here as well as in the writes.
+        result = events.build_events(spark, run.dataset, spark.table(tables.products), run.month)
         (result.curated.withColumn("run_id", F.lit(run.run_id))
          .writeTo(audit_branch.branch_of(tables.events, run.branch))
          .overwrite(events_scope))

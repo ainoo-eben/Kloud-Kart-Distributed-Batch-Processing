@@ -190,19 +190,31 @@ def build_events(spark: SparkSession, dataset: str, products: DataFrame,
     rejected = checked.filter(F.col("reject_reason").isNotNull())
     valid = checked.filter(F.col("reject_reason").isNull())
 
+    # ADR-002 ranks the copies of each event_id. Only ids delivered more than
+    # once need ranking, so the full rows are never shuffled: a count by id
+    # finds those ids, and only their rows are ranked. Both results are kept
+    # for the run (local checkpoints, computed here), so the curated and
+    # quarantine writes reuse them instead of ranking 108M rows each.
+    repeated_ids = (valid.groupBy("event_id").count().filter("count > 1")
+                    .select("event_id", F.lit(True).alias("repeated")).localCheckpoint())
+    flagged = valid.join(F.broadcast(repeated_ids), "event_id", "left")
+
     first_delivery = (Window.partitionBy("event_id")
                       .orderBy("arrival_month", F.col("arrival_day").asc_nulls_first(), "source_file"))
     per_event = Window.partitionBy("event_id")
     content = F.xxhash64(*COMPARED_COLUMNS)
-    ranked = (valid.withColumn("copy_rank", F.row_number().over(first_delivery))
+    ranked = (flagged.filter(F.col("repeated"))
+              .withColumn("copy_rank", F.row_number().over(first_delivery))
               .withColumn("versions", F.size(F.collect_set(content).over(per_event)))
               .withColumn("event_id", stop_if(
                   F.col("versions") > 1,
                   F.concat(F.lit("copies differ beyond their arrival (ADR-002): event "),
                            F.col("event_id")),
-                  F.col("event_id"))))
+                  F.col("event_id")))
+              .localCheckpoint())
 
-    curated = ranked.filter("copy_rank = 1").select(*CURATED_COLUMNS)
+    curated = (flagged.filter(F.col("repeated").isNull()).select(*CURATED_COLUMNS)
+               .unionByName(ranked.filter("copy_rank = 1").select(*CURATED_COLUMNS)))
     quarantine = (_quarantine_rows(rejected, F.col("reject_reason"))
                   .unionByName(_quarantine_rows(ranked.filter("copy_rank > 1"),
                                                 F.lit("repeated delivery"))))
