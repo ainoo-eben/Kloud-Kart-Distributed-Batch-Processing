@@ -29,6 +29,10 @@ import promotion_performance
 from pipeline_run import Count, StopRun
 
 SOURCE = "promotion_performance"
+# Its largest shuffle is about 240 MiB, so Spark's default of 200 shuffle
+# partitions left most tasks empty; 8 is two per core (runtime_report.md,
+# tuning step 6). Set for this job only: the events job shuffles 10 GB.
+SHUFFLE_PARTITIONS = 8
 MUST_BE_ZERO = {"unexplained", "rows whose retail revenue by status does not add up",
                 "rows whose retail and large-buyer revenue do not add up to the total"}
 
@@ -56,6 +60,8 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     stage.done("table ready, branch created")
 
     promotions = spark.table(tables.promotions).cache()
+    default_partitions = spark.conf.get("spark.sql.shuffle.partitions")
+    spark.conf.set("spark.sql.shuffle.partitions", SHUFFLE_PARTITIONS)
     try:
         result = promotion_performance.build(
             spark, spark.table(tables.products), promotions,
@@ -67,6 +73,8 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
          .overwrite(F.lit(True)))
     except PySparkException as error:
         raise pipeline_run.stop_from(error) from error
+    finally:
+        spark.conf.set("spark.sql.shuffle.partitions", default_partitions)
     stage.done("written to the branch")
 
     counts = reconcile(spark, run, promotions.count(), result)
