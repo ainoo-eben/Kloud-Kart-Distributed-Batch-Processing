@@ -106,9 +106,23 @@ not in a curated row that a one-month reprocess rewrites.
   exported discount also stays in its own column.
 - **Every commit** carries the run's `run_id` as a snapshot property, so the
   table's own history shows which run wrote what.
-- **Starting file settings:** zstd compression, a 128 MiB target file size,
-  and rows sorted by event time within each month. Phase 7 measures
-  alternatives before these are fixed.
+- **File settings:** zstd compression and a 128 MiB target file size, one
+  month per write task. Rows were first written sorted by event time within
+  each month; Phase 7 removed the sort (see "Revised in Phase 7" below).
+
+### Revised in Phase 7: no sort within a month
+
+The sort was meant to let readers skip data by time. It cannot: every data
+file is a single Parquet row group, so its minimum and maximum times cover the
+whole month whether the rows are sorted or not. It was also the slowest part
+of every write. Removed and measured
+([runtime_report.md](../runtime_report.md), tuning step 3): the full
+rebuild's median fell from 1,016.5 s to 905.7 s and the month run's from
+213.0 s to 197.0 s. The cost is size: unsorted rows compress less well, so
+the events table grew from 1,477 MB to 1,785 MB (+21%) and the order lines
+by 6%, with no measurable change in the time to read them. A sort comes back
+only with a query that can use it: the announced last-90-days query by day
+and category (below), with row groups small enough to skip.
 
 ### How the announced changes land
 

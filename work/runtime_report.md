@@ -10,7 +10,7 @@ their limits unchanged:
 
 It also asks where and why the analyst's Pandas script fails, with its peak
 memory and the largest scale it survives. This version of the report covers
-that baseline, the Spark pipeline's untuned baseline and the first two tuning
+that baseline, the Spark pipeline's untuned baseline and the first four tuning
 steps. The other tuning steps and the file-layout experiments have not been
 measured yet.
 
@@ -59,7 +59,8 @@ measured yet.
   counts against the same limit.
 - **Spark settings:** Spark 4.1.2's defaults, read from the running session,
   except the session time zone (UTC, which the events job requires) and the
-  driver's heap, 4 GB from the image's `spark-defaults.conf`. So the untuned
+  driver's heap, 4 GB from the image's `spark-defaults.conf` until tuning
+  step 4 set it to 3 GB on every command. So the untuned
   baseline runs with adaptive query execution (AQE) on, 200 shuffle partitions,
   partition coalescing and skew-join handling on, a 64 MiB advisory partition
   size, 128 MiB file splits and a 10 MiB broadcast threshold, on `local[*]`
@@ -101,6 +102,10 @@ measured yet.
 | Spark one month (2026-02), after tuning step 1, commit `9b4cf62` (target 180 s) | 3 | 245.2 s | 264.2 s | 264.2 s | No: 36% over at the median |
 | Spark full rebuild, after tuning step 2, commit `ffa96e5` (target 1,200 s) | 3 | 1,016.5 s | 1,034.7 s | 1,034.7 s | Yes: 15% under at the median, 14% under at the worst |
 | Spark one month (2026-02), after tuning step 2, commit `ffa96e5` (target 180 s) | 3 | 213.0 s | 217.6 s | 217.6 s | No: 18% over at the median |
+| Spark full rebuild, after tuning step 3, commit `a1e3b1f` (target 1,200 s) | 3 | 905.7 s | 956.0 s | 956.0 s | Yes: 25% under at the median, 20% under at the worst |
+| Spark one month (2026-02), after tuning step 3, commit `a1e3b1f` (target 180 s) | 3 | 197.0 s | 214.8 s | 214.8 s | No: 9% over at the median |
+| Spark full rebuild, after tuning step 4, commit `9b3b8b3` (target 1,200 s) | 3 | 914.8 s | 915.7 s | 915.7 s | Yes: 24% under at the median and at the worst |
+| Spark one month (2026-02), after tuning step 4, commit `9b3b8b3` (target 180 s) | 3 | 198.3 s | 203.5 s | 203.5 s | No: 10% over at the median |
 
 Evidence: full rebuild runs
 [1](results/spark/20261214T144332Z_baseline_full_rebuild_run1/summary.txt) (1,386.8 s),
@@ -126,6 +131,24 @@ month runs
 [1](results/spark/20261214T203735Z_hourly_measures_month_2026_02_run1/summary.txt) (217.6 s),
 [2](results/spark/20261214T204114Z_hourly_measures_month_2026_02_run2/summary.txt) (207.0 s),
 [3](results/spark/20261214T204442Z_hourly_measures_month_2026_02_run3/summary.txt) (213.0 s).
+After tuning step 3: full rebuild runs
+[1](results/spark/20261214T222900Z_unsorted_full_rebuild_run1/summary.txt) (956.0 s),
+[2](results/spark/20261214T224458Z_unsorted_full_rebuild_run2/summary.txt) (905.7 s),
+[3](results/spark/20261214T230005Z_unsorted_full_rebuild_run3/summary.txt) (898.2 s);
+month runs
+[1](results/spark/20261214T231504Z_unsorted_month_2026_02_run1/summary.txt) (197.0 s),
+[2](results/spark/20261214T231822Z_unsorted_month_2026_02_run2/summary.txt) (214.8 s),
+[3](results/spark/20261214T232158Z_unsorted_month_2026_02_run3/summary.txt) (194.1 s).
+These were the first runs to record process memory: it peaked at 4,829–5,624
+MiB, 79–92% of the limit, with Spark's 4 GB heap. No run was killed.
+After tuning step 4: full rebuild runs
+[1](results/spark/20261214T233332Z_heap_3g_full_rebuild_run1/summary.txt) (899.5 s),
+[2](results/spark/20261214T234833Z_heap_3g_full_rebuild_run2/summary.txt) (914.8 s),
+[3](results/spark/20261215T000349Z_heap_3g_full_rebuild_run3/summary.txt) (915.7 s);
+month runs
+[1](results/spark/20261215T001906Z_heap_3g_month_2026_02_run1/summary.txt) (198.3 s),
+[2](results/spark/20261215T002226Z_heap_3g_month_2026_02_run2/summary.txt) (203.5 s),
+[3](results/spark/20261215T002550Z_heap_3g_month_2026_02_run3/summary.txt) (192.8 s).
 In every run the container's total memory reached the 6,144 MiB limit, but
 that total includes the file cache: an idle container holds about 100 MiB of
 process memory and 1,100 MiB of cache. These runs did not record process
@@ -263,6 +286,63 @@ row per order and hour first. Margins are still measured on every run
 | Rules and margins of error (month) | 94.7 s | 57.6 s | −37.1 s (−39%) |
 | Spill in that step (month, disk) | 145–286 MiB | 0 | none left |
 
+### Step 3: stop sorting rows within each month when writing
+
+Events and order lines were written sorted by time within each month
+(ADR-001), so that a reader could skip data by time. Every data file turned
+out to be a single Parquet row group, so its minimum and maximum times cover
+the whole month whether the rows are sorted or not: the sort let no reader
+skip anything, and it was the slowest part of every write. Rows are still
+written one month per task, unsorted. The rerun check shows the same
+contents in every table, and a month reprocess replaces only its month's
+files ([output](results/checks/rerun_check_history_2026_02.txt)). ADR-001
+records the change.
+
+This is also the first file-layout experiment: sorted against unsorted
+files, with their size and the data read.
+
+| Query / stage | Before | After | Change |
+|---|---|---|---|
+| Full rebuild, median | 1,016.5 s | 905.7 s | −110.8 s (−11%) |
+| Full rebuild, worst | 1,034.7 s | 956.0 s | −78.7 s (−8%) |
+| Curated events written (full) | 690.4 s | 593.3 s | −97.1 s (−14%) |
+| One month, median | 213.0 s | 197.0 s | −16.0 s (−8%) |
+| One month, worst | 217.6 s | 214.8 s | −2.8 s (−1%) |
+| Curated events written (month) | 62.8 s | 54.1 s | −8.7 s (−14%) |
+| Events table on disk (34 files each time) | 1,477,011,942 bytes | 1,784,666,684 bytes | +21% |
+| Order lines table on disk (24 files each time) | 108,751,104 bytes | 115,451,284 bytes | +6% |
+| Events read by the margins step | 2,817 MiB | 3,404 MiB | +21% |
+| Rules and margins of error (month) | 57.6 s | 57.0 s | no measurable change |
+
+Unsorted rows compress less well, so the tables are larger and a full read
+scans 21% more bytes, but the steps that read them took no measurably longer.
+
+### Step 4: a 3 GB heap instead of 4 GB
+
+The provided `spark-defaults.conf` gives Spark a 4 GB heap. In the 6 GB
+container that left too little room for the JVM's memory outside the heap,
+the Python driver and Jupyter: with process memory measured, a full rebuild
+reached 92% of the limit and a rerun check, which runs two pipelines in one
+Spark process, 97% before the kernel killed it (two of four rerun checks
+were killed). Every documented command now passes `--driver-memory 3g`, the
+pipeline refuses a larger heap, and `spark-defaults.conf` stays unmodified.
+
+| Query / stage | Before | After | Change |
+|---|---|---|---|
+| Peak process memory, full rebuild (worst run) | 5,582 MiB (91%) | 4,733 MiB (77%) | −849 MiB |
+| Peak process memory, month (worst run) | 5,624 MiB (92%) | 4,494 MiB (73%) | −1,130 MiB |
+| Out-of-memory kills in the six runs | 0 | 0 | none |
+| Rerun check, peak process memory | 5,985 MiB (97%), killed | 4,983 MiB (81%), passed | −1,002 MiB |
+| Full rebuild, median | 905.7 s | 914.8 s | +9.1 s (+1%) |
+| Full rebuild, worst | 956.0 s | 915.7 s | −40.3 s (−4%) |
+| One month, median | 197.0 s | 198.3 s | +1.3 s (+1%) |
+| One month, worst | 214.8 s | 203.5 s | −11.3 s (−5%) |
+| Curated events written (full), spill memory / disk | 12,096 / 1,117 MiB | 11,839 / 1,117 MiB | no measurable change |
+
+The smaller heap costs no measurable time: the medians moved by about 1%,
+within the run-to-run spread, and the worst runs were faster. It leaves
+about 1.4 GB of the limit free in the heaviest run instead of 0.5 GB.
+
 ## Caveats
 
 - **A disrupted Spark run is left out.** The first full rebuild, on
@@ -277,7 +357,8 @@ row per order and hour first. Margins are still measured on every run
   nothing, and its branches were removed with the recovery runbook. The same
   check then passed, and none of the measured runs was killed: the
   container's count stayed at one. Spark's heap is 4 GB inside a 6 GB
-  container, so memory outside the heap has little room. The runs up to
+  container, so memory outside the heap has little room; tuning step 4
+  lowered the heap to 3 GB for this reason. The runs up to
   tuning step 2 sampled only the container's total memory, which includes the
   file cache, so they cannot show how close a run came to the limit; the
   harness now samples process memory and counts kills per run.
