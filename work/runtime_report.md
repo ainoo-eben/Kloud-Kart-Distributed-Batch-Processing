@@ -10,7 +10,7 @@ their limits unchanged:
 
 It also asks where and why the analyst's Pandas script fails, with its peak
 memory and the largest scale it survives. This version of the report covers
-that baseline, the Spark pipeline's untuned baseline and the first five tuning
+that baseline, the Spark pipeline's untuned baseline and the first six tuning
 steps. The other tuning steps and the file-layout experiments have not been
 measured yet.
 
@@ -108,6 +108,8 @@ measured yet.
 | Spark one month (2026-02), after tuning step 4, commit `9b3b8b3` (target 180 s) | 3 | 198.3 s | 203.5 s | 203.5 s | No: 10% over at the median |
 | Spark full rebuild, after tuning step 5, commit `7b1eba4` (target 1,200 s) | 3 | 1,058.6 s | 1,122.9 s | 1,122.9 s | Yes: 12% under at the median, 6% under at the worst |
 | Spark one month (2026-02), after tuning step 5, commit `7b1eba4` (target 180 s) | 3 | 187.3 s | 203.0 s | 203.0 s | No: 4% over at the median |
+| Spark full rebuild, after tuning step 6, commit `ceb4179` (target 1,200 s) | 3 | 1,193.4 s | 1,265.3 s | 1,265.3 s | Only at the median, 1% under; the worst run is 5% over |
+| Spark one month (2026-02), after tuning step 6, commit `ceb4179` (target 180 s) | 3 | 191.1 s | 203.9 s | 203.9 s | No: 6% over at the median |
 
 Evidence: full rebuild runs
 [1](results/spark/20261214T144332Z_baseline_full_rebuild_run1/summary.txt) (1,386.8 s),
@@ -160,6 +162,14 @@ month runs
 [5](results/spark/20261215T102749Z_hourly_counts_month_run5/summary.txt) (187.3 s),
 [6](results/spark/20261215T103058Z_hourly_counts_month_run6/summary.txt) (173.9 s).
 Earlier runs of this step are not used (see Caveats).
+After tuning step 6: full rebuild runs
+[1](results/spark/20261215T104304Z_shuffle_8_full_rebuild_run1/summary.txt) (1,106.3 s),
+[2](results/spark/20261215T110132Z_shuffle_8_full_rebuild_run2/summary.txt) (1,193.4 s),
+[3](results/spark/20261215T112126Z_shuffle_8_full_rebuild_run3/summary.txt) (1,265.3 s);
+month runs
+[1](results/spark/20261215T114233Z_shuffle_8_month_run1/summary.txt) (176.6 s),
+[2](results/spark/20261215T114530Z_shuffle_8_month_run2/summary.txt) (203.9 s),
+[3](results/spark/20261215T114855Z_shuffle_8_month_run3/summary.txt) (191.1 s).
 In every run the container's total memory reached the 6,144 MiB limit, but
 that total includes the file cache: an idle container holds about 100 MiB of
 process memory and 1,100 MiB of cache. These runs did not record process
@@ -392,6 +402,37 @@ rebuilds, and the curated events step grew from run to run (629, 682 and
 57.7 s), so its median fell by 11 s rather than 22 s. On these runs the month
 target is still missed, by 7 s.
 
+### Step 6: 8 shuffle partitions for the promotion job
+
+Spark splits every shuffle into 200 partitions by default. The promotion
+job's largest shuffle is about 240 MiB, so most of those partitions were
+nearly empty. The promotion job now sets 8, two per core, and restores the
+default when it finishes; the events job keeps 200 because it moves about
+10 GB in a full rebuild. The promotion table's contents are unchanged (same
+fingerprint over every column but the run id). I expected a small saving:
+the stage reports of step 5 show the 200-task stages cost about 15 s of task
+time in all, and most of the promotion write's time is real work, the
+per-promotion detail recomputed from the order lines and purchase events.
+
+| Query / stage | Before | After | Change |
+|---|---|---|---|
+| Rules and margins of error (month) | 32.7 s | 27.7 s | −5.0 s (−15%) |
+| Promotion table written (month) | 29.4 s | 27.8 s | −1.6 s (−5%) |
+| Rules and margins of error (full) | 30.1 s | 25.1 s | −5.0 s (−17%) |
+| Promotion table written (full) | 29.6 s | 25.5 s | −4.1 s (−14%) |
+| One month, median | 187.3 s | 191.1 s | +3.8 s (+2%) |
+| One month, worst | 203.0 s | 203.9 s | +0.9 s (0%) |
+| Full rebuild, median | 1,058.6 s | 1,193.4 s | +134.8 s (+13%) |
+| Full rebuild, worst | 1,122.9 s | 1,265.3 s | +142.4 s (+13%) |
+| Curated events written (full; code unchanged) | 682.1 s | 806.9 s | +124.8 s (+18%) |
+| Curated events written (month; code unchanged) | 57.7 s | 63.9 s | +6.2 s (+11%) |
+
+The two steps this change touches saved 6.6 s in a month run and 9.1 s in a
+full rebuild, as expected. The totals went the other way because the steps
+it does not touch kept slowing down (see Caveats): the curated events step
+alone grew by 125 s in the full rebuilds. On these runs the full rebuild
+meets its target only at the median, and the month target is missed by 11 s.
+
 ## Caveats
 
 - **A disrupted Spark run is left out.** The first full rebuild, on
@@ -425,7 +466,17 @@ target is still missed, by 7 s.
   is the lake's growth: no old snapshot has been expired yet, so every full
   rebuild has kept the previous files, and the events table's folder holds
   58 GB in 1,292 data files for a 1.8 GB table. The table-maintenance job
-  (snapshot expiry) will test it.
+  (snapshot expiry) will test it. The slowdown continued through tuning
+  step 6: in the six full rebuilds after the restart, run one after another
+  with only three month runs between them, the
+  curated events step, whose code did not change, took 629, 682, 759, 761,
+  807 and 888 s, against 584 to 587 s in the three runs of step 4 on
+  14 December. The lake grew during those runs too, but on 14 December
+  three back-to-back rebuilds showed no such climb, so heat or the host's
+  memory after hours of load is as likely a cause. By then the events folder
+  held 64 GB in 1,397 data files. Until the cause is found, totals measured
+  on different days or hours are not comparable; the per-step times of the
+  steps a change touches are the fair comparison.
 - **Run-to-run variation in the Spark pipeline.** The three full rebuilds range
   from 1,386.8 s to 1,474.8 s (6%). An earlier full run on 13 December, timed by
   the job alone and outside the harness, took 1,284 s; its events steps were
