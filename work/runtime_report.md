@@ -110,6 +110,10 @@ measured yet.
 | Spark one month (2026-02), after tuning step 5, commit `7b1eba4` (target 180 s) | 3 | 187.3 s | 203.0 s | 203.0 s | No: 4% over at the median |
 | Spark full rebuild, after tuning step 6, commit `ceb4179` (target 1,200 s) | 3 | 1,193.4 s | 1,265.3 s | 1,265.3 s | Only at the median, 1% under; the worst run is 5% over |
 | Spark one month (2026-02), after tuning step 6, commit `ceb4179` (target 180 s) | 3 | 191.1 s | 203.9 s | 203.9 s | No: 6% over at the median |
+| Spark full rebuild, after tuning step 7, commit `e53838a` (target 1,200 s) | 3 | 1,233.6 s | 1,647.4 s | 1,647.4 s | No: 3% over at the median |
+| Spark one month (2026-02), after tuning step 7, commit `e53838a` (target 180 s) | 3 | 174.5 s | 216.8 s | 216.8 s | Yes at the median, 3% under; the worst run is 20% over |
+| Spark full rebuild, after tuning step 8, commit `c83e74e` (target 1,200 s) | 3 | 1,153.6 s | 1,515.4 s | 1,515.4 s | Yes at the median, 4% under; the worst run is 26% over |
+| Spark one month (2026-02), after tuning step 8, commit `c83e74e` (target 180 s) | 3 | 246.1 s | 259.7 s | 259.7 s | No: 37% over at the median, on a loaded computer (see step 8) |
 
 Evidence: full rebuild runs
 [1](results/spark/20261214T144332Z_baseline_full_rebuild_run1/summary.txt) (1,386.8 s),
@@ -170,6 +174,22 @@ month runs
 [1](results/spark/20261215T114233Z_shuffle_8_month_run1/summary.txt) (176.6 s),
 [2](results/spark/20261215T114530Z_shuffle_8_month_run2/summary.txt) (203.9 s),
 [3](results/spark/20261215T114855Z_shuffle_8_month_run3/summary.txt) (191.1 s).
+After tuning step 7: full rebuild runs
+[1](results/spark/20261215T130030Z_step7_full_rebuild_run1/summary.txt) (1,186.4 s),
+[2](results/spark/20261215T133827Z_step7_full_rebuild_run2/summary.txt) (1,233.6 s),
+[3](results/spark/20261215T135903Z_step7_full_rebuild_run3/summary.txt) (1,647.4 s);
+month runs
+[1](results/spark/20261215T124026Z_step7_month_run1/summary.txt) (174.5 s),
+[2](results/spark/20261215T124701Z_step7_month_run2/summary.txt) (172.8 s),
+[3](results/spark/20261215T125313Z_step7_month_run3/summary.txt) (216.8 s).
+After tuning step 8: full rebuild runs
+[1](results/spark/20261215T154817Z_step8_full_rebuild_run1/summary.txt) (1,515.4 s),
+[2](results/spark/20261215T161641Z_step8_full_rebuild_run2/summary.txt) (1,104.7 s),
+[3](results/spark/20261215T163916Z_step8_full_rebuild_run3/summary.txt) (1,153.6 s);
+month runs
+[1](results/spark/20261215T161334Z_step8_month_run1/summary.txt) (185.7 s),
+[2](results/spark/20261215T163508Z_step8_month_run2/summary.txt) (246.1 s),
+[3](results/spark/20261215T165832Z_step8_month_run3/summary.txt) (259.7 s).
 In every run the container's total memory reached the 6,144 MiB limit, but
 that total includes the file cache: an idle container holds about 100 MiB of
 process memory and 1,100 MiB of cache. These runs did not record process
@@ -432,6 +452,135 @@ full rebuild, as expected. The totals went the other way because the steps
 it does not touch kept slowing down (see Caveats): the curated events step
 alone grew by 125 s in the full rebuilds. On these runs the full rebuild
 meets its target only at the median, and the month target is missed by 11 s.
+
+### Step 7: split a large month's write across tasks
+
+The events and order lines tables group rows by month before writing
+(ADR-001), and each month went to one write task. In a month run that is one
+task for the whole month: in step 6's month runs, February's write was a
+single 16.7 s task while three of the four cores waited (25% busy). Both
+tables now carry Iceberg's `write.spark.advisory-partition-size-bytes` of
+128 MiB, so adaptive query execution splits a month larger than that across
+several write tasks; rows stay grouped by month. The property is metadata
+only. The month runs were alternated with the AQE-off runs below, so both
+sets saw the same machine.
+
+| Query / stage | Before | After | Change |
+|---|---|---|---|
+| February's events write stage (month) | 1 task, 16.7 s, cores 25% busy | 4 tasks, 9.9 s, 82% busy | −6.8 s |
+| Curated events written (month) | 63.9 s | 60.6 s | −3.3 s (−5%) |
+| One month, median | 191.1 s | 174.5 s | −16.6 s (−9%) |
+| One month, worst | 203.9 s | 216.8 s | +12.9 s (+6%) |
+| Full rebuild, median | 1,193.4 s | 1,233.6 s | +40.2 s (+3%) |
+| Full rebuild, worst | 1,265.3 s | 1,647.4 s | +382.1 s (+30%) |
+| Curated events written (full) | 806.9 s | 805.0 s | no measurable change |
+| Events table, data files | 34 | 37 | +3 |
+
+The write stage the change touches saved 6.8 s; the month median fell by
+16.6 s, more than that, because two of the three runs found the computer
+faster. The month target is met at the median (174.5 s) and missed in the
+third run. The third full rebuild needed 6,146 s of task time for the same
+work that took 4,409 s in the first (see Caveats, host load); the full
+rebuild's own steps did not change.
+
+### Adaptive query execution on and off
+
+Every run above has AQE on, Spark's default. To measure what it does, the
+step 7 month runs were alternated with month runs with
+`spark.sql.adaptive.enabled=false` (same commit, set with the harness's
+`KK_SPARK_CONF`), and one full rebuild with AQE off ran between step 7's
+first and second.
+
+| Query / stage | AQE on | AQE off | Change with AQE off |
+|---|---|---|---|
+| One month, median of 3 (alternated) | 174.5 s | 217.4 s | +42.9 s (+25%) |
+| One month, worst | 216.8 s | 217.9 s | +1.1 s |
+| Curated events written (month) | 60.6 s | 72.5 s | +11.9 s |
+| Curated order lines written (month) | 9.5 s | 13.5 s | +4.0 s |
+| Full rebuild, one run each, back to back | 1,186.4 s | 1,087.6 s | −98.8 s (−8%) |
+| Counting the 108M event ids (full) | 15 tasks, 72.7 s, 828 MiB spilled to disk | 200 tasks, 25.3 s, no spill | −47.4 s |
+
+In a month run AQE helps: most shuffles are small, and it merges Spark's 200
+default partitions into a few, so tasks are not spent on nearly empty
+partitions. In the full rebuild it cost time in one stage: it merged the
+count of 108M event ids (824 MiB of shuffle) into 15 partitions of about
+55 MiB, whose counts did not fit in a task's memory and spilled to disk. The
+rest of the full rebuild's difference is in stages AQE does not change
+(the raw scans), so it is the computer's speed, not AQE. Step 8 keeps AQE on
+and fixes that one stage.
+
+Evidence: AQE-off month runs
+[1](results/spark/20261215T124321Z_aqe_off_month_run1/summary.txt) (217.9 s),
+[2](results/spark/20261215T124955Z_aqe_off_month_run2/summary.txt) (197.3 s),
+[3](results/spark/20261215T125651Z_aqe_off_month_run3/summary.txt) (217.4 s);
+AQE-off full rebuild
+[1](results/spark/20261215T132017Z_aqe_off_full_rebuild_run1/stages.txt) (1,087.6 s),
+against step 7's first full rebuild
+([stages](results/spark/20261215T130030Z_step7_full_rebuild_run1/stages.txt)).
+
+### Step 8: keep the event-id count in memory
+
+The AQE comparison above showed one stage where AQE cost time: the count of
+108M event ids that finds repeated deliveries (ADR-002). AQE merges small
+shuffle partitions up to a 64 MiB target by default; it merged this 824 MiB
+shuffle into 15 partitions, and their counts spilled to disk. The events job
+now sets the target to 16 MiB while it runs and restores the default when it
+ends, so the same shuffle becomes 67 partitions. AQE stays on, for the month
+run's sake.
+
+| Query / stage | Before | After | Change |
+|---|---|---|---|
+| Counting the 108M event ids (full), median | 15 tasks, 72.7 s, 828 MiB spilled to disk | 67 tasks, 26.3 s, no spill | −46.4 s (−64%) |
+| Spill in the curated events step (full), memory / disk | 11,839 / 1,117 MiB | 3,199 / 289 MiB | −8,640 / −828 MiB |
+| Curated events written (full) | 805.0 s | 719.8 s | −85.2 s (−11%) |
+| Full rebuild, median | 1,233.6 s | 1,153.6 s | −80.0 s (−6%) |
+| Full rebuild, worst | 1,647.4 s | 1,515.4 s | −132.0 s (−8%) |
+| One month, median | 174.5 s | 246.1 s | +71.6 s (+41%) |
+| One month, worst | 216.8 s | 259.7 s | +42.9 s (+20%) |
+
+The change the stage report can attribute to step 8 is the 46 s in the
+count; the rest of the curated events step's 85 s is the computer's speed.
+The month runs did not get slower because of step 8: a month's id count is
+small and its plan is unchanged. They ran while other applications were
+using the computer (Windows showed its processors 51 to 80% busy with Spark
+using half of them), and their task time for the same work grew from run to
+run: 501, 694 and 739 s, against 485 to 496 s in step 7's two faster month
+runs. The first full rebuild ran under the same load (5,597 s of task time
+against 4,111 and 4,222 s in the other two).
+
+## File-layout experiments
+
+Step 3 compared sorted and unsorted files. The other layout choices were
+measured with `work/measurement/layout_experiments.py`
+([stages](results/spark/20261215T142632Z_layout_experiments/stages.txt),
+[output](results/spark/20261215T142632Z_layout_experiments/stdout.txt)). It
+copies the 107.5M curated events into one table per layout, changing one
+setting from the curated table's layout (ADR-001), and runs two queries
+three times each: the hourly shopper counts for one month (2026-02), what a
+month run counts, and the same counts over all months, what a full rebuild
+counts. Times are medians of the three runs; data read is from Iceberg's
+scan metrics in the event log. The copies were dropped afterwards.
+
+| Layout | Data files | On disk | Write | One month | One month read | All months | All months read |
+|---|---|---|---|---|---|---|---|
+| Curated: month partitions, zstd, 128 MiB target | 37 | 1,787 MB | 392 s | 3.1 s | 1 file, 71 MiB | 40.6 s | 1,704 MiB |
+| File size: 8 MiB target | 310 | 1,753 MB | 447 s | 2.9 s | 13 files, 70 MiB | 40.3 s | 1,672 MiB |
+| Compression: snappy | 52 | 2,440 MB | 477 s | 2.5 s | 2 files, 98 MiB | 41.2 s | 2,327 MiB |
+| Compression: gzip | 37 | 1,775 MB | 552 s | 3.1 s | 1 file, 71 MiB | 40.8 s | 1,692 MiB |
+| Partitioning: by day | 732 | 1,658 MB | 517 s | 2.8 s | 28 files, 66 MiB | 43.3 s | 1,582 MiB |
+| Partitioning: none | 85 | 1,767 MB | 380 s | 5.9 s | 5 files, 81 MiB | 53.0 s | 1,685 MiB |
+
+- **Partitioning by month is what makes a month cheap.** Without it, a
+  one-month query reads 5 files instead of 1 and takes about twice as long;
+  the full-history query was slower too.
+- **More, smaller files did not pay.** An 8 MiB target gives 310 files and
+  day partitions 732; their writes took 14% and 32% longer and a full scan
+  was no faster, while a month read saved at most 0.3 s.
+- **zstd stays.** snappy stores and reads 37% more bytes; it answered the
+  month query 0.6 s faster but the full scan no faster, and its write took
+  22% longer. gzip is the same size as zstd and writes 41% slower.
+
+The curated layout is kept. ADR-001 records the results.
 
 ## Caveats
 

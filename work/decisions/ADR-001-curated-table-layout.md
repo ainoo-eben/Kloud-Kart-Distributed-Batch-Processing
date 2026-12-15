@@ -38,7 +38,7 @@ layout.
 | An event's `event_id` identifies it, and its copies carry the same time, so all copies fall in the same month | Yes | F-03: the copies are identical in every column ([output](../results/profiling/duplicates_history.txt)) |
 | Every order has a purchase event, so its true time is always known | Yes | 0 orders without one across the history ([output](../results/profiling/dark_days_history.txt)) |
 | Reading all order exports for a one-month reprocess fits the 3-minute target | No | 5,310,290 raw lines in total; measured in Phase 7 |
-| Month partitions with about 128 MiB files and zstd compression are a good starting layout | No | Starting values only; the file-layout experiments in Phase 7 measure them |
+| Month partitions with about 128 MiB files and zstd compression are a good layout | Yes | Phase 7's file-layout experiments: no alternative file size, compression or partitioning was faster ([runtime report](../runtime_report.md#file-layout-experiments)) |
 
 ## Decision
 
@@ -107,9 +107,11 @@ not in a curated row that a one-month reprocess rewrites.
   exported discount also stays in its own column.
 - **Every commit** carries the run's `run_id` as a snapshot property, so the
   table's own history shows which run wrote what.
-- **File settings:** zstd compression and a 128 MiB target file size, one
-  month per write task. Rows were first written sorted by event time within
-  each month; Phase 7 removed the sort (see "Revised in Phase 7" below).
+- **File settings:** zstd compression and a 128 MiB target file size. Rows
+  are grouped by month before they are written, and a month larger than
+  128 MiB of shuffled rows is split across several write tasks. Rows were
+  first written sorted by event time within each month; Phase 7 removed the
+  sort, and split large months (see "Revised in Phase 7" below).
 
 ### Revised in Phase 7: no sort within a month
 
@@ -140,6 +142,34 @@ run; a full rebuild spends 35 s writing the counts. The trade is one more
 table to keep consistent, which the shared branch and the reconciliation
 cover.
 
+### Revised in Phase 7: a large month split across write tasks
+
+Grouping rows by month sent each month to one write task, so a month run
+wrote its whole month in one task: 16.7 s on one core while three waited.
+The events and order lines tables now set Iceberg's
+`write.spark.advisory-partition-size-bytes` to 128 MiB, and adaptive query
+execution splits a larger month across tasks: February's write became four
+tasks and 9.9 s ([runtime_report.md](../runtime_report.md), tuning step 7).
+Rows stay grouped by month, so a month still has a handful of files (the
+events table went from 34 to 37 files), and the property is metadata only.
+
+### Measured in Phase 7: file size, compression and partitioning
+
+Each setting was changed on its own in a copy of the 107.5M curated events,
+and two queries were timed: one month's hourly counts and the same counts over
+all months ([runtime_report.md](../runtime_report.md#file-layout-experiments)).
+
+- **Month partitions:** without partitions a one-month query read 5 files
+  instead of 1 and took 5.9 s instead of 3.1 s. Day partitions made 732
+  files, a 32% slower write and a slower full scan (43.3 s against 40.6 s),
+  and saved 0.3 s on a month.
+- **128 MiB target:** an 8 MiB target made 310 files and a 14% slower write,
+  with no faster query.
+- **zstd:** snappy stored and scanned 37% more bytes with no faster full
+  scan; gzip was the same size and wrote 41% slower.
+
+The layout above is kept.
+
 ### How the announced changes land
 
 - **Last 90 days by day and by category:** `category` and the event time are
@@ -160,7 +190,9 @@ cover.
   questions directly, and reprocessing could go down to a single day.
 - **Why rejected:** 730 partitions per table for about 86 MiB of raw data a
   month gives files of under 3 MiB, the small-files problem the raw exports
-  already have, and every query pays its overhead. A month is the unit the
+  already have, and every query pays its overhead. Measured in Phase 7: 732
+  files of 2.2 MiB on average, a write 32% slower and a full scan 7% slower,
+  for 0.3 s saved on a one-month query. A month is the unit the
   brief asks to reprocess, and Iceberg can still skip months and, inside
   them, files by their time ranges. If day partitions prove better for the
   90-day questions, Iceberg can evolve the spec for new data later without
