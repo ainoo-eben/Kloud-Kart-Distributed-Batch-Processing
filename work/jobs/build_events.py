@@ -36,6 +36,11 @@ from pipeline_run import Count, StopRun
 SOURCE = "events"
 COUNTS_SOURCE = "hourly_shopper_counts"
 MUST_BE_ZERO = {"unexplained", "events the hourly counts do not add up to"}
+# Adaptive query execution merges small shuffle partitions up to this size. At
+# the default 64 MiB it merged the count of 108M event ids into 15 partitions
+# whose counts did not fit in memory and spilled 828 MiB to disk; 16 MiB keeps
+# them in memory (runtime_report.md, tuning step 8). This job only.
+ADVISORY_PARTITION_SIZE = ("spark.sql.adaptive.advisoryPartitionSizeInBytes", "16m")
 
 
 def main() -> None:
@@ -56,6 +61,9 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
 
     events_scope = pipeline_run.time_in_month("event_ts", run.month)
     quarantine_scope = pipeline_run.quarantine_scope(SOURCE, run.month)
+    setting, value = ADVISORY_PARTITION_SIZE
+    default_size = spark.conf.get(setting)
+    spark.conf.set(setting, value)
     try:
         # Inside the try: build_events ranks the repeated copies straight away,
         # so a stop rule can fire here as well as in the writes.
@@ -76,6 +84,8 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
         stage.done("quarantine written to the branch")
     except PySparkException as error:
         raise pipeline_run.stop_from(error) from error
+    finally:
+        spark.conf.set(setting, default_size)
 
     counts = reconcile(spark, run, result, events_scope, quarantine_scope)
     pipeline_run.show(counts)
