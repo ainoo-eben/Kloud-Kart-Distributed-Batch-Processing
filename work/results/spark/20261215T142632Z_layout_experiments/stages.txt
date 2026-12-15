@@ -1,0 +1,126 @@
+event log: eventlog_v2_local-1797344801866
+application: 3,653.4 s from start to end; 101 stages; task time 13,948 s, so the 4 cores were busy 95% of the time
+
+=== per step (stages counted in the innermost step running when they started)
+step                                                         wall s  stages   task s  busy  input MiB  shuffle w MiB  shuffle r MiB  spill mem/disk MiB   GC s
+1. current: table created                                       3.4       1        1    7%          0              0              0                 0/0      0
+2. current: written                                           391.8       2    1,512   96%          1          9,284          9,284                 0/0     46
+3. current: one month, run 1                                    6.9       4        4   14%          0              0              0                 0/0      0
+4. current: one month, run 2                                    3.0       2        2   21%          0              0              0                 0/0      0
+5. current: one month, run 3                                    3.1       2        3   21%          0              0              0                 0/0      0
+6. current: all months, run 1                                  40.6       2      159   98%          3              4              4                 0/0      4
+7. current: all months, run 2                                  40.7       2      152   93%          3              4              4                 0/0      4
+8. current: all months, run 3                                  35.8       2      137   95%          3              4              4                 0/0      1
+9. small_files: table created                                   0.3       1        0    1%          0              0              0                 0/0      0
+10. small_files: written                                      446.8       2    1,717   96%          1          9,284          9,284                 0/0     61
+11. small_files: one month, run 1                               3.9       4       10   63%          1              0              0                 0/0      1
+12. small_files: one month, run 2                               2.9       2        7   62%          1              0              0                 0/0      0
+13. small_files: one month, run 3                               2.8       2        7   64%          1              0              0                 0/0      0
+14. small_files: all months, run 1                             47.2       2      179   95%         23              8              8                 0/0      5
+15. small_files: all months, run 2                             40.3       2      154   96%         23              8              8                 0/0      3
+16. small_files: all months, run 3                             37.7       2      142   94%         23              8              8                 0/0      2
+17. snappy: table created                                       0.3       1        0    1%          0              0              0                 0/0      0
+18. snappy: written                                           476.9       2    1,876   98%          1          9,284          9,284                 0/0     66
+19. snappy: one month, run 1                                    2.5       4        4   38%          0              0              0                 0/0      0
+20. snappy: one month, run 2                                    2.6       2        4   36%          0              0              0                 0/0      0
+21. snappy: one month, run 3                                    2.3       2        4   39%          0              0              0                 0/0      0
+22. snappy: all months, run 1                                  41.2       2      159   96%          4              5              5                 0/0      5
+23. snappy: all months, run 2                                  42.9       2      162   94%          4              5              5                 0/0      6
+24. snappy: all months, run 3                                  40.9       2      157   96%          4              5              5                 0/0      5
+25. gzip: table created                                         0.3       1        0    0%          0              0              0                 0/0      0
+26. gzip: written                                             552.2       2    2,132   97%          1          9,284          9,284                 0/0     59
+27. gzip: one month, run 1                                      3.9       4        3   21%          0              0              0                 0/0      0
+28. gzip: one month, run 2                                      3.0       2        3   22%          0              0              0                 0/0      0
+29. gzip: one month, run 3                                      3.1       2        3   23%          0              0              0                 0/0      0
+30. gzip: all months, run 1                                    43.0       2      166   96%          3              4              4                 0/0      5
+31. gzip: all months, run 2                                    40.8       2      157   96%          3              4              4                 0/0      6
+32. gzip: all months, run 3                                    38.9       2      150   96%          3              4              4                 0/0      4
+33. by_day: table created                                       0.2       1        0    1%          0              0              0                 0/0      0
+34. by_day: written                                           516.5       2    2,029   98%          1          9,282          9,282                 0/0     82
+35. by_day: one month, run 1                                    3.6       4        9   62%          2              0              0                 0/0      0
+36. by_day: one month, run 2                                    2.7       2        8   72%          2              0              0                 0/0      0
+37. by_day: one month, run 3                                    2.8       2        8   71%          2              0              0                 0/0      0
+38. by_day: all months, run 1                                  55.5       2      212   95%         55              5              5                 0/0      9
+39. by_day: all months, run 2                                  43.3       2      164   95%         55              5              5                 0/0      3
+40. by_day: all months, run 3                                  42.5       2      160   94%         55              5              5                 0/0      4
+41. unpartitioned: table created                                0.2       1        0    1%          0              0              0                 0/0      0
+42. unpartitioned: written                                    380.3       1    1,503   99%          1              0              0                 0/0     68
+43. unpartitioned: one month, run 1                             9.6       4       16   41%          1              0              0                 0/0      0
+44. unpartitioned: one month, run 2                             5.9       2       16   66%          1              0              0                 0/0      0
+45. unpartitioned: one month, run 3                             5.4       2       15   68%          1              0              0                 0/0      0
+46. unpartitioned: all months, run 1                           72.2       2      274   95%          6              6              6                 0/0     12
+47. unpartitioned: all months, run 2                           53.0       2      202   95%          6              6              6                 0/0      5
+48. unpartitioned: all months, run 3                           44.3       2      170   96%          6              6              6                 0/0      3
+
+=== the 15 longest stages
+ stage step                                      wall s  tasks  median s   max s  skew  busy  input MiB  shuffle w MiB  shuffle r MiB  spill disk MiB
+    78 26. gzip: written                          407.8     32      51.3    71.2   1.4   96%          0              0          9,284               0
+   103 34. by_day: written                        388.0     28      55.5    65.0   1.2   98%          0              0          9,282               0
+   126 42. unpartitioned: written                 379.6     85      16.3    44.0   2.7   99%          1              0              0               0
+    53 18. snappy: written                        337.7     48      27.0    46.9   1.7   98%          0              0          9,284               0
+    28 10. small_files: written                   321.5     32      40.0    58.1   1.5   95%          0              0          9,284               0
+     3 2. current: written                        253.2     32      30.2    54.8   1.8   96%          0              0          9,284               0
+    76 26. gzip: written                          144.2     85       6.1    18.4   3.0   99%          1          9,284              0               0
+    51 18. snappy: written                        138.9     85       6.0    15.2   2.5   99%          1          9,284              0               0
+     1 2. current: written                        137.0     85       6.0    15.5   2.6   98%          1          9,284              0               0
+   101 34. by_day: written                        127.9     85       5.6    12.8   2.3   99%          1          9,282              0               0
+    26 10. small_files: written                   125.0     85       5.8    11.9   2.0   99%          1          9,284              0               0
+   139 46. unpartitioned: all months, run 1        70.4     85       3.4     8.7   2.6   97%          6              6              0               0
+   116 38. by_day: all months, run 1               54.5    187       1.1     2.0   1.8   97%         55              5              0               0
+   142 47. unpartitioned: all months, run 2        51.5     85       2.3     7.4   3.2   98%          6              6              0               0
+    41 14. small_files: all months, run 1          45.9    130       1.2     3.9   3.2   97%         23              8              0               0
+
+=== data scanned, per step and table (Iceberg scan metrics; raw files: Spark's)
+step                                         table or source                                rows  files read  skipped   MiB read
+2. current: written                          lake.curated.events                     107,493,893          89        0      1,685
+3. current: one month, run 1                 lake.layout.events_current                4,419,701           1       36         71
+3. current: one month, run 1                 lake.layout.events_current.files                 37           0        0          0
+4. current: one month, run 2                 lake.layout.events_current                4,419,701           1       36         71
+5. current: one month, run 3                 lake.layout.events_current                4,419,701           1       36         71
+6. current: all months, run 1                lake.layout.events_current              107,493,893          37        0      1,704
+7. current: all months, run 2                lake.layout.events_current              107,493,893          37        0      1,704
+8. current: all months, run 3                lake.layout.events_current              107,493,893          37        0      1,704
+10. small_files: written                     lake.curated.events                     107,493,893          89        0      1,685
+11. small_files: one month, run 1            lake.layout.events_small_files            4,419,701          13      297         70
+11. small_files: one month, run 1            lake.layout.events_small_files.files            310           0        0          0
+12. small_files: one month, run 2            lake.layout.events_small_files            4,419,701          13      297         70
+13. small_files: one month, run 3            lake.layout.events_small_files            4,419,701          13      297         70
+14. small_files: all months, run 1           lake.layout.events_small_files          107,493,893         310        0      1,672
+15. small_files: all months, run 2           lake.layout.events_small_files          107,493,893         310        0      1,672
+16. small_files: all months, run 3           lake.layout.events_small_files          107,493,893         310        0      1,672
+18. snappy: written                          lake.curated.events                     107,493,893          89        0      1,685
+19. snappy: one month, run 1                 lake.layout.events_snappy                 4,419,701           2       50         98
+19. snappy: one month, run 1                 lake.layout.events_snappy.files                  52           0        0          0
+20. snappy: one month, run 2                 lake.layout.events_snappy                 4,419,701           2       50         98
+21. snappy: one month, run 3                 lake.layout.events_snappy                 4,419,701           2       50         98
+22. snappy: all months, run 1                lake.layout.events_snappy               107,493,893          52        0      2,327
+23. snappy: all months, run 2                lake.layout.events_snappy               107,493,893          52        0      2,327
+24. snappy: all months, run 3                lake.layout.events_snappy               107,493,893          52        0      2,327
+26. gzip: written                            lake.curated.events                     107,493,893          89        0      1,685
+27. gzip: one month, run 1                   lake.layout.events_gzip                   4,419,701           1       36         71
+27. gzip: one month, run 1                   lake.layout.events_gzip.files                    37           0        0          0
+28. gzip: one month, run 2                   lake.layout.events_gzip                   4,419,701           1       36         71
+29. gzip: one month, run 3                   lake.layout.events_gzip                   4,419,701           1       36         71
+30. gzip: all months, run 1                  lake.layout.events_gzip                 107,493,893          37        0      1,692
+31. gzip: all months, run 2                  lake.layout.events_gzip                 107,493,893          37        0      1,692
+32. gzip: all months, run 3                  lake.layout.events_gzip                 107,493,893          37        0      1,692
+34. by_day: written                          lake.curated.events                     107,493,893          89        0      1,685
+35. by_day: one month, run 1                 lake.layout.events_by_day                 4,419,701          28      704         66
+35. by_day: one month, run 1                 lake.layout.events_by_day.files                 732           0        0          0
+36. by_day: one month, run 2                 lake.layout.events_by_day                 4,419,701          28      704         66
+37. by_day: one month, run 3                 lake.layout.events_by_day                 4,419,701          28      704         66
+38. by_day: all months, run 1                lake.layout.events_by_day               107,493,893         732        0      1,582
+39. by_day: all months, run 2                lake.layout.events_by_day               107,493,893         732        0      1,582
+40. by_day: all months, run 3                lake.layout.events_by_day               107,493,893         732        0      1,582
+42. unpartitioned: written                   lake.curated.events                     107,493,893          89        0      1,685
+43. unpartitioned: one month, run 1          lake.layout.events_unpartitioned          5,122,418           5       80         81
+43. unpartitioned: one month, run 1          lake.layout.events_unpartitioned.fil             85           0        0          0
+44. unpartitioned: one month, run 2          lake.layout.events_unpartitioned          5,122,418           5       80         81
+45. unpartitioned: one month, run 3          lake.layout.events_unpartitioned          5,122,418           5       80         81
+46. unpartitioned: all months, run 1         lake.layout.events_unpartitioned        107,493,893          85        0      1,685
+47. unpartitioned: all months, run 2         lake.layout.events_unpartitioned        107,493,893          85        0      1,685
+48. unpartitioned: all months, run 3         lake.layout.events_unpartitioned        107,493,893          85        0      1,685
+
+=== stages of 10 s or more whose slowest task took 3 times the median or longer: 2
+  stage 142 (47. unpartitioned: all months, run 2): 51.5 s, 85 tasks, slowest 7.4 s against median 2.3 s (3.2x)
+  stage 41 (14. small_files: all months, run 1): 45.9 s, 130 tasks, slowest 3.9 s against median 1.2 s (3.2x)

@@ -1,0 +1,4 @@
+curated events: Spark 107,493,893 rows, DuckDB 107,493,893 rows, contents the same
+hourly shopper counts: Spark 87,380 rows, DuckDB 87,380 rows, contents the same
+quarantined, repeated delivery: Spark 429,495, DuckDB 429,495
+PASSED: same rows

@@ -1,0 +1,200 @@
+26/12/15 15:27:20 INFO Executor: Running task 59.0 in stage 145.0 (TID 2395)
+26/12/15 15:27:20 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:21 INFO Executor: Finished task 56.0 in stage 145.0 (TID 2392). 5474 bytes result sent to driver
+26/12/15 15:27:21 INFO TaskSetManager: Starting task 60.0 in stage 145.0 (TID 2396) (68141c161f48,executor driver, partition 60, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:21 INFO TaskSetManager: Finished task 56.0 in stage 145.0 (TID 2392) in 2386 ms on 68141c161f48 (executor driver) (57/85)
+26/12/15 15:27:21 INFO Executor: Running task 60.0 in stage 145.0 (TID 2396)
+26/12/15 15:27:21 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:21 INFO Executor: Finished task 57.0 in stage 145.0 (TID 2393). 5474 bytes result sent to driver
+26/12/15 15:27:21 INFO TaskSetManager: Starting task 61.0 in stage 145.0 (TID 2397) (68141c161f48,executor driver, partition 61, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:21 INFO TaskSetManager: Finished task 57.0 in stage 145.0 (TID 2393) in 2184 ms on 68141c161f48 (executor driver) (58/85)
+26/12/15 15:27:21 INFO Executor: Running task 61.0 in stage 145.0 (TID 2397)
+26/12/15 15:27:21 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:21 INFO Executor: Finished task 58.0 in stage 145.0 (TID 2394). 5474 bytes result sent to driver
+26/12/15 15:27:21 INFO TaskSetManager: Starting task 62.0 in stage 145.0 (TID 2398) (68141c161f48,executor driver, partition 62, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:21 INFO TaskSetManager: Finished task 58.0 in stage 145.0 (TID 2394) in 2510 ms on 68141c161f48 (executor driver) (59/85)
+26/12/15 15:27:21 INFO Executor: Running task 62.0 in stage 145.0 (TID 2398)
+26/12/15 15:27:21 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:22 INFO Executor: Finished task 59.0 in stage 145.0 (TID 2395). 5474 bytes result sent to driver
+26/12/15 15:27:22 INFO TaskSetManager: Starting task 63.0 in stage 145.0 (TID 2399) (68141c161f48,executor driver, partition 63, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:22 INFO Executor: Running task 63.0 in stage 145.0 (TID 2399)
+26/12/15 15:27:22 INFO TaskSetManager: Finished task 59.0 in stage 145.0 (TID 2395) in 2060 ms on 68141c161f48 (executor driver) (60/85)
+26/12/15 15:27:22 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:23 INFO Executor: Finished task 61.0 in stage 145.0 (TID 2397). 5474 bytes result sent to driver
+26/12/15 15:27:23 INFO TaskSetManager: Starting task 64.0 in stage 145.0 (TID 2400) (68141c161f48,executor driver, partition 64, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:23 INFO TaskSetManager: Finished task 61.0 in stage 145.0 (TID 2397) in 1803 ms on 68141c161f48 (executor driver) (61/85)
+26/12/15 15:27:23 INFO Executor: Running task 64.0 in stage 145.0 (TID 2400)
+26/12/15 15:27:23 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:23 INFO Executor: Finished task 62.0 in stage 145.0 (TID 2398). 5474 bytes result sent to driver
+26/12/15 15:27:23 INFO TaskSetManager: Starting task 65.0 in stage 145.0 (TID 2401) (68141c161f48,executor driver, partition 65, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:23 INFO TaskSetManager: Finished task 62.0 in stage 145.0 (TID 2398) in 1626 ms on 68141c161f48 (executor driver) (62/85)
+26/12/15 15:27:23 INFO Executor: Running task 65.0 in stage 145.0 (TID 2401)
+26/12/15 15:27:23 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:23 INFO Executor: Finished task 60.0 in stage 145.0 (TID 2396). 5474 bytes result sent to driver
+26/12/15 15:27:23 INFO TaskSetManager: Starting task 66.0 in stage 145.0 (TID 2402) (68141c161f48,executor driver, partition 66, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:23 INFO TaskSetManager: Finished task 60.0 in stage 145.0 (TID 2396) in 2474 ms on 68141c161f48 (executor driver) (63/85)
+26/12/15 15:27:23 INFO Executor: Running task 66.0 in stage 145.0 (TID 2402)
+26/12/15 15:27:23 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:24 INFO Executor: Finished task 63.0 in stage 145.0 (TID 2399). 5474 bytes result sent to driver
+26/12/15 15:27:24 INFO TaskSetManager: Starting task 67.0 in stage 145.0 (TID 2403) (68141c161f48,executor driver, partition 67, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:24 INFO TaskSetManager: Finished task 63.0 in stage 145.0 (TID 2399) in 1705 ms on 68141c161f48 (executor driver) (64/85)
+26/12/15 15:27:24 INFO Executor: Running task 67.0 in stage 145.0 (TID 2403)
+26/12/15 15:27:24 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:25 INFO Executor: Finished task 65.0 in stage 145.0 (TID 2401). 5474 bytes result sent to driver
+26/12/15 15:27:25 INFO TaskSetManager: Starting task 68.0 in stage 145.0 (TID 2404) (68141c161f48,executor driver, partition 68, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:25 INFO TaskSetManager: Finished task 65.0 in stage 145.0 (TID 2401) in 1784 ms on 68141c161f48 (executor driver) (65/85)
+26/12/15 15:27:25 INFO Executor: Running task 68.0 in stage 145.0 (TID 2404)
+26/12/15 15:27:25 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:25 INFO Executor: Finished task 66.0 in stage 145.0 (TID 2402). 5474 bytes result sent to driver
+26/12/15 15:27:25 INFO TaskSetManager: Starting task 69.0 in stage 145.0 (TID 2405) (68141c161f48,executor driver, partition 69, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:25 INFO Executor: Running task 69.0 in stage 145.0 (TID 2405)
+26/12/15 15:27:25 INFO TaskSetManager: Finished task 66.0 in stage 145.0 (TID 2402) in 1752 ms on 68141c161f48 (executor driver) (66/85)
+26/12/15 15:27:25 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:25 INFO Executor: Finished task 64.0 in stage 145.0 (TID 2400). 5474 bytes result sent to driver
+26/12/15 15:27:25 INFO TaskSetManager: Starting task 70.0 in stage 145.0 (TID 2406) (68141c161f48,executor driver, partition 70, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:25 INFO TaskSetManager: Finished task 64.0 in stage 145.0 (TID 2400) in 2529 ms on 68141c161f48 (executor driver) (67/85)
+26/12/15 15:27:25 INFO Executor: Running task 70.0 in stage 145.0 (TID 2406)
+26/12/15 15:27:25 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:26 INFO Executor: Finished task 67.0 in stage 145.0 (TID 2403). 5474 bytes result sent to driver
+26/12/15 15:27:26 INFO TaskSetManager: Starting task 71.0 in stage 145.0 (TID 2407) (68141c161f48,executor driver, partition 71, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:26 INFO TaskSetManager: Finished task 67.0 in stage 145.0 (TID 2403) in 1803 ms on 68141c161f48 (executor driver) (68/85)
+26/12/15 15:27:26 INFO Executor: Running task 71.0 in stage 145.0 (TID 2407)
+26/12/15 15:27:26 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:26 INFO Executor: Finished task 68.0 in stage 145.0 (TID 2404). 5474 bytes result sent to driver
+26/12/15 15:27:26 INFO TaskSetManager: Starting task 72.0 in stage 145.0 (TID 2408) (68141c161f48,executor driver, partition 72, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:26 INFO TaskSetManager: Finished task 68.0 in stage 145.0 (TID 2404) in 1331 ms on 68141c161f48 (executor driver) (69/85)
+26/12/15 15:27:26 INFO Executor: Running task 72.0 in stage 145.0 (TID 2408)
+26/12/15 15:27:26 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:26 INFO Executor: Finished task 69.0 in stage 145.0 (TID 2405). 5474 bytes result sent to driver
+26/12/15 15:27:26 INFO TaskSetManager: Starting task 73.0 in stage 145.0 (TID 2409) (68141c161f48,executor driver, partition 73, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:26 INFO TaskSetManager: Finished task 69.0 in stage 145.0 (TID 2405) in 1344 ms on 68141c161f48 (executor driver) (70/85)
+26/12/15 15:27:26 INFO Executor: Running task 73.0 in stage 145.0 (TID 2409)
+26/12/15 15:27:26 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:27 INFO Executor: Finished task 70.0 in stage 145.0 (TID 2406). 5474 bytes result sent to driver
+26/12/15 15:27:27 INFO TaskSetManager: Starting task 74.0 in stage 145.0 (TID 2410) (68141c161f48,executor driver, partition 74, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:27 INFO TaskSetManager: Finished task 70.0 in stage 145.0 (TID 2406) in 1167 ms on 68141c161f48 (executor driver) (71/85)
+26/12/15 15:27:27 INFO Executor: Running task 74.0 in stage 145.0 (TID 2410)
+26/12/15 15:27:27 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:27 INFO Executor: Finished task 72.0 in stage 145.0 (TID 2408). 5474 bytes result sent to driver
+26/12/15 15:27:27 INFO TaskSetManager: Starting task 75.0 in stage 145.0 (TID 2411) (68141c161f48,executor driver, partition 75, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:27 INFO TaskSetManager: Finished task 72.0 in stage 145.0 (TID 2408) in 1264 ms on 68141c161f48 (executor driver) (72/85)
+26/12/15 15:27:27 INFO Executor: Running task 75.0 in stage 145.0 (TID 2411)
+26/12/15 15:27:27 INFO Executor: Finished task 71.0 in stage 145.0 (TID 2407). 5474 bytes result sent to driver
+26/12/15 15:27:27 INFO TaskSetManager: Starting task 76.0 in stage 145.0 (TID 2412) (68141c161f48,executor driver, partition 76, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:27 INFO TaskSetManager: Finished task 71.0 in stage 145.0 (TID 2407) in 1471 ms on 68141c161f48 (executor driver) (73/85)
+26/12/15 15:27:27 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:27 INFO Executor: Running task 76.0 in stage 145.0 (TID 2412)
+26/12/15 15:27:27 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:28 INFO Executor: Finished task 73.0 in stage 145.0 (TID 2409). 5474 bytes result sent to driver
+26/12/15 15:27:28 INFO TaskSetManager: Starting task 77.0 in stage 145.0 (TID 2413) (68141c161f48,executor driver, partition 77, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:28 INFO TaskSetManager: Finished task 73.0 in stage 145.0 (TID 2409) in 1385 ms on 68141c161f48 (executor driver) (74/85)
+26/12/15 15:27:28 INFO Executor: Running task 77.0 in stage 145.0 (TID 2413)
+26/12/15 15:27:28 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:28 INFO Executor: Finished task 74.0 in stage 145.0 (TID 2410). 5474 bytes result sent to driver
+26/12/15 15:27:28 INFO TaskSetManager: Starting task 78.0 in stage 145.0 (TID 2414) (68141c161f48,executor driver, partition 78, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:28 INFO TaskSetManager: Finished task 74.0 in stage 145.0 (TID 2410) in 1157 ms on 68141c161f48 (executor driver) (75/85)
+26/12/15 15:27:28 INFO Executor: Running task 78.0 in stage 145.0 (TID 2414)
+26/12/15 15:27:28 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:28 INFO Executor: Finished task 76.0 in stage 145.0 (TID 2412). 5474 bytes result sent to driver
+26/12/15 15:27:28 INFO TaskSetManager: Finished task 76.0 in stage 145.0 (TID 2412) in 967 ms on 68141c161f48 (executor driver) (76/85)
+26/12/15 15:27:28 INFO TaskSetManager: Starting task 79.0 in stage 145.0 (TID 2415) (68141c161f48,executor driver, partition 79, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:28 INFO Executor: Running task 79.0 in stage 145.0 (TID 2415)
+26/12/15 15:27:28 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:28 INFO Executor: Finished task 75.0 in stage 145.0 (TID 2411). 5474 bytes result sent to driver
+26/12/15 15:27:28 INFO TaskSetManager: Starting task 80.0 in stage 145.0 (TID 2416) (68141c161f48,executor driver, partition 80, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:28 INFO TaskSetManager: Finished task 75.0 in stage 145.0 (TID 2411) in 1044 ms on 68141c161f48 (executor driver) (77/85)
+26/12/15 15:27:28 INFO Executor: Running task 80.0 in stage 145.0 (TID 2416)
+26/12/15 15:27:28 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:28 INFO Executor: Finished task 78.0 in stage 145.0 (TID 2414). 5474 bytes result sent to driver
+26/12/15 15:27:28 INFO TaskSetManager: Starting task 81.0 in stage 145.0 (TID 2417) (68141c161f48,executor driver, partition 81, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:28 INFO Executor: Running task 81.0 in stage 145.0 (TID 2417)
+26/12/15 15:27:28 INFO TaskSetManager: Finished task 78.0 in stage 145.0 (TID 2414) in 792 ms on 68141c161f48 (executor driver) (78/85)
+26/12/15 15:27:28 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:29 INFO Executor: Finished task 77.0 in stage 145.0 (TID 2413). 5474 bytes result sent to driver
+26/12/15 15:27:29 INFO TaskSetManager: Starting task 82.0 in stage 145.0 (TID 2418) (68141c161f48,executor driver, partition 82, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:29 INFO TaskSetManager: Finished task 77.0 in stage 145.0 (TID 2413) in 884 ms on 68141c161f48 (executor driver) (79/85)
+26/12/15 15:27:29 INFO Executor: Running task 82.0 in stage 145.0 (TID 2418)
+26/12/15 15:27:29 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:29 INFO Executor: Finished task 82.0 in stage 145.0 (TID 2418). 5474 bytes result sent to driver
+26/12/15 15:27:29 INFO TaskSetManager: Starting task 83.0 in stage 145.0 (TID 2419) (68141c161f48,executor driver, partition 83, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:29 INFO TaskSetManager: Finished task 82.0 in stage 145.0 (TID 2418) in 774 ms on 68141c161f48 (executor driver) (80/85)
+26/12/15 15:27:29 INFO Executor: Running task 83.0 in stage 145.0 (TID 2419)
+26/12/15 15:27:29 INFO Executor: Finished task 79.0 in stage 145.0 (TID 2415). 5474 bytes result sent to driver
+26/12/15 15:27:29 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:29 INFO TaskSetManager: Starting task 84.0 in stage 145.0 (TID 2420) (68141c161f48,executor driver, partition 84, PROCESS_LOCAL, 16231 bytes) 
+26/12/15 15:27:29 INFO Executor: Running task 84.0 in stage 145.0 (TID 2420)
+26/12/15 15:27:29 INFO TaskSetManager: Finished task 79.0 in stage 145.0 (TID 2415) in 927 ms on 68141c161f48 (executor driver) (81/85)
+26/12/15 15:27:29 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/15 15:27:29 INFO Executor: Finished task 81.0 in stage 145.0 (TID 2417). 5474 bytes result sent to driver
+26/12/15 15:27:29 INFO TaskSetManager: Finished task 81.0 in stage 145.0 (TID 2417) in 903 ms on 68141c161f48 (executor driver) (82/85)
+26/12/15 15:27:29 INFO Executor: Finished task 80.0 in stage 145.0 (TID 2416). 5474 bytes result sent to driver
+26/12/15 15:27:29 INFO TaskSetManager: Finished task 80.0 in stage 145.0 (TID 2416) in 1018 ms on 68141c161f48 (executor driver) (83/85)
+26/12/15 15:27:30 INFO Executor: Finished task 84.0 in stage 145.0 (TID 2420). 5474 bytes result sent to driver
+26/12/15 15:27:30 INFO TaskSetManager: Finished task 84.0 in stage 145.0 (TID 2420) in 541 ms on 68141c161f48 (executor driver) (84/85)
+26/12/15 15:27:30 INFO Executor: Finished task 83.0 in stage 145.0 (TID 2419). 5474 bytes result sent to driver
+26/12/15 15:27:30 INFO TaskSetManager: Finished task 83.0 in stage 145.0 (TID 2419) in 593 ms on 68141c161f48 (executor driver) (85/85)
+26/12/15 15:27:30 INFO TaskSchedulerImpl: Removed TaskSet 145.0 whose tasks have all completed, from pool 
+26/12/15 15:27:30 INFO DAGScheduler: ShuffleMapStage 145 (collect at /home/jovyan/work/measurement/layout_experiments.py:79) finished in 43242 ms
+26/12/15 15:27:30 INFO DAGScheduler: looking for newly runnable stages
+26/12/15 15:27:30 INFO DAGScheduler: running: HashSet()
+26/12/15 15:27:30 INFO DAGScheduler: waiting: HashSet()
+26/12/15 15:27:30 INFO DAGScheduler: failed: HashSet()
+26/12/15 15:27:30 INFO ShufflePartitionsUtil: For shuffle(46, advisory target size: 67108864, actual target size 1722998, minimum partition size: 1048576
+26/12/15 15:27:30 INFO HashAggregateExec: spark.sql.codegen.aggregate.map.twolevel.enabled is set to true, but current version of codegened fast hashmap does not support this aggregate.
+26/12/15 15:27:30 INFO SparkContext: Starting job: collect at /home/jovyan/work/measurement/layout_experiments.py:79
+26/12/15 15:27:30 INFO DAGScheduler: Got job 100 (collect at /home/jovyan/work/measurement/layout_experiments.py:79) with 4 output partitions
+26/12/15 15:27:30 INFO DAGScheduler: Final stage: ResultStage 147 (collect at /home/jovyan/work/measurement/layout_experiments.py:79)
+26/12/15 15:27:30 INFO DAGScheduler: Parents of final stage: List(ShuffleMapStage 146)
+26/12/15 15:27:30 INFO DAGScheduler: Missing parents: List()
+26/12/15 15:27:30 INFO DAGScheduler: Missing parents found for ResultStage 147: List()
+26/12/15 15:27:30 INFO DAGScheduler: Submitting ResultStage 147 (MapPartitionsRDD[339] at collect at /home/jovyan/work/measurement/layout_experiments.py:79), which has no missing parents
+26/12/15 15:27:30 INFO MemoryStore: Block broadcast_304 stored as values in memory (estimated size 58.6 KiB, free 1662.0 MiB)
+26/12/15 15:27:30 INFO MemoryStore: Block broadcast_304_piece0 stored as bytes in memory (estimated size 23.0 KiB, free 1662.0 MiB)
+26/12/15 15:27:30 INFO SparkContext: Created broadcast 304 from broadcast at DAGScheduler.scala:1686
+26/12/15 15:27:30 INFO DAGScheduler: Submitting 4 missing tasks from ResultStage 147 (MapPartitionsRDD[339] at collect at /home/jovyan/work/measurement/layout_experiments.py:79) (first 15 tasks are for partitions Vector(0, 1, 2, 3))
+26/12/15 15:27:30 INFO TaskSchedulerImpl: Adding task set 147.0 with 4 tasks resource profile 0
+26/12/15 15:27:30 INFO TaskSetManager: Starting task 0.0 in stage 147.0 (TID 2421) (68141c161f48,executor driver, partition 0, NODE_LOCAL, 9831 bytes) 
+26/12/15 15:27:30 INFO TaskSetManager: Starting task 1.0 in stage 147.0 (TID 2422) (68141c161f48,executor driver, partition 1, NODE_LOCAL, 9831 bytes) 
+26/12/15 15:27:30 INFO TaskSetManager: Starting task 2.0 in stage 147.0 (TID 2423) (68141c161f48,executor driver, partition 2, NODE_LOCAL, 9831 bytes) 
+26/12/15 15:27:30 INFO TaskSetManager: Starting task 3.0 in stage 147.0 (TID 2424) (68141c161f48,executor driver, partition 3, NODE_LOCAL, 9831 bytes) 
+26/12/15 15:27:30 INFO Executor: Running task 0.0 in stage 147.0 (TID 2421)
+26/12/15 15:27:30 INFO Executor: Running task 3.0 in stage 147.0 (TID 2424)
+26/12/15 15:27:30 INFO Executor: Running task 2.0 in stage 147.0 (TID 2423)
+26/12/15 15:27:30 INFO Executor: Running task 1.0 in stage 147.0 (TID 2422)
+26/12/15 15:27:30 INFO ShuffleBlockFetcherIterator: Getting 85 (1748.4 KiB) non-empty blocks including 85 (1748.4 KiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/15 15:27:30 INFO ShuffleBlockFetcherIterator: Getting 85 (1678.1 KiB) non-empty blocks including 85 (1678.1 KiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/15 15:27:30 INFO ShuffleBlockFetcherIterator: Getting 85 (1651.1 KiB) non-empty blocks including 85 (1651.1 KiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/15 15:27:30 INFO ShuffleBlockFetcherIterator: Getting 85 (1652.8 KiB) non-empty blocks including 85 (1652.8 KiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/15 15:27:30 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 2 ms
+26/12/15 15:27:30 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 1 ms
+26/12/15 15:27:30 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 1 ms
+26/12/15 15:27:30 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 2 ms
+26/12/15 15:27:30 INFO Executor: Finished task 1.0 in stage 147.0 (TID 2422). 531797 bytes result sent to driver
+26/12/15 15:27:30 INFO Executor: Finished task 3.0 in stage 147.0 (TID 2424). 562452 bytes result sent to driver
+26/12/15 15:27:30 INFO TaskSetManager: Finished task 1.0 in stage 147.0 (TID 2422) in 65 ms on 68141c161f48 (executor driver) (1/4)
+26/12/15 15:27:30 INFO Executor: Finished task 2.0 in stage 147.0 (TID 2423). 531003 bytes result sent to driver
+26/12/15 15:27:30 INFO TaskSetManager: Finished task 3.0 in stage 147.0 (TID 2424) in 66 ms on 68141c161f48 (executor driver) (2/4)
+26/12/15 15:27:30 INFO Executor: Finished task 0.0 in stage 147.0 (TID 2421). 541632 bytes result sent to driver
+26/12/15 15:27:30 INFO TaskSetManager: Finished task 2.0 in stage 147.0 (TID 2423) in 69 ms on 68141c161f48 (executor driver) (3/4)
+26/12/15 15:27:30 INFO TaskSetManager: Finished task 0.0 in stage 147.0 (TID 2421) in 72 ms on 68141c161f48 (executor driver) (4/4)
+26/12/15 15:27:30 INFO TaskSchedulerImpl: Removed TaskSet 147.0 whose tasks have all completed, from pool 
+26/12/15 15:27:30 INFO DAGScheduler: ResultStage 147 (collect at /home/jovyan/work/measurement/layout_experiments.py:79) finished in 83 ms
+26/12/15 15:27:30 INFO DAGScheduler: Job 100 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/15 15:27:30 INFO TaskSchedulerImpl: Canceling stage 147
+26/12/15 15:27:30 INFO TaskSchedulerImpl: Killing all running tasks in stage 147: Stage finished
+26/12/15 15:27:30 INFO DAGScheduler: Job 100 finished: collect at /home/jovyan/work/measurement/layout_experiments.py:79, took 93.276125 ms
+26/12/15 15:27:31 INFO BaseMetastoreCatalog: Table loaded by catalog: lake.layout.events_current
+26/12/15 15:27:31 INFO BaseMetastoreCatalog: Table loaded by catalog: lake.layout.events_small_files
+26/12/15 15:27:31 INFO BaseMetastoreCatalog: Table loaded by catalog: lake.layout.events_snappy
+26/12/15 15:27:31 INFO BaseMetastoreCatalog: Table loaded by catalog: lake.layout.events_gzip
+26/12/15 15:27:31 INFO BaseMetastoreCatalog: Table loaded by catalog: lake.layout.events_by_day
+26/12/15 15:27:31 INFO BaseMetastoreCatalog: Table loaded by catalog: lake.layout.events_unpartitioned
+26/12/15 15:27:32 INFO SparkContext: Invoking stop() from shutdown hook
+26/12/15 15:27:32 INFO SparkContext: SparkContext is stopping with exitCode 0 from run at Executors.java:572.
+26/12/15 15:27:32 INFO SparkUI: Stopped Spark web UI at http://68141c161f48:4040
+26/12/15 15:27:33 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/15 15:27:33 INFO MemoryStore: MemoryStore cleared
+26/12/15 15:27:33 INFO BlockManager: BlockManager stopped
+26/12/15 15:27:33 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/15 15:27:33 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/15 15:27:33 INFO SparkContext: Successfully stopped SparkContext (Uptime: 3653774 ms)

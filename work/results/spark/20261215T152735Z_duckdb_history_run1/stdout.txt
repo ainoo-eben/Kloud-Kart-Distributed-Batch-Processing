@@ -1,0 +1,12 @@
+  repeated deliveries ranked: 77 s
+  curated events written: 184 s
+  hourly shopper counts written: 13 s
+  quarantine written: 40 s
+rows read: 107,923,388
+curated: 107,493,893
+quarantined: repeated delivery: 429,495
+unexplained: 0
+curated views, cart adds and purchases: 96,566,037
+hours with any of them: 17,476
+events the hourly counts do not add up to: 0
+  reconciled: 3 s

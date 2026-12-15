@@ -1,0 +1,55 @@
+  current: table created: 3 s
+  current: written: 392 s
+  current: one month, run 1: 7 s
+  current: one month, run 2: 3 s
+  current: one month, run 3: 3 s
+  current: all months, run 1: 42 s
+  current: all months, run 2: 40 s
+  current: all months, run 3: 36 s
+  small_files: table created: 0 s
+  small_files: written: 447 s
+  small_files: one month, run 1: 4 s
+  small_files: one month, run 2: 3 s
+  small_files: one month, run 3: 3 s
+  small_files: all months, run 1: 47 s
+  small_files: all months, run 2: 40 s
+  small_files: all months, run 3: 38 s
+  snappy: table created: 0 s
+  snappy: written: 477 s
+  snappy: one month, run 1: 3 s
+  snappy: one month, run 2: 3 s
+  snappy: one month, run 3: 2 s
+  snappy: all months, run 1: 41 s
+  snappy: all months, run 2: 43 s
+  snappy: all months, run 3: 41 s
+  gzip: table created: 0 s
+  gzip: written: 552 s
+  gzip: one month, run 1: 4 s
+  gzip: one month, run 2: 3 s
+  gzip: one month, run 3: 3 s
+  gzip: all months, run 1: 43 s
+  gzip: all months, run 2: 41 s
+  gzip: all months, run 3: 39 s
+  by_day: table created: 0 s
+  by_day: written: 517 s
+  by_day: one month, run 1: 4 s
+  by_day: one month, run 2: 3 s
+  by_day: one month, run 3: 3 s
+  by_day: all months, run 1: 56 s
+  by_day: all months, run 2: 43 s
+  by_day: all months, run 3: 43 s
+  unpartitioned: table created: 0 s
+  unpartitioned: written: 380 s
+  unpartitioned: one month, run 1: 10 s
+  unpartitioned: one month, run 2: 6 s
+  unpartitioned: one month, run 3: 5 s
+  unpartitioned: all months, run 1: 72 s
+  unpartitioned: all months, run 2: 53 s
+  unpartitioned: all months, run 3: 44 s
+variant	data files	bytes on disk	average file MiB
+current	37	1786572158	46.0
+small_files	310	1753402575	5.4
+snappy	52	2440359701	44.8
+gzip	37	1774580179	45.7
+by_day	732	1658495511	2.2
+unpartitioned	85	1766959016	19.8

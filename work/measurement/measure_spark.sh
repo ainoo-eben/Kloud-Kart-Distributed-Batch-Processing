@@ -122,7 +122,7 @@ total_peak=$(peak_of 2)
 cpus=$(awk '{printf "%g", $1 / $2}' "$CGROUP/cpu.max")
 elapsed=$(awk -v s="$start_s" -v e="$end_s" 'BEGIN {printf "%.1f", e - s}')
 case "$exit_code" in
-    0) result="PUBLISHED" ;;
+    0) result=$([ "$engine" = Spark ] && echo "PUBLISHED" || echo "FINISHED (plain Parquet, nothing published to the lake)") ;;
     2) result="STOPPED by a stop rule (see stdout.txt)" ;;
     *) result="FAILED - exit code $exit_code (see stderr_tail.txt)" ;;
 esac

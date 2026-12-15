@@ -1,0 +1,96 @@
+event log: eventlog_v2_local-1797340823286
+application: 1,081.4 s from start to end; 211 stages; task time 3,996 s, so the 4 cores were busy 92% of the time
+
+=== per step (stages counted in the innermost step running when they started)
+step                                                         wall s  stages   task s  busy  input MiB  shuffle w MiB  shuffle r MiB  spill mem/disk MiB   GC s
+1. checked                                                     29.6      52       32   27%          0              0              0                 0/0      4
+2. written to the branch                                        1.7       2        1   12%          0              0              0                 0/0      0
+3. published and recorded                                       2.0       9        4   49%          0              0              0                 0/0      0
+4. tables ready, branch created                                 0.4       0        0                0              0              0                 0/0      0
+5. curated events written to the branch                       673.3      12    2,622   97%        525         10,192         10,192           3,199/289     98
+6. hourly shopper counts written to the branch                 33.5       3      126   94%          2              6              6                 0/0      2
+7. quarantine written to the branch                           108.4       3      423   98%        399             36             36                 0/0     16
+8. reconciled from the branch                                  25.7      16       93   90%         48              0              0                 0/0      1
+9. published and recorded                                       0.5       1        0   26%          0              0              0                 0/0      0
+10. tables ready, branch created                                0.4       0        0                0              0              0                 0/0      0
+11. curated order lines written to the branch                  62.5       9      227   91%          2            635            635                 0/0     12
+12. Finance's corrections merged on the branch                  5.8       8       10   44%          1             16             16                 0/0      1
+13. quarantine written to the branch                           36.2       6      133   92%          2            283            321                 0/0      9
+14. correction outcomes written to the branch                  12.6       8       40   80%          1             73             73                 0/0      2
+15. reconciled from the branch                                 17.9      26       55   76%          6             89             89                 0/0      4
+16. published and recorded                                      0.5       1        0   20%          0              0              0                 0/0      0
+17. table ready, branch created                                 0.5       2        0    1%          0              0              0                 0/0      0
+18. rules and margins of error measured                        33.2      30      111   83%         16            324            328                 0/0      6
+19. written to the branch                                      31.4      18      119   95%          4            176            176                 0/0      5
+20. reconciled from the branch                                  0.4       4        0    5%          0              0              0                 0/0      0
+21. published and recorded                                      0.3       1        0   30%          0              0              0                 0/0      0
+22. pipeline 20261215T132021Z_6b53a7, scope full            1,076.7       0        0                0              0              0                 0/0      0
+
+=== the 15 longest stages
+ stage step                                      wall s  tasks  median s   max s  skew  busy  input MiB  shuffle w MiB  shuffle r MiB  spill disk MiB
+    86 5. curated events written to the branch    198.8    200       0.0    79.6   0.0   96%          0              0          9,284               0
+    85 5. curated events written to the branch    193.0    503       0.2    42.7 179.6  100%        399          9,284              0               0
+    77 5. curated events written to the branch    132.8    303       0.3    30.2  88.2   99%         23            824              0             289
+    81 5. curated events written to the branch    110.2    303       0.3    24.7  91.8  100%         23             83              0               0
+    91 7. quarantine written to the branch        106.0    503       0.2    18.3 101.1   99%        399             36              0               0
+    87 6. hourly shopper counts written to the     31.0     25       4.3    10.0   2.3   98%          2              3              0               0
+    78 5. curated events written to the branch     25.3    200       0.5     1.1   2.4   98%          0              0            824               0
+   117 11. curated order lines written to the b    24.4    200       0.4     2.5   6.5   97%          0            329            306               0
+   237 19. written to the branch                   24.3      8       1.6     2.3   1.4   14%          0             10              0               0
+   236 19. written to the branch                   21.0      8       0.7     1.0   1.5    7%          0              4              0               0
+   116 11. curated order lines written to the b    20.9      9       5.0    10.0   2.0   64%          0            268              0               0
+   235 19. written to the branch                   19.5     18       1.6     2.8   1.8   38%          2             57              0               0
+   131 13. quarantine written to the branch        18.5     24       0.7     1.8   2.4   25%          2             38              0               0
+   132 13. quarantine written to the branch        16.1    400       0.1     0.9   9.5   92%          0             13            308               0
+   130 13. quarantine written to the branch        14.6      9       3.0     7.7   2.5   60%          0            233              0               0
+
+=== data scanned, per step and table (Iceberg scan metrics; raw files: Spark's)
+step                                         table or source                                rows  files read  skipped   MiB read
+3. published and recorded                    raw csv: history/reference                       74           1        0          0
+3. published and recorded                    raw parquet: history/reference                1,200           1        0          0
+5. curated events written to the branch      lake.curated.products                         3,600           3        0          0
+5. curated events written to the branch      raw parquet: history/clickstream        323,770,164      27,687        0      5,890
+6. hourly shopper counts written to the bran lake.curated.events                     107,493,893          26        0      1,706
+7. quarantine written to the branch          lake.curated.products                         1,200           1        0          0
+7. quarantine written to the branch          raw parquet: history/clickstream        107,923,388       9,229        0      1,963
+8. reconciled from the branch                lake.audit.quarantine                       429,495           1        0         15
+8. reconciled from the branch                lake.curated.events                     107,493,893          26        0      1,706
+8. reconciled from the branch                lake.curated.hourly_shopper_counts           87,380          26        0          1
+8. reconciled from the branch                lake.curated.products                         2,400           2        0          0
+8. reconciled from the branch                raw parquet: history/clickstream        215,846,776      18,458        0      3,927
+11. curated order lines written to the branc lake.curated.events                     107,493,310          24        2      1,705
+11. curated order lines written to the branc lake.curated.order_lines.refs                     3           0        0          0
+11. curated order lines written to the branc lake.curated.products                         1,200           1        0          0
+11. curated order lines written to the branc raw csv: history/corrections                  1,891           1        0          0
+11. curated order lines written to the branc raw parquet: history/orders               5,310,290          25        0         93
+12. Finance's corrections merged on the bran lake.curated.order_lines                  5,323,330          48        0        228
+12. Finance's corrections merged on the bran lake.curated.order_lines.refs                     3           0        0          0
+13. quarantine written to the branch         lake.curated.events                     107,493,310          24        2      1,705
+13. quarantine written to the branch         lake.curated.products                         1,200           1        0          0
+13. quarantine written to the branch         raw parquet: history/orders              10,620,580          50        0        187
+14. correction outcomes written to the branc lake.curated.order_lines                 15,268,437          72        0        342
+14. correction outcomes written to the branc lake.curated.promotions                          74           1        0          0
+15. reconciled from the branch               lake.audit.quarantine                       220,811           2        0          5
+15. reconciled from the branch               lake.curated.events                     107,493,310          24        2      1,705
+15. reconciled from the branch               lake.curated.finance_corrections              5,673         600        0          2
+15. reconciled from the branch               lake.curated.order_lines                 15,268,437          72        0        342
+15. reconciled from the branch               lake.curated.products                         1,200           1        0          0
+15. reconciled from the branch               raw csv: history/corrections                  1,891           1        0          0
+15. reconciled from the branch               raw parquet: history/orders               5,310,290          25        0         93
+17. table ready, branch created              lake.curated.events.partitions                   26           0        0          0
+17. table ready, branch created              lake.curated.hourly_shopper_counts.p             26           0        0          0
+18. rules and margins of error measured      lake.curated.hourly_shopper_counts           87,380          26        0          1
+18. rules and margins of error measured      lake.curated.order_lines                 10,178,958          48        0        228
+19. written to the branch                    lake.curated.events                     107,493,310          24        2      1,705
+19. written to the branch                    lake.curated.order_lines                 30,536,874         144        0        683
+20. reconciled from the branch               lake.curated.promotions                          74           1        0          0
+20. reconciled from the branch               lake.marts.promotion_performance                 74           5        0          0
+
+=== stages of 10 s or more whose slowest task took 3 times the median or longer: 7
+  stage 85 (5. curated events written to the branch): 193.0 s, 503 tasks, slowest 42.7 s against median 0.2 s (179.6x)
+  stage 77 (5. curated events written to the branch): 132.8 s, 303 tasks, slowest 30.2 s against median 0.3 s (88.2x)
+  stage 81 (5. curated events written to the branch): 110.2 s, 303 tasks, slowest 24.7 s against median 0.3 s (91.8x)
+  stage 91 (7. quarantine written to the branch): 106.0 s, 503 tasks, slowest 18.3 s against median 0.2 s (101.1x)
+  stage 117 (11. curated order lines written to the branch): 24.4 s, 200 tasks, slowest 2.5 s against median 0.4 s (6.5x)
+  stage 132 (13. quarantine written to the branch): 16.1 s, 400 tasks, slowest 0.9 s against median 0.1 s (9.5x)
+  stage 108 (8. reconciled from the branch): 13.9 s, 303 tasks, slowest 2.5 s against median 0.1 s (38.2x)
