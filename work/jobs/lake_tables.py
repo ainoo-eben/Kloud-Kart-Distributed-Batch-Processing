@@ -223,11 +223,15 @@ _DEFINITIONS = {
     ) USING iceberg""",
 }
 
-# One month per write task, so that each month's files are filled before a new
-# one starts (ADR-001). Rows are not sorted within a month: each file is a
-# single row group, so a sort let no reader skip any data, and it was the
-# slowest part of every write (runtime_report.md, tuning step 3).
+# Rows are grouped by month before they are written, so a month's rows are
+# not spread over every task's files (ADR-001). Rows are not sorted within a
+# month: each file is a single row group, so a sort let no reader skip any
+# data, and it was the slowest part of every write (runtime_report.md, tuning
+# step 3). A month larger than the advisory size is split across several
+# write tasks by adaptive query execution: one task per month left three of
+# four cores idle in a month run (tuning step 7).
 WRITE_DISTRIBUTION = "WRITE DISTRIBUTED BY PARTITION"
+WRITE_ADVISORY_SIZE = ("write.spark.advisory-partition-size-bytes", str(128 * 1024 * 1024))
 _DISTRIBUTED_BY_PARTITION = {"events", "order_lines"}
 
 
@@ -248,14 +252,25 @@ def ensure_tables(spark: SparkSession, tables: Tables) -> None:
             for added_to, column, column_type in _ADDED_COLUMNS:
                 if added_to == table.name and column not in spark.table(name).columns:
                     spark.sql(f"ALTER TABLE {name} ADD COLUMN {column} {column_type}")
-            if table.name in _DISTRIBUTED_BY_PARTITION and _has_sort_order(spark, name):
-                # Created with the earlier sort: drop it. Metadata only; no file is rewritten.
-                spark.sql(f"ALTER TABLE {name} {WRITE_DISTRIBUTION}")
+            if table.name in _DISTRIBUTED_BY_PARTITION:
+                if _has_sort_order(spark, name):
+                    # Created with the earlier sort: drop it. Metadata only; no file is rewritten.
+                    spark.sql(f"ALTER TABLE {name} {WRITE_DISTRIBUTION}")
+                _set_advisory_size(spark, name)
             continue
         spark.sql(f"CREATE TABLE {name} ({definition} TBLPROPERTIES ({FILE_PROPERTIES})")
         if table.name in _DISTRIBUTED_BY_PARTITION:
             spark.sql(f"ALTER TABLE {name} {WRITE_DISTRIBUTION}")
+            _set_advisory_size(spark, name)
 
 
 def _has_sort_order(spark: SparkSession, name: str) -> bool:
     return any(row.key == "sort-order" for row in spark.sql(f"SHOW TBLPROPERTIES {name}").collect())
+
+
+def _set_advisory_size(spark: SparkSession, name: str) -> None:
+    """Metadata only; no file is rewritten. Skipped when already set."""
+    key, value = WRITE_ADVISORY_SIZE
+    current = {row.key: row.value for row in spark.sql(f"SHOW TBLPROPERTIES {name}").collect()}
+    if current.get(key) != value:
+        spark.sql(f"ALTER TABLE {name} SET TBLPROPERTIES ('{key}' = '{value}')")
