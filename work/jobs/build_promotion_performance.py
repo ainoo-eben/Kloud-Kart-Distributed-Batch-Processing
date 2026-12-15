@@ -2,8 +2,10 @@
 
     spark-submit /home/jovyan/work/jobs/build_promotion_performance.py <dataset>
 
-Needs the curated products, promotions, events and order lines (run_pipeline.py
-builds them, then this). One row per promotion; how each column is measured is
+Needs the curated products, promotions, events, hourly shopper counts and
+order lines (run_pipeline.py builds them, then this). It stops if the hourly
+counts miss a month the events have (a table built before the counts existed:
+run a full rebuild). One row per promotion; how each column is measured is
 in promotion_performance.py.
 
 It is rebuilt in full even after a one-month run: a promotion's comparison
@@ -46,6 +48,10 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
                             (tables.order_lines, "build_order_lines.py")):
         pipeline_run.require(spark, table, built_by)
     lake_tables.ensure_tables(spark, tables)
+    missing = months_without_counts(spark, tables)
+    if missing:
+        raise StopRun(f"{tables.hourly_shopper_counts} has no counts for {plural_months(missing)} "
+                      f"that {tables.events} holds: run a full rebuild")
     audit_branch.start(spark, [tables.promotion_performance], run.branch)
     stage.done("table ready, branch created")
 
@@ -53,7 +59,8 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     try:
         result = promotion_performance.build(
             spark, spark.table(tables.products), promotions,
-            spark.table(tables.events), spark.table(tables.order_lines))
+            spark.table(tables.events), spark.table(tables.hourly_shopper_counts),
+            spark.table(tables.order_lines))
         stage.done("rules and margins of error measured")
         (result.table.withColumn("run_id", F.lit(run.run_id))
          .writeTo(audit_branch.branch_of(tables.promotion_performance, run.branch))
@@ -74,6 +81,20 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     pipeline_run.record(spark, run, counts, outcome="published")
     stage.done("published and recorded")
     print("published", flush=True)
+
+
+def months_without_counts(spark: SparkSession, tables: lake_tables.Tables) -> list[str]:
+    """Months that have events but no hourly counts, from the tables' metadata (no data read)."""
+    def months(table: str, field: str) -> set[str]:
+        return {r.month for r in spark.sql(
+            f"SELECT date_format(add_months(DATE'1970-01-01', partition.{field}), 'yyyy-MM') AS month "
+            f"FROM {table}.partitions WHERE record_count > 0").collect()}
+    return sorted(months(tables.events, "event_ts_month")
+                  - months(tables.hourly_shopper_counts, "hour_month"))
+
+
+def plural_months(months: list[str]) -> str:
+    return f"{len(months)} month{'s' if len(months) != 1 else ''} ({', '.join(months)})"
 
 
 def reconcile(spark: SparkSession, run: pipeline_run.Run, promotions: int,

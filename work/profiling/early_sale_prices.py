@@ -119,7 +119,8 @@ def main() -> None:
      .orderBy("side", "platform", "device").show(truncate=False))
 
     print("=== 3. retail lines bought at the promotion price outside the window")
-    inputs = pp.prepare(spark, spark.table(tables.events), spark.table(tables.order_lines))
+    inputs = pp.prepare(spark, spark.table(tables.events), spark.table(tables.hourly_shopper_counts),
+                        spark.table(tables.order_lines))
     seen = (spark.table(tables.events).filter(F.col("event_type") == "purchase")
             .groupBy("order_id", "product_id").agg(F.min("price_ghs").alias("seen_price_ghs")))
     lines = (inputs.lines.filter(~F.col("large_buyer")).drop("promo_code")

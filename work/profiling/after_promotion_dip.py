@@ -67,7 +67,8 @@ def main() -> None:
     tables = lake_tables.for_dataset(dataset)
 
     promotions = spark.table(tables.promotions)
-    inputs = pp.prepare(spark, spark.table(tables.events), spark.table(tables.order_lines))
+    inputs = pp.prepare(spark, spark.table(tables.events), spark.table(tables.hourly_shopper_counts),
+                        spark.table(tables.order_lines))
     windows = pp.promotion_windows(promotions).unionByName(pp.placebo_windows(promotions))
     rows = pp.daily_values(windows, inputs, pp.promotion_hours(promotions)).collect()
     spark.stop()

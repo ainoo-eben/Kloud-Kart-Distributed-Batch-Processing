@@ -44,6 +44,8 @@ from datetime import date
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from events import SHOPPER_MEASURES, with_scopes
+
 COMPARISON_DAYS = 14          # either side of the promotion (ADR-003)
 FEW_COMPARISON_DAYS = 7       # fewer is flagged (ADR-003)
 PLACEBO_WEEKS = [w for w in range(-10, 11) if abs(w) >= 5]
@@ -57,7 +59,7 @@ ONE_LINE_SHARE = 0.10         # a promotion where one line is more of its revenu
 # delivered (data_findings.md, F-04). Only that share is estimated as delivered revenue.
 PENDING_DELIVERED_SHARE = 0.907
 
-EVENT_MEASURES = {"views": "view", "cart_adds": "add_to_cart", "purchases": "purchase"}
+EVENT_MEASURES = SHOPPER_MEASURES  # counted per hour by build_events.py
 ORDER_MEASURES = ["retail_orders", "retail_revenue_ghs", "total_orders", "total_revenue_ghs"]
 LIFT_MEASURES = [*EVENT_MEASURES, *ORDER_MEASURES]
 VERDICT_MEASURES = ["retail_orders", "retail_revenue_ghs"]
@@ -94,8 +96,8 @@ class Result:
 
 
 def build(spark: SparkSession, products: DataFrame, promotions: DataFrame,
-          events: DataFrame, lines: DataFrame) -> Result:
-    inputs = prepare(spark, events, lines)
+          events: DataFrame, shopper_counts: DataFrame, lines: DataFrame) -> Result:
+    inputs = prepare(spark, events, shopper_counts, lines)
     lines = inputs.lines
     windows = promotion_windows(promotions).unionByName(placebo_windows(promotions))
     values = window_values(daily_values(windows, inputs, promotion_hours(promotions))).cache()
@@ -116,9 +118,11 @@ def build(spark: SparkSession, products: DataFrame, promotions: DataFrame,
                   days_left_out=inputs.left_out, large_buyers=inputs.large_buyers)
 
 
-def prepare(spark: SparkSession, events: DataFrame, lines: DataFrame) -> Inputs:
-    first_day, last_day = events.agg(F.min(F.to_date("event_ts")),
-                                     F.max(F.to_date("event_ts"))).first()
+def prepare(spark: SparkSession, events: DataFrame, shopper_counts: DataFrame,
+            lines: DataFrame) -> Inputs:
+    # min and max of event_ts itself, so Iceberg can answer from its file statistics.
+    first_day, last_day = events.agg(F.to_date(F.min("event_ts")),
+                                     F.to_date(F.max("event_ts"))).first()
     left_out = days_left_out(spark, lines, first_day, last_day)
     large = large_buyers(lines).cache()
     lines = (lines.join(F.broadcast(large), "customer_id", "left")
@@ -127,7 +131,7 @@ def prepare(spark: SparkSession, events: DataFrame, lines: DataFrame) -> Inputs:
     # The hourly measures feed both sides of every lift, the window's own day and
     # its comparison days; kept for the run (a local checkpoint, about 200K
     # rows) so they are built once, not once per side.
-    hours = hourly_measures(lines, events).localCheckpoint()
+    hours = hourly_measures(lines, shopper_counts).localCheckpoint()
     return Inputs(lines=lines, hours=hours, first_day=first_day,
                   last_day=last_day, left_out=left_out, large_buyers=large.count())
 
@@ -155,14 +159,11 @@ def line_revenue(discount: str) -> Column:
     return (F.col("quantity") * F.col("unit_price_ghs") - F.col(discount)).cast(MONEY)
 
 
-def with_scopes(frame: DataFrame) -> DataFrame:
-    """One row per scope a row counts in: its own category, and ALL (site-wide promotions)."""
-    return (frame.withColumn("scope", F.explode(F.array("category", F.lit("ALL"))))
-            .filter(F.col("scope").isNotNull()))
-
-
-def hourly_measures(lines: DataFrame, events: DataFrame) -> DataFrame:
+def hourly_measures(lines: DataFrame, shopper_counts: DataFrame) -> DataFrame:
     """Every lift measure per scope and clock hour.
+
+    The shopper measures come from the hourly counts table (built with the
+    events), so the events are not read again here.
 
     Orders are counted per scope, so an order with lines in two categories is
     one order site-wide. They are counted in two levels, one row per order
@@ -180,10 +181,7 @@ def hourly_measures(lines: DataFrame, events: DataFrame) -> DataFrame:
                    F.sum("retail_revenue_ghs").cast(MONEY_SUM).alias("retail_revenue_ghs"),
                    F.count(F.lit(1)).alias("total_orders"),
                    F.sum("total_revenue_ghs").cast(MONEY_SUM).alias("total_revenue_ghs")))
-    shopper = (with_scopes(events.filter(F.col("event_type").isin(*EVENT_MEASURES.values())))
-               .groupBy("scope", F.date_trunc("hour", "event_ts").alias("hour"))
-               .agg(*[F.sum((F.col("event_type") == kind).cast("long")).alias(name)
-                      for name, kind in EVENT_MEASURES.items()]))
+    shopper = shopper_counts.select("scope", "hour", *EVENT_MEASURES)
     return orders.join(shopper, ["scope", "hour"], "full")
 
 

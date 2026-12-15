@@ -178,12 +178,14 @@ Use this when one month's source data has been corrected or re-delivered.
    spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history 2026-02
    ```
 
-3. Check that every step printed `unexplained: 0` and `published`.
+3. Check that every step printed `unexplained: 0` and `published`, and that
+   the events step printed `events the hourly counts do not add up to: 0`.
 
-What it changes: the month's partitions of events, order lines and the
-quarantine, and the Finance corrections table, which is always rebuilt
-whole because each correction's outcome depends on every month. It does not
-change any other month's files or the product and promotion tables. This is
+What it changes: the month's partitions of events, hourly shopper counts,
+order lines and the quarantine; and the Finance corrections and promotion
+tables, which are always rebuilt whole because each correction's outcome and
+each promotion's comparison days depend on other months. It does not
+change any other month's files, the product catalogue or the promotion calendar. This is
 tested by `work/checks/rerun_check.py`.
 
 ## 4. Roll the tables back to a known-good version

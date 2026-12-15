@@ -22,7 +22,7 @@ import lake_tables  # noqa: E402
 
 # The sources each command records as published, by scope (see run_pipeline.py).
 REFERENCE = {"products", "promotions"}
-EVENTS = {"events"}
+EVENTS = {"events", "hourly_shopper_counts"}
 ORDER_LINES = {"order_lines", "finance_corrections"}
 PROMOTION_PERFORMANCE = {"promotion_performance"}
 RECENT_RUNS = 5

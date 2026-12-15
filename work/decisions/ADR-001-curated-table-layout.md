@@ -57,6 +57,7 @@ generator wrote them, `curated` is silver, and `marts` is gold.
 | Table | One row per | Partitioned by | Written by |
 |---|---|---|---|
 | `lake.curated.events` | distinct shopper event (`event_id`) | `months(event_ts)` | full rebuild, or overwrite of one month |
+| `lake.curated.hourly_shopper_counts` | scope (a category, or `ALL`) and clock hour: views, cart adds and purchases (added in Phase 7, below) | `months(hour)` | with the events, in the same run and branch: full rebuild, or overwrite of one month |
 | `lake.curated.order_lines` | order line (`order_id`, `line_no`), latest export copy | `months(order_ts)`, true order time | full rebuild, or overwrite of one month; then the corrections commit |
 | `lake.curated.products` | product | none (1,200 rows) | replaced each run |
 | `lake.curated.promotions` | promotion | none (74 rows) | replaced each run |

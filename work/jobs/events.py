@@ -220,3 +220,24 @@ def build_events(spark: SparkSession, dataset: str, products: DataFrame,
                                                 F.lit("repeated delivery"))))
     return EventsResult(curated=curated, quarantine=quarantine,
                         read=events.select("row_month", "platform", "arrival_month", "arrival_day"))
+
+
+# The shopper measures the promotion table counts (ADR-003): column -> curated event type.
+SHOPPER_MEASURES = {"views": "view", "cart_adds": "add_to_cart", "purchases": "purchase"}
+
+
+def with_scopes(frame: DataFrame) -> DataFrame:
+    """One row per scope a row counts in: its own category, and ALL (site-wide promotions)."""
+    return (frame.withColumn("scope", F.explode(F.array("category", F.lit("ALL"))))
+            .filter(F.col("scope").isNotNull()))
+
+
+def hourly_shopper_counts(curated: DataFrame) -> DataFrame:
+    """Views, cart adds and purchases per scope and clock hour, from curated events.
+
+    Kept as its own table, month by month with the events (build_events.py), so
+    the promotion table reads about 200K hourly rows instead of every event."""
+    return (with_scopes(curated.filter(F.col("event_type").isin(*SHOPPER_MEASURES.values())))
+            .groupBy("scope", F.date_trunc("hour", "event_ts").alias("hour"))
+            .agg(*[F.sum((F.col("event_type") == kind).cast("long")).alias(name)
+                   for name, kind in SHOPPER_MEASURES.items()]))

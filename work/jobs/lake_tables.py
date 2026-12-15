@@ -21,6 +21,7 @@ class Tables:
     products: str
     promotions: str
     events: str
+    hourly_shopper_counts: str
     order_lines: str
     finance_corrections: str
     quarantine: str
@@ -33,6 +34,7 @@ def for_dataset(dataset: str) -> Tables:
     return Tables(products=f"lake.{prefix}curated.products",
                   promotions=f"lake.{prefix}curated.promotions",
                   events=f"lake.{prefix}curated.events",
+                  hourly_shopper_counts=f"lake.{prefix}curated.hourly_shopper_counts",
                   order_lines=f"lake.{prefix}curated.order_lines",
                   finance_corrections=f"lake.{prefix}curated.finance_corrections",
                   quarantine=f"lake.{prefix}audit.quarantine",
@@ -89,6 +91,18 @@ _DEFINITIONS = {
         run_id STRING NOT NULL
     ) USING iceberg
     PARTITIONED BY (months(event_ts))""",
+    # Views, cart adds and purchases per scope (a category, or ALL) and clock hour,
+    # written with the events in the same run and partitioned the same way, so a
+    # month run replaces one month (events.hourly_shopper_counts).
+    "hourly_shopper_counts": """
+        scope STRING NOT NULL,
+        hour TIMESTAMP NOT NULL,
+        views BIGINT NOT NULL,
+        cart_adds BIGINT NOT NULL,
+        purchases BIGINT NOT NULL,
+        run_id STRING NOT NULL
+    ) USING iceberg
+    PARTITIONED BY (months(hour))""",
     "order_lines": """
         order_id STRING NOT NULL,
         line_no INT NOT NULL,

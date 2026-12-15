@@ -105,7 +105,7 @@ step after a stop:
 | Step | Command (after `docker compose exec spark spark-submit --driver-memory 3g /home/jovyan/work/jobs/`) | Scope |
 |---|---|---|
 | Product catalogue and promotion calendar | `build_reference.py history` | always in full |
-| Curated events and their quarantine rows | `build_events.py history [YYYY-MM]` | full or one month |
+| Curated events, their hourly shopper counts and their quarantine rows | `build_events.py history [YYYY-MM]` | full or one month |
 | Curated order lines with Finance's corrections | `build_order_lines.py history [YYYY-MM]` | full or one month |
 | Promotion performance: each promotion against comparable ordinary days ([ADR-003](work/decisions/ADR-003-promotion-lift-baseline.md)) | `build_promotion_performance.py history` | always in full |
 

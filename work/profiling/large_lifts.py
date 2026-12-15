@@ -47,7 +47,8 @@ def main() -> None:
 
     promotions = spark.table(tables.promotions)
     products = spark.table(tables.products).select("product_id", "list_price_ghs")
-    inputs = pp.prepare(spark, spark.table(tables.events), spark.table(tables.order_lines))
+    inputs = pp.prepare(spark, spark.table(tables.events), spark.table(tables.hourly_shopper_counts),
+                        spark.table(tables.order_lines))
     per_day = pp.daily_values(pp.promotion_windows(promotions), inputs, pp.promotion_hours(promotions))
 
     # The hours of each promotion's window (offset 0) and of its usable comparison days.

@@ -6,9 +6,9 @@ Phase 4 exit gate, on tables that have already been built in full:
      and after: per month, the row count and a hash summed over every column
      except run_id. The data files are new, which is expected.
   2. Reprocess one month. Contents must again be identical; in the
-     month-partitioned tables (events, order lines, quarantine) every other
-     month must keep exactly the same data files, and the month itself must
-     get new ones; the reference tables must keep the same snapshot. The
+     month-partitioned tables (events, hourly shopper counts, order lines,
+     quarantine) every other month must keep exactly the same data files,
+     and the month itself must get new ones; the reference tables must keep the same snapshot. The
      finance_corrections and promotion_performance tables are rewritten whole
      by design (a list row's outcome, and a promotion's comparison days and
      margin of error, depend on every month), so only their contents are
@@ -35,12 +35,14 @@ failures: list[str] = []
 # How each month-partitioned table names a partition in its files metadata.
 PARTITION_MONTH = {
     "events": "date_format(add_months(DATE'1970-01-01', partition.event_ts_month), 'yyyy-MM')",
+    "hourly_shopper_counts": "date_format(add_months(DATE'1970-01-01', partition.hour_month), 'yyyy-MM')",
     "order_lines": "date_format(add_months(DATE'1970-01-01', partition.order_ts_month), 'yyyy-MM')",
     "quarantine": "concat(partition.source, ' ', date_format(partition.row_month, 'yyyy-MM'))",
 }
 # How each table's rows are grouped for the content fingerprint.
 ROW_GROUP = {
     "events": "date_format(event_ts, 'yyyy-MM')",
+    "hourly_shopper_counts": "date_format(hour, 'yyyy-MM')",
     "order_lines": "date_format(order_ts, 'yyyy-MM')",
     "quarantine": "concat(source, ' ', date_format(row_month, 'yyyy-MM'))",
 }
@@ -77,8 +79,8 @@ def files(spark: SparkSession, table: str, month_expr: str | None) -> dict[str, 
 
 def state(spark: SparkSession, tables: lake_tables.Tables) -> dict[str, TableState]:
     result = {}
-    for name in ["products", "promotions", "events", "order_lines", "finance_corrections",
-                 "quarantine", "promotion_performance"]:
+    for name in ["products", "promotions", "events", "hourly_shopper_counts", "order_lines",
+                 "finance_corrections", "quarantine", "promotion_performance"]:
         table = getattr(tables, name)
         snapshot = spark.sql(f"SELECT snapshot_id FROM {table}.refs WHERE name = 'main'").first()[0]
         result[name] = TableState(
