@@ -1,0 +1,15 @@
+This run is not a valid measurement and is left out of runtime_report.md.
+
+It ran on mains power (no power change in the Windows System log), but right
+after the computer had run on battery from 06:54 to 07:38 UTC, while the
+battery recharged from 17% to 87%. The same code was slower in this period
+than before the power cut, in steps this change does not touch: the curated
+events step took 582 and 609 s in the untimed runs at 06:05 and 06:21 UTC, and
+640 to 686 s in these full rebuilds; the untimed month run at 06:39 UTC took
+152 s by the job's timer, these month runs 165 to 191 s. Recharging heats a
+laptop and slows its processor; with the cause not shown, the runs are not
+used.
+
+All six runs were measured again after a restart with the battery full: the
+folders ending in hourly_counts_full_rebuild_run7 to _run9 and
+hourly_counts_month_run4 to _run6.

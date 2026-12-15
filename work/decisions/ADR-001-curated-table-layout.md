@@ -125,6 +125,21 @@ by 6%, with no measurable change in the time to read them. A sort comes back
 only with a query that can use it: the announced last-90-days query by day
 and category (below), with row groups small enough to skip.
 
+### Revised in Phase 7: hourly shopper counts kept with the events
+
+The promotion table needs views, cart adds and purchases per category and
+clock hour, and counted them from every curated event on each run, so a
+one-month run read all 107M events. The counts are now a curated table of
+their own, `hourly_shopper_counts` (87,380 rows), partitioned by month and
+written by the events job on the same branch, so they are published with the
+events they come from and a month run replaces only its month. Its
+reconciliation requires the counts to add up to the curated events they
+summarise. Measured ([runtime_report.md](../runtime_report.md), tuning step
+5): the promotion table's measuring step fell from 58 s to 33 s in a month
+run; a full rebuild spends 35 s writing the counts. The trade is one more
+table to keep consistent, which the shared branch and the reconciliation
+cover.
+
 ### How the announced changes land
 
 - **Last 90 days by day and by category:** `category` and the event time are

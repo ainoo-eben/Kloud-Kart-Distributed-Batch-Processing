@@ -1,0 +1,30 @@
+Spark run
+=========
+result:            PUBLISHED
+command:           spark-submit --driver-memory 3g jobs/run_pipeline.py history
+spark_heap:        3g
+elapsed:           1079.3 s
+process_memory:    peak 4652 MiB (75% of the limit); 97 MiB before the job started
+total_memory:      peak 6144 MiB, file cache included; 1883 MiB before the job started
+oom_kills:         0 during this run
+limits:            4 CPUs, 6144 MiB memory
+spark_app_id:      local-1797317440115
+exit_code:         0
+started_utc:       2026-12-15T06:50:36Z
+git_commit:        7b1eba4
+
+How to read this
+- elapsed: from just before spark-submit starts to the moment it exits,
+  including JVM start-up and session creation.
+- process_memory: the highest process memory ('anon' in the container's
+  memory.stat) sampled every 0.5 s: memory the kernel cannot free,
+  so the figure that decides an out-of-memory kill. A spike shorter than
+  the interval can be missed. It includes Jupyter, which also runs in the
+  container: see 'before the job started'.
+- total_memory: process memory plus the file cache. The kernel frees the
+  cache when it needs room, so a total at the limit is not a shortage.
+- oom_kills: the container's out-of-memory kill count (memory.events)
+  after the run minus before it.
+- spark_app_id: open it in the history server (docker compose --profile
+  history up -d spark-history, then http://localhost:18080) for the stages.
+- stages.txt: the same stages as text, matched to pipeline steps.

@@ -1,0 +1,14 @@
+This run is not a valid measurement and is left out of runtime_report.md.
+
+The computer ran on battery from 06:54:07 to 07:38:39 UTC (Windows System log,
+Kernel-Power event 105: AcOnline=false, then true; the battery fell to 17%).
+The three full rebuilds of this step ran from 06:50 to 07:48 UTC, almost all of
+it on battery, where Windows slows the processor. Every step was slower than in
+the step 4 runs, including steps this change does not touch (curated events
+written: 586 s in step 4, 665 to 758 s here), and the job's own timer agreed
+with the wall clock (no sleep).
+
+The full rebuild was measured again three times on mains power: the folders
+ending in hourly_counts_full_rebuild_run7, _run8 and _run9, after a
+restart with the battery full (the runs 4 to 6 were also slowed: see their
+NOT_VALID.txt).
