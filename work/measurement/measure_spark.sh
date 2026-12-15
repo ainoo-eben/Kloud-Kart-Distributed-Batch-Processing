@@ -26,6 +26,15 @@
 # given: the pipeline refuses a larger heap (jobs/pipeline_run.py, MAX_HEAP).
 # Runs measured before tuning step 4 used spark-defaults.conf's 4g.
 #
+# KK_SPARK_CONF adds Spark settings for one experiment, as space-separated
+# key=value pairs passed to spark-submit --conf, e.g.
+#   KK_SPARK_CONF="spark.sql.adaptive.enabled=false"
+# They are recorded in summary.txt.
+#
+# KK_RUNNER=duckdb runs the script with plain Python and the pinned DuckDB
+# instead of spark-submit (measurement/single_machine_events.py); there is no
+# Spark event log, so stages.txt is not written.
+#
 # Run one measurement at a time, with no other Spark job running: the time and
 # memory are the whole container's.
 
@@ -68,8 +77,19 @@ start_s=$(date +%s.%N)
   done ) > "$OUT_DIR/memory_samples.raw" &
 sampler_pid=$!
 
-heap_args=(--driver-memory "${KK_DRIVER_MEMORY:-3g}")
-KK_STEP_LOG="$OUT_DIR/steps.tsv" spark-submit "${heap_args[@]}" "$SCRIPT" "$@" > "$OUT_DIR/stdout.txt" 2> "$OUT_DIR/stderr.txt"
+DUCKDB_PATH=/home/jovyan/lake/tools/duckdb-1.5.6
+if [ "${KK_RUNNER:-spark}" = duckdb ]; then
+    heap_args=()
+    runner=(python)
+    engine="DuckDB (python, PYTHONPATH=$DUCKDB_PATH)"
+else
+    heap_args=(--driver-memory "${KK_DRIVER_MEMORY:-3g}")
+    for setting in ${KK_SPARK_CONF:-}; do heap_args+=(--conf "$setting"); done
+    runner=(spark-submit)
+    engine="Spark"
+fi
+KK_STEP_LOG="$OUT_DIR/steps.tsv" PYTHONPATH="$DUCKDB_PATH${PYTHONPATH:+:$PYTHONPATH}" \
+    "${runner[@]}" "${heap_args[@]}" "$SCRIPT" "$@" > "$OUT_DIR/stdout.txt" 2> "$OUT_DIR/stderr.txt"
 exit_code=$?
 end_s=$(date +%s.%N)
 
@@ -108,11 +128,12 @@ case "$exit_code" in
 esac
 
 {
-    echo "Spark run"
+    echo "$engine run"
     echo "========="
     echo "result:            $result"
-    echo "command:           spark-submit ${heap_args[*]} ${SCRIPT#$WORK/} $*"
-    echo "spark_heap:        ${KK_DRIVER_MEMORY:-3g}"
+    echo "command:           ${runner[*]} ${heap_args[*]} ${SCRIPT#$WORK/} $*"
+    echo "spark_heap:        $([ "$engine" = Spark ] && echo "${KK_DRIVER_MEMORY:-3g}" || echo "n/a")"
+    echo "spark_conf:        ${KK_SPARK_CONF:-none beyond the defaults}"
     echo "elapsed:           $elapsed s"
     echo "process_memory:    peak $process_peak MiB (${process_pct}% of the limit); $(first_of 3) MiB before the job started"
     echo "total_memory:      peak $total_peak MiB, file cache included; $(first_of 2) MiB before the job started"
