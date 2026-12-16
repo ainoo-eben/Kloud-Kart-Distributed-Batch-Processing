@@ -20,6 +20,7 @@ The stop rules are written into the rows (pipeline_run.stop_if).
 
 from dataclasses import dataclass
 
+from pyspark import StorageLevel
 from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
@@ -65,6 +66,11 @@ class EventsResult:
     curated: DataFrame      # one row per event_id, CURATED_COLUMNS
     quarantine: DataFrame   # QUARANTINE_COLUMNS
     read: DataFrame         # every raw row read: row_month, platform and arrival
+    checked: DataFrame      # the raw rows, read and checked once, kept on local disk
+
+    def release(self) -> None:
+        """Delete the run's copy of the checked raw rows; call when the job ends."""
+        self.checked.unpersist()
 
 
 def _folder_filters(month: str | None):
@@ -186,7 +192,12 @@ def build_events(spark: SparkSession, dataset: str, products: DataFrame,
     if month is not None:
         events = events.filter(F.col("row_month") == F.lit(month_start(month)))
 
-    checked = events.withColumn("reject_reason", _rejection_reason())
+    # The raw rows are read and checked once and kept on local disk for the
+    # run: the id count, the ranking, both writes and the reconciliation all
+    # read this copy instead of the 9,229 raw files again (runtime_report.md,
+    # tuning step 9). Disk, not memory: the copy is larger than the heap.
+    checked = (events.withColumn("reject_reason", _rejection_reason())
+               .persist(StorageLevel.DISK_ONLY))
     rejected = checked.filter(F.col("reject_reason").isNotNull())
     valid = checked.filter(F.col("reject_reason").isNull())
 
@@ -194,7 +205,8 @@ def build_events(spark: SparkSession, dataset: str, products: DataFrame,
     # once need ranking, so the full rows are never shuffled: a count by id
     # finds those ids, and only their rows are ranked. Both results are kept
     # for the run (local checkpoints, computed here), so the curated and
-    # quarantine writes reuse them instead of ranking 108M rows each.
+    # quarantine writes reuse them instead of ranking 108M rows each. The id
+    # count is the first read of the raw files, and fills the checked copy.
     repeated_ids = (valid.groupBy("event_id").count().filter("count > 1")
                     .select("event_id", F.lit(True).alias("repeated")).localCheckpoint())
     flagged = valid.join(F.broadcast(repeated_ids), "event_id", "left")
@@ -219,7 +231,8 @@ def build_events(spark: SparkSession, dataset: str, products: DataFrame,
                   .unionByName(_quarantine_rows(ranked.filter("copy_rank > 1"),
                                                 F.lit("repeated delivery"))))
     return EventsResult(curated=curated, quarantine=quarantine,
-                        read=events.select("row_month", "platform", "arrival_month", "arrival_day"))
+                        read=checked.select("row_month", "platform", "arrival_month", "arrival_day"),
+                        checked=checked)
 
 
 # The shopper measures the promotion table counts (ADR-003): column -> curated event type.
