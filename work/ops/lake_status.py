@@ -28,6 +28,25 @@ PROMOTION_PERFORMANCE = {"promotion_performance"}
 RECENT_RUNS = 5
 
 
+def main_state(spark: SparkSession, table: str, main) -> str:
+    """The run whose data `main` holds. Table maintenance compacts files in snapshots that
+    carry no run id (operation 'replace'); they change no rows, so the run is the latest
+    ancestor that has one."""
+    text = f"run {main.run_id}, committed {main.committed_at:%Y-%m-%d %H:%M:%S} UTC"
+    if main.run_id is not None:
+        return text
+    ancestry = [r.snapshot_id for r in
+                spark.sql(f"CALL lake.system.ancestors_of('{table}')").collect()]
+    latest = spark.sql(f"""
+        SELECT summary['run_id'] AS run_id, committed_at FROM {table}.snapshots
+        WHERE snapshot_id IN ({", ".join(map(str, ancestry))}) AND summary['run_id'] IS NOT NULL
+        ORDER BY committed_at DESC LIMIT 1""").first()
+    if latest is None:
+        return text
+    return (f"run {latest.run_id}, committed {latest.committed_at:%Y-%m-%d %H:%M:%S} UTC; "
+            f"files compacted by table maintenance at {main.committed_at:%Y-%m-%d %H:%M:%S} UTC")
+
+
 def branch_state(ref) -> str:
     """Whether the run committed on its branch, or the branch still points where it was made."""
     if ref.run_id is not None and audit_branch.branch_name(ref.run_id) == ref.name:
@@ -69,7 +88,7 @@ def main() -> None:
             ORDER BY r.type, r.name""").collect()
         for ref in refs:
             if ref.name == "main":
-                print(f"{table}: main shows run {ref.run_id}, committed {ref.committed_at:%Y-%m-%d %H:%M:%S} UTC")
+                print(f"{table}: main shows {main_state(spark, table, ref)}")
             elif ref.name.startswith("run_"):
                 print(f"{table}:   LEFT BEHIND: branch {ref.name}, {branch_state(ref)}; "
                       f"not visible on main")
