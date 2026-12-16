@@ -50,9 +50,9 @@ Listed in the recommended reading order.
 | What the promotions did | All 74 lifted retail orders and revenue above comparable ordinary days, beyond the margin of error (±29.7% for revenue); flash sales a median 16.8 times the same hours' revenue, Black Fridays about 2.1 times | [Promotion summary](work/results/pipeline/promotion_summary_history.txt), [ADR-003](work/decisions/ADR-003-promotion-lift-baseline.md) |
 | What Finance's corrections changed | One sale (FS2603A): revenue −12.3%, retail revenue −10.2%; verdict unchanged | [F-06](work/data_findings.md#f-06-finances-discount-corrections-cover-one-flash-sale--severity-high) |
 | Full rebuild (target 1,200 s) | 1,153.6 s, median of three runs; 961.0 s for the final code | [Did the targets hold](work/runtime_report.md#did-the-targets-hold) |
-| One month (target 180 s) | 174.5 s, median of three runs on a quiet machine | [Did the targets hold](work/runtime_report.md#did-the-targets-hold) |
+| One month (target 180 s) | 165.9 s, median of three runs of the final code on a quiet machine, all three under; 174.5 s on earlier code | [Did the targets hold](work/runtime_report.md#did-the-targets-hold) |
 | The analyst's Pandas script | In its 2 GB limit it survives 2.5% of the history and is killed for memory at 3% | [Measurement report](work/runtime_report.md) |
-| Cluster or not | Not needed today or at three times the volume; a single-process engine ran the heaviest part 2.8 to 4.5 times faster | [ADR-004](work/decisions/ADR-004-no-cluster-needed.md) |
+| Cluster or not | Not needed today. At three times, a single-process engine finished the heaviest part in 684.2 s once but ran out of memory in 2 of 3 runs: one machine with more memory, not a cluster, is the likely fix (untested). Today and at twice it ran the heaviest part 2.8 to 4.5 times faster than Spark | [ADR-004](work/decisions/ADR-004-no-cluster-needed.md) |
 | Table maintenance | Lake 90.4 GiB → 2.5 GiB; every table's contents identical before and after | [Phase 9](work/runtime_report.md#phase-9-table-maintenance) |
 | Data-quality alerts | Four alerts on the two-year history, all explained by known export faults (F-02, F-03, F-08) | [Improvement](work/improvement.md) |
 
@@ -287,15 +287,18 @@ Each is stated, and checked where it can be, where it is applied:
   (F-04, ADR-003).
 - Discounts shoppers saw but the orders did not record are not applied; they
   are shown as a sensitivity range ("Could not verify" in data_findings.md).
-- Three times today's volume is projected from today and twice today, the
-  generator's largest ([ADR-004](work/decisions/ADR-004-no-cluster-needed.md)).
+- Three times today's volume is today's history and the twice-today copy
+  (the generator's largest) read as one input, measured for the
+  single-process engine only ([ADR-004](work/decisions/ADR-004-no-cluster-needed.md)).
 
 ## Known limitations
 
-- The one-month target holds only when the laptop is otherwise quiet: 174.5 s
-  at the median, up to 259.7 s while other applications used the processors
+- The one-month target holds only when the laptop is otherwise quiet: 165.9 s
+  at the median on the final code, up to 259.7 s on earlier code while other
+  applications used the processors
   ([measurement report](work/runtime_report.md#did-the-targets-hold)).
-- Three times today's volume is projected, not measured.
+- At three times today's volume, Spark is projected, not measured, and the
+  single-process engine finished only 1 of 3 runs on this laptop.
 - Profit cannot be computed: the data holds prices and discounts, not product
   costs.
 - After table maintenance, a rollback reaches back only to each table's last

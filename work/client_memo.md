@@ -21,13 +21,15 @@ November 2025's orders were recorded twice, which doubled that month's sales,
 Black Friday included. A platform change renamed page views, so the old
 report showed none after July 2025. All of this is now corrected.
 
-**You do not need a cluster, today or at three times the volume.** The whole
-history rebuilds on the lab laptop in 16 to 19 minutes. A bigger laptop would
-not rescue the current report, which would need about 62 GB of memory today.
-At twice today's volume, the largest I could generate, the rebuild took 33
-minutes; three times is projected from those two runs. The cheaper fix is a
-faster method on the same laptop: on the heaviest part, three quarters of the
-work, it ran 2.8 to 4.5 times faster.
+**You do not need a cluster today, and a cluster is not the fix at three
+times the volume either.** The whole history rebuilds on the lab laptop in 16
+to 19 minutes. A bigger laptop would not rescue the current report, which
+would need about 62 GB of memory today. At twice today's volume the rebuild
+took 33 minutes. A faster method on the same laptop ran the heaviest part,
+three quarters of the work, 2.8 to 4.5 times faster. At three times the
+volume it finished that part in 11 minutes once, but ran out of memory in
+two of three attempts. What runs short there is one machine's memory, so the
+likely answer is one machine with more memory; I have not tested one.
 
 **Finance's corrections changed one sale.** The 17 March 2026 fashion flash
 sale lacked discounts on app orders. Correcting them lowers its revenue by
@@ -42,7 +44,7 @@ auditors.
 | Each promotion against comparable ordinary days | Done | [Results](results/pipeline/promotion_summary_history.txt), [how they are measured](decisions/ADR-003-promotion-lift-baseline.md) |
 | Finance's corrections, with before and after | Done | [Finding F-06](data_findings.md#f-06-finances-discount-corrections-cover-one-flash-sale--severity-high) |
 | Full rebuild under 20 minutes | Met: 19 minutes 14 seconds, the middle of three runs (one, with the laptop busy, took 25); 16 minutes on the final version | [Measurements](runtime_report.md#did-the-targets-hold) |
-| One month under 3 minutes, others untouched | Met when the laptop is otherwise idle: 2 minutes 55 seconds | [Measurements](runtime_report.md#did-the-targets-hold) |
+| One month under 3 minutes, others untouched | Met when the laptop is otherwise idle: 2 minutes 46 seconds, the middle of three runs, all under | [Measurements](runtime_report.md#did-the-targets-hold) |
 | Cluster or not | Not needed | [Decision](decisions/ADR-004-no-cluster-needed.md) |
 | Adwoa's and Finance's later changes | Added without rebuilding the history | [Measurements](runtime_report.md#phase-8-the-two-requirement-changes) |
 

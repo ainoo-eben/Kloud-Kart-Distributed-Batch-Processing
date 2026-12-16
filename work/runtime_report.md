@@ -638,7 +638,7 @@ scan metrics in the event log. The copies were dropped afterwards.
 
 The curated layout is kept. ADR-001 records the results.
 
-## Single machine against Spark, today and at twice the volume
+## Single machine against Spark, today, at twice and at three times the volume
 
 The brief asks whether Kloud Kart needs distributed processing at today's
 volume and at triple it, tested against a single-machine alternative that is
@@ -671,7 +671,7 @@ same limits: 4 CPUs and 6 GB, with DuckDB's own memory limit at 4 GB.
 |---|---|---|---|---|---|---|
 | Today (scale 1.0) | 107.9M | 319.0 s | 4,122–4,360 MiB (67–70%) | 878.3 s | 1,153.6 s | 4,574–4,666 MiB (74–75%) |
 | Twice today (scale 2.0) | 216.0M | 364.6 s | 4,214–4,249 MiB (68–69%) | 1,642.2 s | 1,967.7 s | 4,667 MiB (75%) |
-| Three times today (projected) | about 324M | about 410 s | about the same | about 2,410 s | about 2,780 s | about the same |
+| Three times today (DuckDB measured, Spark projected) | 323.9M | 684.2 s in 1 of 3 runs; 2 ran out of memory | 5,337 MiB (86%) in the run that finished | about 2,410 s, projected | about 2,780 s, projected | not measured |
 
 Evidence: DuckDB today
 [1](results/spark/20261215T152735Z_duckdb_history_run1/summary.txt),
@@ -690,15 +690,37 @@ it publishes nothing.
 - **On the same hardware, one process is faster:** DuckDB did the events work
   2.8 times faster than Spark today and 4.5 times faster at twice the volume,
   with identical rows.
-- **Neither ran out of memory, and neither grew with the data.** Both engines
+- **Neither ran out of memory today or at twice the volume.** Both engines
   spill to disk instead: Spark's events step spilled 3,199 MiB in memory and
   289 MiB to disk today, 16,970 and 1,145 MiB at twice the volume.
 - **Spark on this machine stops meeting the full-rebuild target as the
   volume grows:** 1,967.7 s at twice today's volume, 64% over 1,200 s.
-- **Three times today is a projection,** not a measurement: the generator
-  cannot produce it. The row is a straight line through the two measured
-  volumes. Both engines grew less than the data did, because a large part of
-  their time is per raw file and the file count barely changes with scale.
+- **Three times today, DuckDB measured:** the generator cannot produce it,
+  so the script reads today's history and the twice-today copy as one input
+  (`history+scale_2_0`), each event id prefixed with one digit for its
+  dataset so every row stays distinct. The run that finished did exactly the
+  two histories' work: 323,925,352 rows read, 322,632,715 curated and
+  1,292,637 repeated deliveries, each the sum of the two single runs, with 0
+  unexplained. Three runs on 16 December (commit `85579ee`, script changed):
+  [1](results/spark/20261216T224512Z_duckdb_triple_short_ids_run1/summary.txt)
+  finished in 684.2 s at 86% of the memory limit;
+  [2](results/spark/20261216T225637Z_duckdb_triple_short_ids_run2/stderr_tail.txt)
+  and [3](results/spark/20261216T225835Z_duckdb_triple_short_ids_run3/stderr_tail.txt)
+  stopped after 104 and 140 s, out of DuckDB's own 4 GB memory limit while
+  grouping the 324M event ids to find repeated deliveries (the container
+  killed nothing). Before them, three runs with the dataset's name as the
+  prefix
+  ([1](results/spark/20261216T223808Z_duckdb_triple_run1/stderr_tail.txt),
+  [2](results/spark/20261216T224022Z_duckdb_triple_run2/stderr_tail.txt),
+  [3](results/spark/20261216T224223Z_duckdb_triple_run3/stderr_tail.txt))
+  all ran out at the same step: ids of 18 to 20 characters no longer fit
+  DuckDB's 12-byte inline strings.
+- **The projection was wrong:** a straight line through today and twice
+  today gave about 410 s and flat memory; the finished run took 684.2 s, 67%
+  more, and memory rose from 69% to 86%. At three times, this machine's memory,
+  not its speed, is what runs out. Spark at three times was not run; its
+  projection comes from the same kind of line, so I read it as a lower
+  bound.
 - **Not compared:** the order lines, Finance's corrections and the promotion
   table, 24% of Spark's full rebuild, were not rebuilt in DuckDB, and a month
   run was not measured at twice the volume.
@@ -710,7 +732,7 @@ ADR-004 draws the conclusion for Nana's question.
 | Target | Measured | Held? |
 |---|---|---|
 | Full rebuild under 20 minutes (1,200 s) | 1,153.6 s, median of step 8's three runs; worst 1,515.4 s on a loaded computer | **Yes, at the median, by 4%.** The fastest medians were 905.7 s and 914.8 s (steps 3 and 4, 14 December); the same code ran slower on 15 December (Caveats). |
-| One month under 3 minutes (180 s) | 174.5 s, median of step 7's three runs, alternated with other runs on a quieter computer; 246.1 s in step 8's runs, on a loaded computer | **Yes on a quieter computer, by 3%; no when other applications use it.** Step 8 does not change a month run's slow stages; the month runs of step 8 needed up to 52% more task time for the same work. |
+| One month under 3 minutes (180 s) | 174.5 s, median of step 7's three runs, alternated with other runs on a quieter computer; 246.1 s in step 8's runs, on a loaded computer; **165.9 s, median of three runs of the final code** (below) | **Yes on a quiet computer: by 8% on the final code, all three runs under; no when other applications use it.** Step 8 does not change a month run's slow stages; the month runs of step 8 needed up to 52% more task time for the same work. |
 | A month reprocess touches no other month | The rerun check: 2026-02's files replaced, every other month's files kept | **Yes** ([output](results/checks/rerun_check_history_2026_02.txt)) |
 | At twice today's volume | Full rebuild 1,967.7 s, one run | **No**, on this machine with Spark |
 
@@ -730,6 +752,16 @@ unexplained, process memory at most 76% of the limit and no kill. Its curated
 events step took 614 s. It is one run on a quiet computer: it is consistent
 with the target holding on the final code, and it does not replace the
 medians above.
+
+The month target was measured again on the final code (commit `85579ee`),
+three runs of 2026-02 in a row on a quiet computer:
+[171.3 s](results/spark/20261216T222934Z_final_month_run1/summary.txt),
+[165.9 s](results/spark/20261216T223226Z_final_month_run2/summary.txt) and
+[164.0 s](results/spark/20261216T223513Z_final_month_run3/summary.txt).
+The median, 165.9 s, is 8% under the limit, and the slowest run 5% under;
+every step published, process memory at most 61% of the limit, no kill.
+On a computer busy with other applications the month still runs over, as
+step 8's runs showed.
 
 ## Phase 8: the two requirement changes
 
