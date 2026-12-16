@@ -1,0 +1,6 @@
+months judged: 24 (2024-10 to 2026-09)
+  2025-07 | thin day | events: 12 Jul (258), 13 Jul (87) against a median day of 122,314  [explained by F-08]
+  2025-07 | thin day | order lines: 12 Jul (0), 13 Jul (3) against a median day of 5,835  [explained by F-08]
+  2025-11 | repeated copies | order lines: 220,809 rows quarantined as copies, 50.0% of the month  [explained by F-02]
+  2026-02 | repeated copies | events: 429,495 rows quarantined as copies, 8.9% of the month  [explained by F-03]
+alerts: 4, explained: 4, new: 0

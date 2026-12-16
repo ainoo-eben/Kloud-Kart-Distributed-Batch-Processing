@@ -1,0 +1,17 @@
+the real history
+  [PASS] no new alert on the history as it is
+  [PASS] with no finding to explain them, the rules find exactly F-02, F-03 and F-08
+fault: an export day of events missing (14 May 2026)
+  [PASS] new alerts [('2026-05', 'thin day', 'events')] (expected [('2026-05', 'thin day', 'events')])
+fault: June 2026's order lines exported twice
+  [PASS] new alerts [('2026-06', 'repeated copies', 'order lines')] (expected [('2026-06', 'repeated copies', 'order lines')])
+fault: half of April 2026's order lines missing
+  [PASS] new alerts [('2026-04', 'orders per event', 'both'), ('2026-04', 'volume drop', 'order lines')] (expected [('2026-04', 'orders per event', 'both'), ('2026-04', 'volume drop', 'order lines')])
+fault: August 2026's events delivered twice under new ids
+  [PASS] new alerts [('2026-08', 'orders per event', 'both')] (expected [('2026-08', 'orders per event', 'both')])
+one month judged on its own
+  [PASS] 2026-05 alone: the missing day is a new alert
+  [PASS] 2026-06 alone: no alert from May's fault
+  [PASS] 2026-02 alone: F-03 is raised and explained, so nothing new
+
+ALL CHECKS PASSED
