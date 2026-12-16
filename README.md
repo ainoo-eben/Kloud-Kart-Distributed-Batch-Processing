@@ -38,7 +38,7 @@ Listed in the recommended reading order.
 | Decision records (4 to 6) | [work/decisions/](work/decisions/) | Five written: table layout, duplicates and corrections, promotion baseline, no cluster needed, uneven work across tasks |
 | Measurement report | [work/runtime_report.md](work/runtime_report.md) | Measured: the Pandas baseline, nine Spark tuning steps, the file layouts, the single-machine alternative at today's volume and twice it, whether the targets held, the Phase 8 changes before and after, and table maintenance |
 | Memo to the client | `work/client_memo.md` | Not started |
-| Improvement beyond the brief | `work/improvement.md` | Not started |
+| Improvement beyond the brief | [work/improvement.md](work/improvement.md) | Built and checked: data-quality trend alerts |
 | Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed once; updated after each drill |
 | Incident post-mortems | `work/postmortems/` | Not started |
 
@@ -130,6 +130,7 @@ pipeline does not run the steps after it.
 | Single machine gives the same rows | `spark-submit --driver-memory 3g /home/jovyan/work/checks/single_machine_agreement.py history` | The DuckDB version of the events step wrote the same curated events, hourly counts and quarantine rows as the Spark pipeline ([result](work/results/checks/single_machine_agreement_history.txt)) |
 | History not rewritten by a change | `spark-submit --driver-memory 3g /home/jovyan/work/checks/history_untouched.py record history <file.json>` before the change, then `... compare history <file.json> <YYYY-MM> ...` naming the months reprocessed | Every other month keeps every data file it had, and `main`'s snapshot lineage since is listed; run for Phase 8 ([result](work/results/checks/history_untouched_history.txt)) |
 | Table maintenance is safe | `spark-submit --driver-memory 3g /home/jovyan/work/checks/maintenance_check.py history` | Applies the maintenance job, then checks every table's contents and the reconciliation log are unchanged, the correction tags read the same rows, each table keeps its last three runs, and nothing is left to compact ([run](work/results/spark/20261216T130335Z_maintenance_check_history/stdout.txt)) |
+| Quality alerts catch export faults | `spark-submit --driver-memory 3g /home/jovyan/work/checks/quality_trends_check.py history` | On the real history the alerts raise nothing new, and with no finding to explain them they find exactly F-02, F-03 and F-08; each of four faults planted in a copy of the daily counts raises exactly its expected alert ([result](work/results/checks/quality_trends_check_history.txt)) |
 | Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` | Each of 13 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged ([result](work/results/checks/stop_rule_check.txt)) |
 
 ### Maintaining the tables
@@ -147,6 +148,21 @@ needs. It expires snapshots older than each table's last three runs, keeping
 Finance's correction tags and any branch a failed run left. It removes orphan
 files older than 24 hours. No row changes; see
 [ADR-001](work/decisions/ADR-001-curated-table-layout.md) (Phase 9 revision).
+
+### Checking a month's data quality
+
+After a pipeline run has published:
+
+```bash
+spark-submit --driver-memory 3g /home/jovyan/work/ops/quality_trends.py history [YYYY-MM]
+```
+
+Read-only. It judges every full month, or the month given, against itself
+and the three months before it: thin days, repeated copies, a volume drop, and
+a change in order lines per event. It exits with code 3 if an alert is new,
+meaning no finding in [data_findings.md](work/data_findings.md) explains it
+([result on the history](work/results/checks/quality_trends_history.txt)). Why
+and how: [improvement.md](work/improvement.md).
 
 ### Recovering from a failed run
 
