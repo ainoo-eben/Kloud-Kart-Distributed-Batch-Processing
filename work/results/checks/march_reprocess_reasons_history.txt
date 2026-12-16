@@ -1,0 +1,9 @@
+order lines against Finance's applied corrections, after reprocessing 2026-03
+  lines_with_a_reason: 1,884
+  applied_corrections_found: 1,884
+  reason_without_correction: 0
+  correction_without_its_reason: 0
+  correction_without_its_amount: 0
+2026-03 files in order_lines (content 0 = data, 1 = position deletes):
+  content 0: 2 files, 235,735 rows
+  content 1: 1 files, 1,884 rows

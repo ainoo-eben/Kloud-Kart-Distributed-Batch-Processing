@@ -752,6 +752,21 @@ afterwards, on the same commit, and passed:
 That full rerun rewrote every month in the new layout. The history check
 above was taken before it.
 
+All 1,884 corrected lines are in 2026-03, the only month where a month run
+rewrites the lines and then applies Finance's corrections to them with
+merge-on-read. I reprocessed that month on its own
+([run](results/spark/20261216T115051Z_phase8_month_2026_03/summary.txt)):
+- **Time:** 162.0 s.
+- **Reconciliation:** it published with nothing unexplained.
+- **Count afterwards** ([output](results/checks/march_reprocess_reasons_history.txt)):
+  - 1,884 lines carry a reason, and all 1,884 are Finance's applied corrections;
+  - no line has a reason without a correction;
+  - no correction is missing its reason or its amount.
+- **Files the month now holds:**
+  - a data file with the month's lines;
+  - a data file with the 1,884 corrected lines;
+  - a delete file marking their old copies as replaced.
+
 ### The questions on the last 90 days, before and after
 
 [`measurement/ninety_day_queries.py`](measurement/ninety_day_queries.py) runs
