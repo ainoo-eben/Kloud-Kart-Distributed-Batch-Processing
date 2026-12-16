@@ -105,7 +105,7 @@ at today's volume and at twice it, and whether the targets held.
     including the promotion job's 8-task stages (tuning step 6).
   - [Stage 55, reading the raw clickstream](results/spark_ui/3_stage55_raw_scan_skew.png):
     309 tasks, median 0.4 s, longest 34 s; the longest each read one
-    old-platform file of about 5 million rows (ADR-005).
+    old-platform file of about 1.5 million rows and 30 MiB (ADR-005).
   - [Stage 47, counting the 108M event ids](results/spark_ui/4_stage47_event_id_count.png):
     67 even tasks of 1 to 3 s with no spill, after tuning step 8.
   - [Stage 57, writing the curated events](results/spark_ui/5_stage57_month_write.png):
@@ -213,11 +213,12 @@ month runs
 [1](results/spark/20261215T161334Z_step8_month_run1/summary.txt) (185.7 s),
 [2](results/spark/20261215T163508Z_step8_month_run2/summary.txt) (246.1 s),
 [3](results/spark/20261215T165832Z_step8_month_run3/summary.txt) (259.7 s).
-In every run the container's total memory reached the 6,144 MiB limit, but
-that total includes the file cache: an idle container holds about 100 MiB of
-process memory and 1,100 MiB of cache. These runs did not record process
-memory on its own, so they do not show how close Spark came to running out.
-No out-of-memory kill happened in any of them.
+In the runs up to tuning step 2 the container's total memory reached the
+6,144 MiB limit, but that total includes the file cache: an idle container
+holds about 100 MiB of process memory and 1,100 MiB of cache. Those runs did
+not record process memory on its own; from step 3 on, the harness records it
+(64 to 75% of the limit in step 8's runs). No measured run was killed for
+running out of memory.
 
 ### Pandas baseline: peak memory by scale
 
@@ -247,8 +248,8 @@ line.
 
 **Why.** The run at scale 0.02 shows two stages. For the first 21.3 s, while
 the script read the 9,198 clickstream files one by one, memory grew slowly,
-from 94 MiB at 3 s to 181 MiB. In the next 9 seconds it jumped to 1,218 MiB,
-and it peaked at 1,462 MiB. The script prints nothing between these stages, so
+from 94 MiB at 3 s to 181 MiB. In the next 9 seconds it jumped past
+1,200 MiB (1,272 MiB at 28.9 s), and it peaked at 1,462 MiB. The script prints nothing between these stages, so
 I matched them to the code by its order: after the read, it combines the
 per-file tables into one, converts the timestamps and joins the product
 catalogue, and each of those makes a full copy of the events. Three design choices in the script drive the memory use:
@@ -296,7 +297,8 @@ whose pipeline steps took 1,401 s in all:
 
 ## Before / after
 
-One change at a time, each measured with three runs of each scenario. Before
+One change at a time, each measured with three runs of each scenario (step 9,
+rejected, with one). Before
 is the median of the previous row's runs, after the median of the new runs;
 step times are medians of the three runs' stage reports.
 
@@ -308,7 +310,7 @@ events by `event_id`, so each moved the full rows between tasks: 9–10 GB,
 twice. Now a count by id finds the ids delivered more than once, only their
 rows (about 860K) are ranked, and both writes reuse the result. The rule is
 unchanged; the rerun check shows the same contents in every table
-([output](results/checks/rerun_check_history_2026_02.txt)).
+([output, commit `9b4cf62`](https://github.com/ainoo-eben/Kloud-Kart-Distributed-Batch-Processing/blob/9b4cf62/work/results/checks/rerun_check_history_2026_02.txt)).
 
 | Query / stage | Before | After | Change |
 |---|---|---|---|
@@ -348,7 +350,7 @@ row per order and hour first. Margins are still measured on every run
 | One month, median | 245.2 s | 213.0 s | −32.2 s (−13%) |
 | One month, worst | 264.2 s | 217.6 s | −46.6 s (−18%) |
 | Rules and margins of error (month) | 94.7 s | 57.6 s | −37.1 s (−39%) |
-| Spill in that step (month, disk) | 145–286 MiB | 0 | none left |
+| Spill in that step (month, disk) | 121–286 MiB | 0 | none left |
 
 ### Step 3: stop sorting rows within each month when writing
 
@@ -359,7 +361,7 @@ the whole month whether the rows are sorted or not: the sort let no reader
 skip anything, and it was the slowest part of every write. Rows are still
 written one month per task, unsorted. The rerun check shows the same
 contents in every table, and a month reprocess replaces only its month's
-files ([output](results/checks/rerun_check_history_2026_02.txt)). ADR-001
+files ([output, commit `a1e3b1f`](https://github.com/ainoo-eben/Kloud-Kart-Distributed-Batch-Processing/blob/a1e3b1f/work/results/checks/rerun_check_history_2026_02.txt)). ADR-001
 records the change.
 
 This is also the first file-layout experiment: sorted against unsorted
@@ -386,7 +388,7 @@ scans 21% more bytes, but the steps that read them took no measurably longer.
 The provided `spark-defaults.conf` gives Spark a 4 GB heap. In the 6 GB
 container that left too little room for the JVM's memory outside the heap,
 the Python driver and Jupyter: with process memory measured, a full rebuild
-reached 92% of the limit and a rerun check, which runs two pipelines in one
+reached 91% of the limit, a month run 92%, and a rerun check, which runs two pipelines in one
 Spark process, 97% before the kernel killed it (two of four rerun checks
 were killed). Every documented command now passes `--driver-memory 3g`, the
 pipeline refuses a larger heap, and `spark-defaults.conf` stays unmodified.
@@ -419,7 +421,7 @@ job stops before publishing unless the counts add up to the curated events
 they summarise (96,566,037), and the promotion job stops if the counts miss a
 month the events have. The promotion table's contents are unchanged, and the
 rerun check passed with the new table included
-([output](results/checks/rerun_check_history_2026_02.txt)). ADR-001 records
+([output, commit `7b1eba4`](https://github.com/ainoo-eben/Kloud-Kart-Distributed-Batch-Processing/blob/7b1eba4/work/results/checks/rerun_check_history_2026_02.txt)). ADR-001 records
 the table.
 
 | Query / stage | Before | After | Change |
@@ -579,7 +581,7 @@ quarantine writes, and twice in the reconciliation counts. Step 9 kept the
 checked raw rows on local disk for the run (Spark's `DISK_ONLY` cache, since
 they do not fit in the heap), so the raw files were read once
 (commit `5d69095`). The rerun check passed with it
-([output](results/checks/rerun_check_history_2026_02.txt)). It was measured
+([output, commit `6b7bfd8`](https://github.com/ainoo-eben/Kloud-Kart-Distributed-Batch-Processing/blob/6b7bfd8/work/results/checks/rerun_check_history_2026_02.txt)). It was measured
 with one full rebuild and one month run, then reverted (commit `b2e50ae`):
 
 | Query / stage | Step 8 | Step 9 | Change |
@@ -654,7 +656,8 @@ same limits: 4 CPUs and 6 GB, with DuckDB's own memory limit at 4 GB.
   for experiments; what Adwoa queries stays in Iceberg.
 - **Same result:** `work/checks/single_machine_agreement.py` compares its
   output with the curated Iceberg tables: row counts and a hash over every
-  column. Both volumes give the same rows
+  column for the events and hourly counts, and the count per reason for the
+  quarantine. Both volumes give the same rows
   ([today](results/checks/single_machine_agreement_history.txt),
   [twice today](results/checks/single_machine_agreement_scale_2_0.txt)).
 - **Twice today's volume:** the generator stops at scale 2.0, so twice is the
@@ -707,24 +710,26 @@ ADR-004 draws the conclusion for Nana's question.
 | Target | Measured | Held? |
 |---|---|---|
 | Full rebuild under 20 minutes (1,200 s) | 1,153.6 s, median of step 8's three runs; worst 1,515.4 s on a loaded computer | **Yes, at the median, by 4%.** The fastest medians were 905.7 s and 914.8 s (steps 3 and 4, 14 December); the same code ran slower on 15 December (Caveats). |
-| One month under 3 minutes (180 s) | 174.5 s, median of step 7's three runs, alternated with other runs on a quieter computer; 246.1 s in step 8's runs, on a loaded computer | **Yes on an idle computer, by 3%; no when other applications use it.** Step 8 does not change a month run's slow stages; the month runs of step 8 needed up to 52% more task time for the same work. |
+| One month under 3 minutes (180 s) | 174.5 s, median of step 7's three runs, alternated with other runs on a quieter computer; 246.1 s in step 8's runs, on a loaded computer | **Yes on a quieter computer, by 3%; no when other applications use it.** Step 8 does not change a month run's slow stages; the month runs of step 8 needed up to 52% more task time for the same work. |
 | A month reprocess touches no other month | The rerun check: 2026-02's files replaced, every other month's files kept | **Yes** ([output](results/checks/rerun_check_history_2026_02.txt)) |
 | At twice today's volume | Full rebuild 1,967.7 s, one run | **No**, on this machine with Spark |
 
 Both of today's targets hold, with little margin, on the lab machine when
-nothing else is running on it. At larger volumes Spark on this machine does
+little else is running on it. At larger volumes Spark on this machine does
 not hold the full-rebuild target; ADR-004 covers what that means.
 
 **Rechecked on the final code.** The code measured above changed twice
 afterwards: Phase 8 added the category to the events layout, and Phase 10
 added the column contract, which reads every export file's footer before the
-first row (about 1 to 5 s over the 9,255 history files). One full rebuild of
+first row (1.2 to 4.7 s over the 9,255 history files, timed on their own in
+the container). One full rebuild of
 the final code, on the maintained lake, took
 [961.0 s](results/spark/20261216T194626Z_phase10_full_rebuild/summary.txt)
 (commit `a08cdc4`): 20% under the limit, with every step published and nothing
 unexplained, process memory at most 76% of the limit and no kill. Its curated
-events step took 614 s. It is one run, so it shows the target still holds on
-the final code; it does not replace the medians above.
+events step took 614 s. It is one run on a quiet computer: it is consistent
+with the target holding on the final code, and it does not replace the
+medians above.
 
 ## Phase 8: the two requirement changes
 
@@ -871,42 +876,43 @@ revision).
   samples show the gap. It is kept as
   [evidence](results/spark/20261214T135017Z_baseline_full_rebuild/NOT_VALID.txt)
   and was replaced by three runs with sleep turned off on mains power.
-- **One run of the rerun check was killed for running out of memory.** On
-  14 December, testing tuning step 1, the kernel killed the Spark process
+- **Two runs of the rerun check were killed for running out of memory.**
+  On 14 December, with Spark's 4 GB heap, the kernel killed the Spark process
   during the check's month run, which follows a full rebuild in the same
-  Spark session; the container counted one out-of-memory kill. It published
-  nothing, and its branches were removed with the recovery runbook. The same
-  check then passed, and none of the measured runs was killed: the
-  container's count stayed at one. Spark's heap is 4 GB inside a 6 GB
-  container, so memory outside the heap has little room; tuning step 4
-  lowered the heap to 3 GB for this reason. The runs up to
+  Spark session: once testing tuning step 1, and once testing step 3
+  ([evidence](results/spark/20261214T212314Z_rerun_check_unsorted/NOT_VALID.txt)).
+  Neither published anything, and their branches were removed with the
+  recovery runbook. Two of the four rerun checks that day were killed (tuning
+  step 4); with a 4 GB heap inside a 6 GB container, memory outside the heap
+  had too little room, so step 4 lowered the heap to 3 GB. No measured
+  pipeline run was killed. The runs up to
   tuning step 2 sampled only the container's total memory, which includes the
   file cache, so they cannot show how close a run came to the limit; the
   harness now samples process memory and counts kills per run.
-- **Twelve runs of tuning step 5 are left out.** On 15 December the computer
+- **Nine runs of tuning step 5 are left out.** On 15 December the computer
   ran on battery from 06:54 to 07:38 UTC (Windows System log, Kernel-Power
   event 105), during the first three full rebuilds; three more full rebuilds
   and three month runs followed while the battery recharged, and the code
   that step 5 does not touch ran 10 to 30% slower in them than earlier that
-  morning. All twelve are kept with a `NOT_VALID.txt` explaining why, and the
+  morning. All nine are kept with a `NOT_VALID.txt` explaining why, and the
   step was measured again after a restart with the battery full. A 31-second
   switch to battery at 09:38 UTC, during the first of those full rebuilds
   (978.4 s, the fastest of the three), is the only power change in them.
 - **The computer was slower on 15 December than on 14 December**, in code
   that did not change (step 5). The cause is not established. One candidate
-  is the lake's growth: no old snapshot has been expired yet, so every full
-  rebuild has kept the previous files, and the events table's folder holds
-  58 GB in 1,292 data files for a 1.8 GB table. Table maintenance has since
-  brought the lake down to 2.5 GiB (Phase 9 below). The first full rebuild
-  timed on the maintained lake (961.0 s, above) ran its curated events step
-  in 614 s: close to 14 December's 584 to 587 s, and faster than all six runs
-  of 15 December. That fits the lake's growth as a cause, but the run came
+  is the lake's growth: until table maintenance (Phase 9) no old snapshot
+  had been expired, so every full rebuild kept the previous files, and on
+  15 December the events table's folder held 58 GB in 1,292 data files for a
+  1.7 GiB table. Maintenance brought the lake down to 2.5 GiB (Phase 9 above).
+  The first full rebuild timed on the maintained lake (961.0 s, above) ran its
+  curated events step in 614 s: close to 14 December's 584 to 588 s, and
+  faster than every full rebuild of 15 December. That fits the lake's growth as a cause, but the run came
   after hours of light load, so heat and other applications are not ruled
   out, and the cause is still not established. The slowdown continued through tuning
   step 6: in the six full rebuilds after the restart, run one after another
   with only three month runs between them, the
   curated events step, whose code did not change, took 629, 682, 759, 761,
-  807 and 888 s, against 584 to 587 s in the three runs of step 4 on
+  807 and 888 s, against 586 to 587 s in the three runs of step 4 on
   14 December. The lake grew during those runs too, but on 14 December
   three back-to-back rebuilds showed no such climb, so heat or the host's
   memory after hours of load is as likely a cause. By then the events folder
@@ -927,10 +933,14 @@ revision).
   runs, the same work needed 36 to 52% more task time than in the quieter
   runs, and Windows showed its processors 51 to 80% busy while Spark used
   half of them. These runs are kept and reported, because they happened.
-- **Run-to-run variation in the Spark pipeline.** The three full rebuilds range
-  from 1,386.8 s to 1,474.8 s (6%). An earlier full run on 13 December, timed by
+- **Run-to-run variation in the Spark pipeline.** The three untuned baseline
+  full rebuilds range from 1,386.8 s to 1,474.8 s (6%); later steps spread
+  more, up to 39% (step 7, 1,186.4 to 1,647.4 s), when other applications
+  used the host (above). An earlier full run on 13 December, timed by
   the job alone and outside the harness, took 1,284 s; its events steps were
   faster (627 s and 397 s). I report only harness runs.
+
+The remaining caveats concern the Pandas baseline.
 
 - **One run per scale.** An earlier round of the same five small scales, using
   an older summary format, agreed with these runs within 1% (for example

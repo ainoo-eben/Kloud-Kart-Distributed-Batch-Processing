@@ -24,14 +24,22 @@ What the measurements show:
 
 - DuckDB's output matched the curated Iceberg tables row for row at both
   measured volumes, so the two engines did the same work.
-- Neither engine ran short of memory: both peaked at 67 to 77% of the 6 GB
+- Neither engine ran short of memory: both peaked at 67 to 75% of the 6 GB
   limit at both volumes and spilled to disk instead of growing.
 - The generator stops at twice today's volume, so three times is a straight
   line through the two measured points. Both engines grew less than the data,
   because much of their time is spent per raw file and the number of files
   barely changes with volume.
 - The data is small for a cluster: about 2 GB of raw clickstream today, 3.8 GB
-  at twice the volume, and a curated events table of 1.8 GB.
+  at twice the volume, and a curated events table of 1.7 GiB.
+
+- (+) **Assumptions:**
+
+| Assumption | Verified? | How |
+|---|---|---|
+| DuckDB and Spark did the same work, so their times compare | Yes | Row counts and a hash over every column agree at both volumes ([today](../results/checks/single_machine_agreement_history.txt), [twice](../results/checks/single_machine_agreement_scale_2_0.txt)) |
+| Three times today's volume continues the line through the two measured volumes | No, projected | The generator stops at twice today's volume ([runtime report](../runtime_report.md#single-machine-against-spark-today-and-at-twice-the-volume)) |
+| The lab laptop is the machine the targets refer to | Yes | The brief sets the targets "on the lab machine", inside the provided containers |
 
 ## Decision
 
@@ -70,7 +78,7 @@ twice the volume, with the same results and no cluster.
 - **Why it is attractive:** the measured part runs about three times faster,
   and it would keep the full rebuild well inside 20 minutes at three times the
   volume.
-- **Why rejected for now:** the Spark pipeline already meets today's targets,
+- **Why rejected:** for now, the Spark pipeline already meets today's targets,
   reconciles every row and publishes through Iceberg branches, and it is what
   the incident runbook and the next module build on. The DuckDB version covers
   only the events part and writes plain Parquet; the order lines, Finance's
@@ -96,7 +104,8 @@ twice the volume, with the same results and no cluster.
   stays in place; a tested, measured path for growth (the DuckDB events step
   already produces identical rows).
 - **What this costs:** the full-rebuild target holds with little margin today
-  (4%), and only on an idle machine. Spark on this machine stops meeting it as
+  (4% at the median of three runs; one run of the final code took 961.0 s,
+  20% under), and only on a quiet machine. Spark on this machine stops meeting it as
   the volume grows: 1,967.7 s at twice today's volume.
 - **What it costs the client if I am wrong:** if the data grew much faster
   than three times, or the questions needed far more than this history, one
@@ -120,7 +129,7 @@ twice the volume, with the same results and no cluster.
   - **"At three times the volume one machine will not cope":** neither
     engine's memory grew with the volume, and the single-process engine's
     time grew by 14% when the data doubled.
-- (−) **Where it is weakest:** three times today is projected, not measured,
+- (+) **Where it is weakest:** three times today is projected, not measured,
   because the generator stops at twice; the DuckDB comparison covers the
   events part (76% of Spark's full rebuild), not the whole pipeline; and every
   measurement comes from one laptop whose speed varied by up to 52% with heat

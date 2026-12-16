@@ -33,22 +33,46 @@ Listed in the recommended reading order.
 
 | Deliverable | Location | Status |
 |---|---|---|
-| Data findings and row reconciliation | [work/data_findings.md](work/data_findings.md) | In progress |
+| Data findings and row reconciliation | [work/data_findings.md](work/data_findings.md) | Complete: ten findings ranked by risk, every raw row reconciled |
 | Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | [work/jobs/](work/jobs/) | Built: reference tables, curated events and order lines, the promotion table, and table maintenance |
 | Decision records (4 to 6) | [work/decisions/](work/decisions/) | Five written: table layout, duplicates and corrections, promotion baseline, no cluster needed, uneven work across tasks |
 | Measurement report | [work/runtime_report.md](work/runtime_report.md) | Measured: the Pandas baseline, nine Spark tuning steps, the file layouts, the single-machine alternative at today's volume and twice it, whether the targets held, the Phase 8 changes before and after, table maintenance, and a full rebuild of the final code |
 | Memo to the client | [work/client_memo.md](work/client_memo.md) | Written |
 | Improvement beyond the brief | [work/improvement.md](work/improvement.md) | Built and checked: data-quality trend alerts |
-| Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed once; updated after each drill |
-| Incident post-mortems | `work/postmortems/` | Not started |
+| Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed once (2026-12-13); to be updated after each drill |
+| Incident post-mortems | `work/postmortems/` | Waiting for the instructor's two drills, which have not happened yet |
+
+## Headline results and where they come from
+
+| Result | Value | Source |
+|---|---|---|
+| Every raw row accounted for | 107,923,388 raw events and 5,310,290 raw order lines; each curated or quarantined with a reason, 0 unexplained | [Reconciliation](work/data_findings.md#reconciliation) |
+| What the promotions did | All 74 lifted retail orders and revenue above comparable ordinary days, beyond the margin of error (±29.7% for revenue); flash sales a median 16.8 times the same hours' revenue, Black Fridays about 2.1 times | [Promotion summary](work/results/pipeline/promotion_summary_history.txt), [ADR-003](work/decisions/ADR-003-promotion-lift-baseline.md) |
+| What Finance's corrections changed | One sale (FS2603A): revenue −12.3%, retail revenue −10.2%; verdict unchanged | [F-06](work/data_findings.md#f-06-finances-discount-corrections-cover-one-flash-sale--severity-high) |
+| Full rebuild (target 1,200 s) | 1,153.6 s, median of three runs; 961.0 s for the final code | [Did the targets hold](work/runtime_report.md#did-the-targets-hold) |
+| One month (target 180 s) | 174.5 s, median of three runs on a quiet machine | [Did the targets hold](work/runtime_report.md#did-the-targets-hold) |
+| The analyst's Pandas script | In its 2 GB limit it survives 2.5% of the history and is killed for memory at 3% | [Measurement report](work/runtime_report.md) |
+| Cluster or not | Not needed today or at three times the volume; a single-process engine ran the heaviest part 2.8 to 4.5 times faster | [ADR-004](work/decisions/ADR-004-no-cluster-needed.md) |
+| Table maintenance | Lake 90.4 GiB → 2.5 GiB; every table's contents identical before and after | [Phase 9](work/runtime_report.md#phase-9-table-maintenance) |
+| Data-quality alerts | Four alerts on the two-year history, all explained by known export faults (F-02, F-03, F-08) | [Improvement](work/improvement.md) |
 
 ## Prerequisites
 
 - Docker Desktop, or Docker Engine with Compose v2.
-- About 8 GB of free RAM and 12 GB of free disk (the image is about 7 GB; the
-  full history is a few GB).
+- About 8 GB of free RAM.
+- About 30 GB of free disk, measured on 2026-12-16: the image 7.0 GB, the
+  generated data 6.8 GB (the history, the twice-the-volume copy and the dev
+  sample) and the lake 14.6 GB. Every run keeps its snapshots until table
+  maintenance expires them: before the first maintenance the lake had grown
+  to 90.4 GiB, so run maintenance after a series of runs.
 - The cohort name issued for this lab. It seeds the generated history, so the
   same cohort always produces the same data.
+
+Versions, all pinned by the image `quay.io/jupyter/pyspark-notebook:2026-07-13`
+in `docker-compose.yml`: Spark 4.1.2 (Scala 2.13), Java 21, Python 3.13 and
+Apache Iceberg 1.11.0 (`iceberg-spark-runtime-4.1_2.13-1.11.0.jar`). The
+single-machine experiment adds DuckDB 1.5.6 and the code style is checked with
+ruff 0.17.7, both installed only when needed (below).
 
 ## Setup
 
@@ -72,9 +96,17 @@ docker compose up -d
 docker compose ps    # iceberg-jar should show "exited (0)", spark "running"
 ```
 
-Generating the history, running the Pandas baseline and opening the Spark
-history server are described in
-[resources_readme.md](resources_readme.md).
+Generating the history and opening the Spark history server are described
+in [resources_readme.md](resources_readme.md). The Pandas baseline runs the
+analyst's script, unmodified, in the 2 GB container and records its memory
+(`<dataset>` is a folder under the data volume, `<scale>` the `--scale` it was
+generated with):
+
+```bash
+docker compose --profile baseline run --rm --entrypoint bash pandas \
+    /home/jovyan/work/measurement/measure_baseline.sh dev 0.02
+python work/measurement/build_baseline_index.py    # rebuilds the index of every baseline run
+```
 
 ## Running the pipeline
 
@@ -108,13 +140,19 @@ step after a stop:
 | Curated events, their hourly shopper counts and their quarantine rows | `build_events.py history [YYYY-MM]` | full or one month |
 | Curated order lines with Finance's corrections | `build_order_lines.py history [YYYY-MM]` | full or one month |
 | Promotion performance: each promotion against comparable ordinary days ([ADR-003](work/decisions/ADR-003-promotion-lift-baseline.md)) | `build_promotion_performance.py history` | always in full |
-| Once, after the Phase 8 change: Finance's reason on lines corrected before `correction_reason` existed ([ADR-002](work/decisions/ADR-002-duplicates-and-corrections.md)) | `add_correction_reasons.py history` | always in full; done for `history` on 16 December |
+| Once, after the Phase 8 change: Finance's reason on lines corrected before `correction_reason` existed ([ADR-002](work/decisions/ADR-002-duplicates-and-corrections.md)) | `add_correction_reasons.py history` | always in full; done for `history` on 16 December 2026 |
 
 The `history` dataset writes to the namespaces `lake.curated`, `lake.audit`
 and `lake.marts` (the promotion table, `lake.marts.promotion_performance`).
 Any other dataset writes to its own, prefixed with its name (`dev` writes to
 `lake.dev_curated`, `lake.dev_audit` and `lake.dev_marts`), so test runs never
 mix with the real history.
+
+**Expected output.** Each step prints its counts, then `published`. On the
+history a full rebuild reads 107,923,388 raw events and 5,310,290 raw order
+lines and curates 107,493,893 events and 5,089,479 order lines, with
+`unexplained: 0` on every source
+([the final code's run](work/results/spark/20261216T194626Z_phase10_full_rebuild/stdout.txt)).
 
 A run prints its counts and records them in `lake.audit.reconciliation`. If
 a stop rule fires or any row is unexplained, the step publishes nothing,
@@ -125,13 +163,17 @@ pipeline does not run the steps after it.
 
 | Check | Command (inside the `spark` container) | What it proves |
 |---|---|---|
-| Rerun and month isolation | `spark-submit --driver-memory 3g /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result](work/results/checks/rerun_check_history_2026_02.txt)) |
-| Agreement with the analyst | `spark-submit /home/jovyan/work/checks/analyst_comparison.py dev /home/jovyan/work/results/baseline/20261212T124115Z_scale_0_02/baseline_report.csv` | The analyst's rules, recomputed from the raw exports, reproduce her report exactly; correcting one finding at a time then reaches the promotion table exactly, so every difference is explained ([result](work/results/checks/analyst_comparison_dev.txt)) |
+| Rerun and month isolation | `spark-submit --driver-memory 3g /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result on the history](work/results/checks/rerun_check_history_2026_02.txt); [on `dev`, final code](work/results/checks/rerun_check_dev_2025_11.txt)) |
+| Agreement with the analyst | `spark-submit --driver-memory 3g /home/jovyan/work/checks/analyst_comparison.py dev /home/jovyan/work/results/baseline/20261212T124115Z_scale_0_02/baseline_report.csv` | The analyst's rules, recomputed from the raw exports, reproduce her report exactly; correcting one finding at a time then reaches the promotion table exactly, so every difference is explained ([result](work/results/checks/analyst_comparison_dev.txt)) |
 | Single machine gives the same rows | `spark-submit --driver-memory 3g /home/jovyan/work/checks/single_machine_agreement.py history` | The DuckDB version of the events step wrote the same curated events, hourly counts and quarantine rows as the Spark pipeline ([result](work/results/checks/single_machine_agreement_history.txt)) |
 | History not rewritten by a change | `spark-submit --driver-memory 3g /home/jovyan/work/checks/history_untouched.py record history <file.json>` before the change, then `... compare history <file.json> <YYYY-MM> ...` naming the months reprocessed | Every other month keeps every data file it had, and `main`'s snapshot lineage since is listed; run for Phase 8 ([result](work/results/checks/history_untouched_history.txt)) |
-| Table maintenance is safe | `spark-submit --driver-memory 3g /home/jovyan/work/checks/maintenance_check.py history` | Applies the maintenance job, then checks every table's contents and the reconciliation log are unchanged, the correction tags read the same rows, each table keeps its last three runs, and nothing is left to compact ([run](work/results/spark/20261216T130335Z_maintenance_check_history/stdout.txt)) |
+| Table maintenance is safe | `spark-submit --driver-memory 3g /home/jovyan/work/checks/maintenance_check.py history` | Applies the maintenance job, then checks every table's contents and the reconciliation log are unchanged, the correction tags read the same rows, each table keeps its last three runs, and nothing is left to compact ([run on the history](work/results/spark/20261216T130335Z_maintenance_check_history/stdout.txt); [on `dev`, final code](work/results/checks/maintenance_check_dev.txt)) |
 | Quality alerts catch export faults | `spark-submit --driver-memory 3g /home/jovyan/work/checks/quality_trends_check.py history` | On the real history the alerts raise nothing new, and with no finding to explain them they find exactly F-02, F-03 and F-08; each of four faults planted in a copy of the daily counts raises exactly its expected alert ([result](work/results/checks/quality_trends_check_history.txt)) |
-| Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` | Each of 16 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged. Three of them are drill 2's changed column in a new export (a renamed column, a changed type, a renamed CSV header), stopped by the column contract in `jobs/raw_sources.py`; a new export with an added column is handled: its step publishes and names the column it did not read ([result](work/results/checks/stop_rule_check.txt)) |
+| The environment works | `spark-submit --driver-memory 3g /home/jovyan/work/checks/smoke_test.py` | Spark, the Iceberg runtime and the `lake` catalog: a throwaway table written twice, read back at both snapshots, then dropped |
+| The catalog supports the publish steps | `spark-submit --driver-memory 3g /home/jovyan/work/checks/branch_publish_check.py` | On a throwaway table: branch writes leave `main` unchanged, tags read back, `fast_forward` publishes and refuses when `main` moved ([result](work/results/checks/branch_publish_check.txt)) |
+| Schemas read the files faithfully | `spark-submit --driver-memory 3g /home/jovyan/work/checks/schema_contract_check.py history` | Each explicit schema gives the same rows, null counts and time ranges as the files' own metadata ([result](work/results/checks/schema_contract_history.txt)) |
+| Events transform, writing nothing | `spark-submit --driver-memory 3g /home/jovyan/work/checks/events_dry_run.py history [YYYY-MM]` | Every raw event comes out curated or quarantined, totals match the profiling ([result](work/results/pipeline/events_dry_run_history.txt)) |
+| Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` (it builds its fixtures with `checks/stop_rule_fixtures.py`) | Each of 16 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged. Three of them are drill 2's changed column in a new export (a renamed column, a changed type, a renamed CSV header), stopped by the column contract in `jobs/raw_sources.py`; a new export with an added column is handled: its step publishes and names the column it did not read ([result](work/results/checks/stop_rule_check.txt)) |
 
 ### Maintaining the tables
 
@@ -182,9 +224,9 @@ these tools. Each prints what it would do unless given `--apply`.
 
 | Tool | Command (inside the `spark` container) | What it does |
 |---|---|---|
-| Lake status | `spark-submit /home/jovyan/work/ops/lake_status.py history` | Read-only: which run each table's `main` shows, any branch a failed run left behind, the latest runs, and a verdict (`OK` or `NOT FINISHED`) |
-| Clean up a failed run | `spark-submit /home/jovyan/work/ops/clean_up_run.py history <run id> [--apply]` | Drops the run's branches and deletes files it wrote that no table refers to |
-| Roll back | `spark-submit /home/jovyan/work/ops/roll_back.py history <run id> [--apply]` | Moves `main` of each table back to the snapshot that run published |
+| Lake status | `spark-submit --driver-memory 3g /home/jovyan/work/ops/lake_status.py history` | Read-only: which run each table's `main` shows, any branch a failed run left behind, the latest runs, and a verdict (`OK` or `NOT FINISHED`) |
+| Clean up a failed run | `spark-submit --driver-memory 3g /home/jovyan/work/ops/clean_up_run.py history <run id> [--apply]` | Drops the run's branches and deletes files it wrote that no table refers to |
+| Roll back | `spark-submit --driver-memory 3g /home/jovyan/work/ops/roll_back.py history <run id> [--apply]` | Moves `main` of each table back to the snapshot that run published |
 
 ### Measuring a run
 
@@ -217,6 +259,42 @@ Keep the computer from sleeping during a run: a pause counts as run time.
 Close other applications too: Spark's 4 cores share the host's processors,
 and other work on the host slowed some measured runs by up to 52%.
 
+## Assumptions
+
+Each is stated, and checked where it can be, where it is applied:
+
+- All timestamps are UTC, so one time axis serves every source
+  ([ADR-001](work/decisions/ADR-001-curated-table-layout.md)).
+- An order happened at its earliest purchase event, not its recorded time
+  (F-05 in [data_findings.md](work/data_findings.md)).
+- A comparable ordinary day lies within 14 days of the promotion, is measured
+  over the same clock hours and category, and overlaps no promotion window;
+  12 and 13 July 2025, when trading almost stopped (F-08), are left out
+  ([ADR-003](work/decisions/ADR-003-promotion-lift-baseline.md)).
+- Promotions are judged on retail customers; a customer whose median line is
+  more than 10 units is a large buyer, shown apart (F-09, ADR-003).
+- The verdict counts revenue of every status; the headline revenue is
+  delivered revenue, with pending revenue's outcome estimated and labelled
+  (F-04, ADR-003).
+- Discounts shoppers saw but the orders did not record are not applied; they
+  are shown as a sensitivity range ("Could not verify" in data_findings.md).
+- Three times today's volume is projected from today and twice today, the
+  generator's largest ([ADR-004](work/decisions/ADR-004-no-cluster-needed.md)).
+
+## Known limitations
+
+- The one-month target holds only when the laptop is otherwise quiet: 174.5 s
+  at the median, up to 259.7 s while other applications used the processors
+  ([measurement report](work/runtime_report.md#did-the-targets-hold)).
+- Three times today's volume is projected, not measured.
+- Profit cannot be computed: the data holds prices and discounts, not product
+  costs.
+- After table maintenance, a rollback reaches back only to each table's last
+  three runs ([runbook](work/runbooks/recovery.md)).
+- Events written before July 2026 keep the month-only layout until they are
+  reprocessed (ADR-001, Phase 8).
+- The post-mortems wait for the instructor's drills.
+
 ## Repository layout
 
 | Path | What it holds |
@@ -225,7 +303,17 @@ and other work on the host slowed some measured runs by up to 52%.
 | `generate_history.py` | The provided history generator, unmodified |
 | `analyst_promo_report.py` | The analyst's Pandas script, unmodified (the baseline) |
 | `resources_readme.md` | The provided resources README, unmodified |
-| `work/` | Everything I produce: code, decision records, reports and runbooks. It is mounted into the container at `/home/jovyan/work`. |
+| `work/` | Everything I produce. It is mounted into the container at `/home/jovyan/work`. |
+| `work/data_findings.md`, `runtime_report.md`, `client_memo.md`, `improvement.md` | The written deliverables |
+| `work/decisions/` | ADR-001 to ADR-005 |
+| `work/runbooks/` | `recovery.md` |
+| `work/jobs/` | Entry points: `run_pipeline.py`, `build_reference.py`, `build_events.py`, `build_order_lines.py`, `build_promotion_performance.py`, `maintain_tables.py`, `add_correction_reasons.py`. Modules they share: `pipeline_run.py` (run id, session, reconciliation record), `audit_branch.py` (branch, tag, publish), `lake_tables.py` (table definitions), `raw_sources.py` and `schemas.py` (reading the exports, the column contract), `cleaning.py`, `reference.py`, `events.py`, `order_lines.py`, `corrections.py`, `promotion_windows.py`, `promotion_performance.py` (the rules of each table) |
+| `work/checks/` | The checks in "Checking the pipeline" above |
+| `work/ops/` | `lake_status.py`, `clean_up_run.py`, `roll_back.py`, `quality_trends.py`, `promotion_summary.py` |
+| `work/measurement/` | `measure_spark.sh` and `measure_baseline.sh` (the harnesses), `stage_report.py`, `build_baseline_index.py`, `layout_experiments.py`, `ninety_day_queries.py`, `single_machine_events.py` |
+| `work/profiling/` | One script per question asked of the raw exports; each finding in data_findings.md links the script and its output |
+| `work/results/` | Every output the documents cite: `baseline/`, `spark/` (one folder per measured run), `checks/`, `pipeline/`, `profiling/`, `rehearsal/`, `spark_ui/` |
+| `work/ruff.toml` | The code style, checked with `ruff check work` and `ruff format --check work` |
 
 The generated exports and the Iceberg warehouse are not in this repository.
 They live in the Docker volumes `kk-data` and `kk-lake`, because a folder
@@ -240,6 +328,12 @@ and that slowness would distort every measurement.
 - **Voice:** first person ("I"), in every document.
 - **Commits:** Conventional Commits, `type(scope): summary`, one logical change
   per commit.
+- **Phases:** the work was done in phases, which the documents name: Phase 7
+  is measurement and tuning, Phase 8 the two requirement changes, Phase 9
+  table maintenance and the improvement, Phase 10 the incident drills.
+- **Code style:** `work/ruff.toml`; every file passes `ruff check` and
+  `ruff format --check`. To run them without installing anything on the host:
+  `docker compose exec spark bash -c 'pip install -q --target /tmp/ruff_pkg ruff==0.17.7 && cd /home/jovyan/work && /tmp/ruff_pkg/bin/ruff check . && /tmp/ruff_pkg/bin/ruff format --check .'`
 - **Raw exports:** read-only evidence. Nothing the generator wrote is ever
   modified, moved or deleted.
 - **Measurements:** taken only inside the provided containers with their

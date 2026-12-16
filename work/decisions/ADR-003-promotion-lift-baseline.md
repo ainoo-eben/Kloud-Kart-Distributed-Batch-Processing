@@ -93,8 +93,10 @@ published.
   same lift for placebo windows (each promotion's hours and category moved 5
   to 10 weeks to a time with no promotion) with the same code as the real
   lifts, and takes the 90% bound per measure. On the history it finds ±22.7%
-  for retail orders and ±29.7% for retail revenue from 799 windows, matching
-  the profiling above. A new export or a larger history gets its own margin.
+  for retail orders and ±29.7% for retail revenue from 799 windows. The
+  profiling above found ±22.8% from 786: it kept only windows where every
+  candidate definition had at least 2 comparison days, while the table needs
+  that only for the chosen one, so 13 more windows qualify. A new export or a larger history gets its own margin.
   With fewer than 50 placebo windows (a history of a few months) the margin
   is left empty and the verdict says it is not measurable.
 - **The days left out are found by rule, not by date:** any day with fewer
@@ -203,3 +205,8 @@ Placebo results for retail revenue of every status:
     definition was chosen on windows with no promotion, before looking at
     which one gives the biggest lifts, and every definition gives the same
     direction for every promotion.
+- (+) **Where it is weakest:** the verdict counts revenue of every status,
+  so a promotion whose orders are later cancelled or returned more than usual
+  still counts them (the return and cancellation rates sit beside it for that
+  reason); and the margin of error is measured on this history's own
+  ordinary windows, so it is only as representative as those two years.

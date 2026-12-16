@@ -27,9 +27,10 @@ I profiled every raw export of the full history and confirmed ten findings:
   exports.
 - **F-03:** three days of shopper events (10 to 12 February 2026) were delivered
   twice, which would double those days in any comparison with ordinary days.
-- **F-08:** the shop recorded no orders and no shopper events for 48 hours
-  during the platform move (12 and 13 July 2025). Counted as ordinary days,
-  those two empty days would make every promotion look better.
+- **F-08:** the shop recorded no orders for 48 hours and no shopper events
+  for 47 during the platform move (12 and 13 July 2025). Counted as ordinary
+  days, those two near-empty days would make the four promotions within 14
+  days of them look better.
 - **F-07:** customers are identified in different forms across sources: an
   anonymous shopper is empty on the old platform and `0` on the new one, and
   order exports switched from `123` to `C0000123`. Today's report does not use
@@ -61,7 +62,7 @@ curated tables, and F-04, F-08 and F-09 in the promotion table,
 | Order lines after removing duplicate copies | 5,089,479 | −220,811 | Earlier copies of lines re-exported on 5 January 2026 (F-02) |
 | Raw Finance correction rows | 1,891 | — | Every row in the correction list |
 | Corrections after removing repeated rows | 1,889 | −2 | Second copies of two lines listed twice with the same values (F-06) |
-| Corrections matched to an order line | 1,884 | −5 | Refunds whose order is in no export, to be quarantined (F-06) |
+| Corrections matched to an order line | 1,884 | −5 | Refunds whose order is in no export, recorded with the outcome "order not in exports" (F-06) |
 | Raw product catalogue | 1,200 | — | Every product; all 1,200 appear in both events and order lines |
 | Raw promotion calendar | 74 | — | Every promotion: 72 flash sales and two Black Fridays |
 
@@ -180,7 +181,8 @@ promotion; it changes only the ordinary days they are compared with.
   order exports and compared the copies column by column, with
   `work/profiling/duplicates.py`
   ([output](results/profiling/duplicates_history.txt)). The copies come only
-  from the exports of 2025-12-02 and 2026-01-05.
+  from the exports of 2025-12-02 and 2026-01-05. Months here are those of the
+  order time as exported, before the F-05 correction.
 - **Scale:** 220,811 order lines repeated (220,751 dated November 2025 and 60
   dated 1 December 2025), 4.2% of all 5,310,290 exported lines. They cover
   220,751 of the 220,838 order lines dated November 2025; the other 87 are in
@@ -210,8 +212,8 @@ promotion; it changes only the ordinary days they are compared with.
 
 - **What it is:** from its first event, at 23:16 UTC on 13 July 2025
   ([output](results/profiling/time_zones_history.txt)), the new storefront
-  records two of the same shopper actions under new names. A product page view is `page_view` before
-  and `view` after; a cart add is `cart_add` before and `add_to_cart` after.
+  records two of the same shopper actions under new names. A product page
+  view is `page_view` before and `view` after; a cart add is `cart_add` before and `add_to_cart` after.
   `search`, `wishlist` and `purchase` keep their names. The two-year history
   therefore mixes two vocabularies for the same actions.
 - **How I detected it:** first in the analyst's report. On the copy of the
@@ -221,7 +223,9 @@ promotion; it changes only the ordinary days they are compared with.
   ([report](results/baseline/20261212T124115Z_scale_0_02/baseline_report.csv)).
   I then confirmed it in the raw data of the full history by counting event
   types separately in each export layout with
-  `work/profiling/event_type_vocabulary.py`. The old-platform folders
+  `work/profiling/event_type_vocabulary.py`
+  ([output](results/profiling/event_type_vocabulary_history.txt)). The
+  old-platform folders
   (`year=/month=`) contain only `page_view` and `cart_add`; the new-platform
   folders (`ingest_date=`) contain only `view` and `add_to_cart`.
 - **Scale:** in the full history, 54,353,439 `view` events and 7,415,279
@@ -238,26 +242,32 @@ promotion; it changes only the ordinary days they are compared with.
   platform's names (`view`, `add_to_cart`), keeps the exported name in
   `source_event_type`, and stops with the platform and the name if any event
   type outside a platform's known list appears.
-- **Residual risk:** I have not yet compared the other columns of the two
-  platforms, which may differ in the same way. A future platform change could
-  introduce names that no mapping covers; the stop rule catches that.
+- **Residual risk:** the other columns of the two platforms differ too, and
+  are handled where they matter: prices are in pesewas on the new platform
+  (see "Looked wrong, is not wrong") and customer ids are written differently
+  (F-07). A future platform change could introduce names that no mapping
+  covers; the stop rule catches that, and the column contract stops a renamed
+  or retyped column.
 
 ### F-04: Late-month orders frozen as pending — Severity: High
 
 - **What it is:** each monthly order export records the status an order had on
   the day the export was taken. Orders placed in the last five days before an
-  export (the last five days of the month) had often not finished yet, so they were exported as `pending`. Only
-  November 2025 was exported again later (F-02); every other month's late
-  orders are still `pending` in the data, although they finished long ago.
+  export (the last five days of the month) had often not finished yet, so
+  they were exported as `pending`. Only November 2025 was exported again
+  later (F-02); every other month's late orders are still `pending` in the
+  data, although they finished long ago.
 - **How I detected it:** after removing duplicate copies, I measured the share
   of pending lines by the number of days between the order date and its export
   date, with `work/profiling/pending_status.py`
-  ([output](results/profiling/pending_status_history.txt)). Orders placed 2 to
-  6 days before their export are 69.6% to 70.0% pending; orders placed 7 days
+  ([output](results/profiling/pending_status_history.txt)). Days and months
+  are counted from the order time as exported, before the F-05 correction.
+  Orders placed 2 to 6 days before their export are 69.6% to 70.0% pending; orders placed 7 days
   or more before are never pending. The output also shows 1,040 lines dated
   1 day before their export (71.3% pending); these are app orders from the
-  last day of the month whose recorded time was shifted past midnight (F-05). November 2025, the only month exported
-  again a month later, has no pending lines.
+  last day of the month whose recorded time was shifted past midnight
+  (F-05). November 2025, the only month exported again a month later, has no
+  pending lines.
 - **Scale:** 554,092 order lines (10.9% of the 5,089,479 lines after removing
   duplicates), carrying 698,419,786.24 GHS (11.0% of the revenue of all lines,
   any status). Every month except November 2025 is affected.
@@ -269,7 +279,7 @@ promotion; it changes only the ordinary days they are compared with.
   understates them by whatever was delivered. The final outcome is not in the
   data, so neither choice can be checked.
 - **What I did about it:** I decided to report it rather than guess it. The
-  promotion figures will show delivered revenue as the headline and returned,
+  promotion figures show delivered revenue as the headline and returned,
   cancelled and pending revenue each in its own column, plus an estimate of
   how pending revenue ends, clearly labelled as an estimate. Headline revenue
   counts delivered lines only, the money Kloud Kart kept: across all
@@ -294,8 +304,8 @@ promotion; it changes only the ordinary days they are compared with.
 - **What it is:** customer 100001 buys like a wholesaler. Across the two
   years it placed 11,215 orders for 3,696,180 units, averaging about 110 units
   per line in every month, through all three channels. The
-  next largest customer bought 10,486 units. Ordinary shoppers buy 1 to 3
-  units on 97.1% of lines.
+  next largest customer bought 10,486 units. Lines of 1 to 3 units are 97.1%
+  of all lines, this account's included.
 - **How I detected it:** I measured order lines by quantity, customers by units
   bought, the largest lines, and each promotion's revenue from its largest
   line and from lines of more than 10 units, then compared this customer with
@@ -306,8 +316,8 @@ promotion; it changes only the ordinary days they are compared with.
   - It is a real, active account: 11,868 sessions, activity in all 24 months,
     growing over time with a December peak like other customers.
   - It shops like a buyer who reorders known products: 2.6 product views per
-    purchase against 10.6 for everyone else, exactly one cart add per
-    purchase, and 18 searches in two years.
+    purchase against 10.6 for everyone else, one cart add per purchase
+    (35,647 cart adds for 35,637 purchases), and 18 searches in two years.
   - It responds to promotions like everyone else. Promotion windows cover 192
     of the 17,520 hours in the history; inside them it orders 7.65 times as
     often per hour as outside, against 7.24 times for all other customers.
@@ -331,8 +341,9 @@ promotion; it changes only the ordinary days they are compared with.
   where one line is more than 10% of revenue are flagged: 15, as profiled. The
   pipeline finds large buyers by their quantities, not by account id: a
   customer whose median line is more than 10 units. On the history that is
-  this account alone (median 110 units; the next highest customer's is 7),
-  and a second wholesale buyer would be caught too.
+  this account alone (the run records "large buyers: 1",
+  [output](results/pipeline/build_promotion_performance_history.txt)), and a
+  second wholesale buyer would be caught too.
 - **Residual risk:** see "Could not verify": whether wholesale purchases
   should count when judging promotions.
 
@@ -356,11 +367,17 @@ promotion; it changes only the ordinary days they are compared with.
     (230.00 GHS in the second copies);
   - 5 refunds whose order is in no export (1,136.00 GHS).
 
-  Finance's amount equals the implied discount on all but 13 correction rows.
+  Finance's amount equals the implied discount on all but 13 of the 1,875
+  rows that can be compared; the 11 lines bought before the sale opened have
+  no implied discount, and the 5 refunds have no order line.
   116 corrected lines are cancelled, so correcting them changes no revenue.
 - **Effect on the client's number:** with the corrections applied, FS2603A's
   revenue (cancelled lines excluded) falls from 2,722,128.51 GHS to
-  2,386,176.44 GHS: 335,952.07 GHS, 12.3%. No other promotion changes.
+  2,386,176.44 GHS: 335,952.07 GHS, 12.3%. No other promotion changes. The
+  promotion table, which judges promotions on retail customers and every
+  status, shows the same sale's retail revenue falling 10.2%, from
+  1,855,985.42 GHS to 1,666,376.31 GHS over 1,872 lines
+  ([output](results/pipeline/promotion_summary_history.txt)).
   11 corrected lines (1,087.49 GHS) were bought at 17:59, just before the sale
   opened at 18:00. Their order time reads 19:00, shifted by F-05, which
   suggests Finance placed lines in the sale by the shifted order time.
@@ -384,7 +401,7 @@ promotion; it changes only the ordinary days they are compared with.
 
 - **What it is:** the new platform's events from 10, 11 and 12 February 2026
   were delivered twice. The first copies arrived as normal, in the arrival
-  folders of 10 to 15 February. Second copies of all of them arrived together
+  folders of 9 to 15 February. Second copies of all of them arrived together
   on 16 February 2026. Each repeated event appears exactly twice, and the two
   copies are identical in every exported column.
 - **How I detected it:** I counted rows per `event_id` on each platform and
@@ -460,7 +477,8 @@ promotion; it changes only the ordinary days they are compared with.
   as a number (`123`) up to the 2025-07-02 export and as text (`C0000123`)
   from the 2025-08-02 export.
 - **How I detected it:** the text form first appeared in the schema inventory
-  (`work/profiling/schema_inventory.py`). I then counted each form per
+  (`work/profiling/schema_inventory.py`,
+  [output](results/profiling/schema_inventory_history.txt)). I then counted each form per
   platform, event type and export variant, and compared every purchase
   event's customer with its order's customer, with
   `work/profiling/customer_ids.py`
@@ -501,7 +519,7 @@ promotion; it changes only the ordinary days they are compared with.
   carts still show the promotion price for 21 to 78 minutes (median 37), but
   no purchase is charged it.
 - **How I detected it:** profiling found 25% off Fashion showing from at least
-  17:50 for FS2603A's 18:00 start, and Finance's list holds 12 lines bought
+  17:50 for FS2603A's 18:00 start, and Finance's list holds 11 lines bought
   minutes before a promotion opened. I then compared every event's price with
   its promotion's price from two hours before each promotion to two hours
   after it, by minute, platform and device, and matched the retail lines
@@ -525,7 +543,7 @@ promotion; it changes only the ordinary days they are compared with.
   Kloud Kart advertised.
 - **What I did about it:** the table keeps the calendar's window, which is
   what the promotions promised and what the comparison days are matched on,
-  and this finding records what that leaves out. The 12 lines Finance listed
+  and this finding records what that leaves out. The 11 lines Finance listed
   as bought before a promotion opened are part of this effect.
 - **Residual risk:** see "Could not verify": whether the early start is
   intended.
@@ -562,8 +580,8 @@ promotion; it changes only the ordinary days they are compared with.
   code 100% of the time, these only 11.5%, so the likely cause is that the
   discount applies only when a code is entered while the storefront shows
   everyone the promotion price. What customers were charged is not in the
-  data, so I do not apply these discounts; the promotion figures will show
-  them as a sensitivity range, and the question goes to Finance
+  data, so I do not apply these discounts; the promotion table shows them
+  apart, as a sensitivity range, and the question goes to Finance
   ([output](results/profiling/corrections_check_history.txt)).
 - **Whether the largest buyer's purchases should count when judging
   promotions (F-09).** Customer 100001 buys like a wholesaler and is 35.3% of

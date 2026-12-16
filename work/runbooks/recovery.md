@@ -5,7 +5,7 @@ someone who has never read the code. It covers four tasks:
 
 1. [Find out whether the last run finished](#1-find-out-whether-the-last-run-finished)
 2. [Recover from a failed run](#2-recover-from-a-failed-run)
-3. [Re-run one month safely](#3-re-run-one-month-safely)
+3. [Rerun one month safely](#3-rerun-one-month-safely)
 4. [Roll the tables back to a known-good version](#4-roll-the-tables-back-to-a-known-good-version)
 
 It ends with a record of each time it was rehearsed or used, and what changed
@@ -24,8 +24,8 @@ in it as a result (section 5).
   run records its row counts, step by step, in `lake.audit.reconciliation`.
 - **Steps and their order.** A full rebuild runs reference tables
   (products, promotions), then events, then order lines (with Finance's
-  corrections). A one-month run runs events and order lines for that month
-  only. Each step publishes on its own, so a run killed in the order-lines
+  corrections), then the promotion table. A one-month run runs events and
+  order lines for that month only, then the promotion table in full. Each step publishes on its own, so a run killed in the order-lines
   step has already published its events; that is safe, because a rerun
   replaces the same rows with the same values.
 - **Exit codes.** `0`: published. `2`: a stop rule found data it was not
@@ -68,7 +68,7 @@ also matches: ignore that one.
 ## 1. Find out whether the last run finished
 
 ```bash
-spark-submit /home/jovyan/work/ops/lake_status.py history 2>/dev/null
+spark-submit --driver-memory 3g /home/jovyan/work/ops/lake_status.py history 2>/dev/null
 ```
 
 It prints three parts:
@@ -132,7 +132,7 @@ full. Keep this output for the incident record.
   changed column. The run's branch holds what it had written, for
   inspection. Record the message and escalate to the data engineer; a rerun
   will stop again in the same place.
-- **The message says an export "breaks the column contract"**: a file
+- **The message mentions "the column contract"**: a file
   arrived with a column missing, renamed, of another type, or a CSV with a
   different header. It names the column, how many files and the first one.
   The step stopped before writing any row, so readers still see the last
@@ -155,8 +155,8 @@ spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history
 spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history 2026-02
 ```
 
-Each step ends with `published`. A full rebuild takes about 20 minutes, one
-month about 2.
+Each step ends with `published`. A full rebuild takes 16 to 19 minutes on
+a quiet machine, one month about 3.
 
 ### 2.5 Check the recovery
 
@@ -169,8 +169,8 @@ every step published. The failed run's branch is still listed as
 First look, then clean:
 
 ```bash
-spark-submit /home/jovyan/work/ops/clean_up_run.py history <failed run id> 2>/dev/null
-spark-submit /home/jovyan/work/ops/clean_up_run.py history <failed run id> --apply 2>/dev/null
+spark-submit --driver-memory 3g /home/jovyan/work/ops/clean_up_run.py history <failed run id> 2>/dev/null
+spark-submit --driver-memory 3g /home/jovyan/work/ops/clean_up_run.py history <failed run id> --apply 2>/dev/null
 ```
 
 The first command lists the branches it would drop and the orphan files:
@@ -185,7 +185,7 @@ Iceberg's own `remove_orphan_files` procedure is not used here: it refuses
 to look at files less than 24 hours old, so it cannot clean up on the day of
 the failure.
 
-## 3. Re-run one month safely
+## 3. Rerun one month safely
 
 Use this when one month's source data has been corrected or re-delivered.
 
@@ -217,7 +217,7 @@ the previous version must be restored while the cause is found.
 2. See what the rollback would do:
 
    ```bash
-   spark-submit /home/jovyan/work/ops/roll_back.py history <good run id> 2>/dev/null
+   spark-submit --driver-memory 3g /home/jovyan/work/ops/roll_back.py history <good run id> 2>/dev/null
    ```
 
    It lists, for each table that run wrote, the snapshot `main` would move
@@ -229,7 +229,7 @@ the previous version must be restored while the cause is found.
 3. Roll back:
 
    ```bash
-   spark-submit /home/jovyan/work/ops/roll_back.py history <good run id> --apply 2>/dev/null
+   spark-submit --driver-memory 3g /home/jovyan/work/ops/roll_back.py history <good run id> --apply 2>/dev/null
    ```
 
 4. Run `lake_status.py`: each table now shows the good run.

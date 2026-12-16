@@ -1,7 +1,7 @@
 # ADR-002: Remove duplicate copies by proven rules and apply Finance's corrections on an audit branch
 
 - **Status:** Accepted
-- **Date:** 2026-12-13
+- **Date:** 2026-12-13; revised 2026-12-16 (Phase 8 revision below)
 - **Decision owner:** Ainoo Ebenezer (Data Engineer)
 
 ## Context
@@ -93,8 +93,10 @@ For order lines, in one run:
    fast-forwarding `main` to the audit branch.
 
 A one-month reprocess runs the same steps for that month's lines and the
-corrections that fall in it. Events follow steps 1, 2, 4 without
-corrections, and 5.
+corrections that fall in it, except the two tags: they stay on the full
+rebuild that made them, and the `exported_discount_ghs` column always holds
+the value before correction. Events follow steps 1, 2, 4 without
+corrections or tags, and 5.
 
 ### Why an audit branch
 
@@ -115,7 +117,7 @@ that hold corrected lines.
 
 ### Revised in Phase 8: every corrected line says why
 
-Landed on 16 December (details and proof in ADR-001's Phase 8 revision):
+Landed on 16 December 2026 (details and proof in ADR-001's Phase 8 revision):
 
 - `order_lines.correction_reason` holds Finance's reason on each applied
   line and is empty on every other line. The corrections `MERGE` sets it
@@ -207,3 +209,7 @@ Landed on 16 December (details and proof in ADR-001's Phase 8 revision):
   - **The auditor's question:** "what were the numbers before the
     correction?" is answered by the `before_corrections` tag for any query,
     and by `exported_discount_ghs` line by line.
+- (+) **Where it is weakest:** 13 of Finance's amounts differ from the
+  discount the promotion implies and are applied as listed, unexplained; and
+  the 11 lines bought just before FS2603A opened are corrected as Finance
+  listed them, flagged for Finance to confirm (F-06).
