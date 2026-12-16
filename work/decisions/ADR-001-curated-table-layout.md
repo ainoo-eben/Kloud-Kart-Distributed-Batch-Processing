@@ -37,7 +37,7 @@ layout.
 | New-platform events arrive at most 4 days after they happen; old-platform events at most one month folder late | Yes | Arrival lag counted at each event's first delivery ([output](../results/profiling/event_times_history.txt)) |
 | An event's `event_id` identifies it, and its copies carry the same time, so all copies fall in the same month | Yes | F-03: the copies are identical in every column ([output](../results/profiling/duplicates_history.txt)) |
 | Every order has a purchase event, so its true time is always known | Yes | 0 orders without one across the history ([output](../results/profiling/dark_days_history.txt)) |
-| Reading all order exports for a one-month reprocess fits the 3-minute target | No | 5,310,290 raw lines in total; measured in Phase 7 |
+| Reading all order exports for a one-month reprocess fits the 3-minute target | Yes, on an idle machine | A month run took 174.5 s at the median, its order-lines step 9.5 s ([runtime report](../runtime_report.md), tuning step 7) |
 | Month partitions with about 128 MiB files and zstd compression are a good layout | Yes | Phase 7's file-layout experiments: no alternative file size, compression or partitioning was faster ([runtime report](../runtime_report.md#file-layout-experiments)) |
 
 ## Decision
@@ -247,8 +247,9 @@ The layout above is kept.
 
 - (+) **Evidence / tests run:** profiling of the full history: arrival lags,
   time zones, duplicate copies, true order times and the skew profile
-  ([data findings](../data_findings.md)). Timings at 1× and 3× come in
-  Phase 7 and are recorded in the [runtime report](../runtime_report.md).
+  ([data findings](../data_findings.md)). Timings at today's volume and at
+  twice it, the generator's largest, are in the
+  [runtime report](../runtime_report.md).
 - (+) **Challenges it withstands:**
   - **3× growth:** partitions stay monthly and grow to about 260 MiB of raw
     input a month, still a few files each, so the layout needs no change.

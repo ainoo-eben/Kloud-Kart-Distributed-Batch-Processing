@@ -9,10 +9,10 @@ their limits unchanged:
 - One month reprocessed in under 3 minutes, without touching the other months.
 
 It also asks where and why the analyst's Pandas script fails, with its peak
-memory and the largest scale it survives. This version of the report covers
-that baseline, the Spark pipeline's untuned baseline and the first six tuning
-steps. The other tuning steps and the file-layout experiments have not been
-measured yet.
+memory and the largest scale it survives. This report covers that baseline,
+the Spark pipeline's untuned baseline, nine tuning steps (one rejected), the
+AQE comparison, the file-layout experiments, a single-machine alternative run
+at today's volume and at twice it, and whether the targets held.
 
 ## Method
 
@@ -90,6 +90,14 @@ measured yet.
   ```
 
   Each run writes one folder under `work/results/spark/`.
+- **Spark UI evidence:** every run's Spark event log is kept in the lake
+  volume (`/home/jovyan/lake/spark-events`), named by the application id in
+  the run's `summary.txt`. The history server opens it with every stage,
+  task, shuffle and spill figure (`docker compose --profile history up -d
+  spark-history`, then http://localhost:18080). Each run's `stages.txt` is
+  the same event log read by `work/measurement/stage_report.py`, matched to
+  the pipeline's steps; the stage, shuffle, spill and skew figures in this
+  report come from those files.
 
 ## Results
 
@@ -114,6 +122,9 @@ measured yet.
 | Spark one month (2026-02), after tuning step 7, commit `e53838a` (target 180 s) | 3 | 174.5 s | 216.8 s | 216.8 s | Yes at the median, 3% under; the worst run is 20% over |
 | Spark full rebuild, after tuning step 8, commit `c83e74e` (target 1,200 s) | 3 | 1,153.6 s | 1,515.4 s | 1,515.4 s | Yes at the median, 4% under; the worst run is 26% over |
 | Spark one month (2026-02), after tuning step 8, commit `c83e74e` (target 180 s) | 3 | 246.1 s | 259.7 s | 259.7 s | No: 37% over at the median, on a loaded computer (see step 8) |
+| Spark full rebuild at twice today's volume, step 8, commit `c83e74e` | 1 | 1,967.7 s | n/a (1 run) | n/a (1 run) | No: 64% over the 1,200 s target |
+| DuckDB, the events part of a full rebuild, today's volume, commit `e53838a` | 3 | 319.0 s | 377.4 s | 377.4 s | No target of its own; Spark's same part takes 878.3 s |
+| DuckDB, the events part of a full rebuild, twice today's volume, commit `c83e74e` | 3 | 364.6 s | 366.0 s | 366.0 s | No target of its own; Spark's same part takes 1,642.2 s |
 
 Evidence: full rebuild runs
 [1](results/spark/20261214T144332Z_baseline_full_rebuild_run1/summary.txt) (1,386.8 s),
@@ -613,6 +624,85 @@ scan metrics in the event log. The copies were dropped afterwards.
 
 The curated layout is kept. ADR-001 records the results.
 
+## Single machine against Spark, today and at twice the volume
+
+The brief asks whether Kloud Kart needs distributed processing at today's
+volume and at triple it, tested against a single-machine alternative that is
+actually run. I ran DuckDB 1.5.6, a single-process columnar engine, pinned and
+installed into the lake volume, inside the same `spark` container with the
+same limits: 4 CPUs and 6 GB, with DuckDB's own memory limit at 4 GB.
+
+- **What it runs:** `work/measurement/single_machine_events.py` does the
+  events part of a full rebuild, the part that takes 76% of Spark's full
+  rebuild (878.3 of 1,153.6 s at step 8): read both clickstream platforms,
+  apply the same rules as the Spark job (event types, price units, anonymous
+  shoppers, the catalogue join, the rejection reasons and the first-delivery
+  rule), write the curated events partitioned by month, the hourly shopper
+  counts and the quarantine, and reconcile. It writes plain Parquet, allowed
+  for experiments; what Adwoa queries stays in Iceberg.
+- **Same result:** `work/checks/single_machine_agreement.py` compares its
+  output with the curated Iceberg tables: row counts and a hash over every
+  column. Both volumes give the same rows
+  ([today](results/checks/single_machine_agreement_history.txt),
+  [twice today](results/checks/single_machine_agreement_scale_2_0.txt)).
+- **Twice today's volume:** the generator stops at scale 2.0, so twice is the
+  largest history it can produce (`--scale 2.0`, the same cohort): 216.0M raw
+  events in 9,253 files, against 107.9M in 9,229.
+- **Spark's comparable part** is the events job's four steps: curated events,
+  hourly counts, quarantine and reconciliation (medians of step 8's three
+  runs today; the one run at twice the volume).
+
+| Volume | Raw events | DuckDB, median of 3 | DuckDB peak process memory | Spark, events job | Spark, full rebuild | Spark peak process memory |
+|---|---|---|---|---|---|---|
+| Today (scale 1.0) | 107.9M | 319.0 s | 4,122–4,360 MiB (67–70%) | 878.3 s | 1,153.6 s | 4,574–4,666 MiB (74–75%) |
+| Twice today (scale 2.0) | 216.0M | 364.6 s | 4,214–4,249 MiB (68–69%) | 1,642.2 s | 1,967.7 s | 4,667 MiB (75%) |
+| Three times today (projected) | about 324M | about 410 s | about the same | about 2,410 s | about 2,780 s | about the same |
+
+Evidence: DuckDB today
+[1](results/spark/20261215T152735Z_duckdb_history_run1/summary.txt),
+[2](results/spark/20261215T153256Z_duckdb_history_run2/summary.txt),
+[3](results/spark/20261215T153915Z_duckdb_history_run3/summary.txt);
+DuckDB at twice
+[1](results/spark/20261215T174332Z_duckdb_scale_2_0_run1/summary.txt),
+[2](results/spark/20261215T174936Z_duckdb_scale_2_0_run2/summary.txt),
+[3](results/spark/20261215T175542Z_duckdb_scale_2_0_run3/summary.txt);
+Spark at twice
+[1](results/spark/20261215T171042Z_scale_2_0_full_rebuild/stages.txt).
+The three DuckDB summaries of today's volume say PUBLISHED: they were
+recorded before the harness learned to report a DuckDB run as FINISHED, as
+it publishes nothing.
+
+- **On the same hardware, one process is faster:** DuckDB did the events work
+  2.8 times faster than Spark today and 4.5 times faster at twice the volume,
+  with identical rows.
+- **Neither ran out of memory, and neither grew with the data.** Both engines
+  spill to disk instead: Spark's events step spilled 3,199 MiB in memory and
+  289 MiB to disk today, 16,970 and 1,145 MiB at twice the volume.
+- **Spark on this machine stops meeting the full-rebuild target as the
+  volume grows:** 1,967.7 s at twice today's volume, 64% over 1,200 s.
+- **Three times today is a projection,** not a measurement: the generator
+  cannot produce it. The row is a straight line through the two measured
+  volumes. Both engines grew less than the data did, because a large part of
+  their time is per raw file and the file count barely changes with scale.
+- **Not compared:** the order lines, Finance's corrections and the promotion
+  table, 24% of Spark's full rebuild, were not rebuilt in DuckDB, and a month
+  run was not measured at twice the volume.
+
+ADR-004 draws the conclusion for Nana's question.
+
+## Did the targets hold
+
+| Target | Measured | Held? |
+|---|---|---|
+| Full rebuild under 20 minutes (1,200 s) | 1,153.6 s, median of step 8's three runs; worst 1,515.4 s on a loaded computer | **Yes, at the median, by 4%.** The fastest medians were 905.7 s and 914.8 s (steps 3 and 4, 14 December); the same code ran slower on 15 December (Caveats). |
+| One month under 3 minutes (180 s) | 174.5 s, median of step 7's three runs, alternated with other runs on a quieter computer; 246.1 s in step 8's runs, on a loaded computer | **Yes on an idle computer, by 3%; no when other applications use it.** Step 8 does not change a month run's slow stages; the month runs of step 8 needed up to 52% more task time for the same work. |
+| A month reprocess touches no other month | The rerun check: 2026-02's files replaced, every other month's files kept | **Yes** ([output](results/checks/rerun_check_history_2026_02.txt)) |
+| At twice today's volume | Full rebuild 1,967.7 s, one run | **No**, on this machine with Spark |
+
+Both of today's targets hold, with little margin, on the lab machine when
+nothing else is running on it. At larger volumes Spark on this machine does
+not hold the full-rebuild target; ADR-004 covers what that means.
+
 ## Caveats
 
 - **A disrupted Spark run is left out.** The first full rebuild, on
@@ -654,9 +744,23 @@ The curated layout is kept. ADR-001 records the results.
   14 December. The lake grew during those runs too, but on 14 December
   three back-to-back rebuilds showed no such climb, so heat or the host's
   memory after hours of load is as likely a cause. By then the events folder
-  held 64 GB in 1,397 data files. Until the cause is found, totals measured
-  on different days or hours are not comparable; the per-step times of the
-  steps a change touches are the fair comparison.
+  held 64 GB in 1,397 data files. A full rebuild after 20 minutes' rest (run
+  at 12:15 UTC) did the same work as step 4's runs, with the same bytes read,
+  shuffled and spilled, but needed 39% more task time (3,159 against 2,273
+  task seconds in the events step), so each core was doing less per second.
+  The same 4-core benchmark loop in the container took 27.6 s, 31.3 s and
+  35.1 s within minutes of each other, whichever Windows power mode was set,
+  and that afternoon Windows showed other applications using the processors
+  during several runs (below). Totals measured on different days or hours are
+  therefore not comparable; the per-step times of the steps a change touches,
+  and runs alternated with each other, are the fair comparison.
+- **Other applications competed with Spark during several runs.** The host
+  has 4 physical cores with 8 threads, and Spark's 4 cores share them with
+  everything else running on Windows. In step 7's third full rebuild
+  (1,647.4 s), step 8's first full rebuild (1,515.4 s) and step 8's month
+  runs, the same work needed 36 to 52% more task time than in the quieter
+  runs, and Windows showed its processors 51 to 80% busy while Spark used
+  half of them. These runs are kept and reported, because they happened.
 - **Run-to-run variation in the Spark pipeline.** The three full rebuilds range
   from 1,386.8 s to 1,474.8 s (6%). An earlier full run on 13 December, timed by
   the job alone and outside the harness, took 1,284 s; its events steps were

@@ -35,8 +35,8 @@ Listed in the recommended reading order.
 |---|---|---|
 | Data findings and row reconciliation | [work/data_findings.md](work/data_findings.md) | In progress |
 | Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | [work/jobs/](work/jobs/) | In progress: reference tables, curated events and order lines, and the promotion table built |
-| Decision records (4 to 6) | [work/decisions/](work/decisions/) | In progress |
-| Measurement report | [work/runtime_report.md](work/runtime_report.md) | In progress |
+| Decision records (4 to 6) | [work/decisions/](work/decisions/) | Five written: table layout, duplicates and corrections, promotion baseline, no cluster needed, uneven work across tasks |
+| Measurement report | [work/runtime_report.md](work/runtime_report.md) | Measured: the Pandas baseline, nine Spark tuning steps, the file layouts, the single-machine alternative at today's volume and twice it, and whether the targets held |
 | Memo to the client | `work/client_memo.md` | Not started |
 | Improvement beyond the brief | `work/improvement.md` | Not started |
 | Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed once; updated after each drill |
@@ -126,6 +126,7 @@ pipeline does not run the steps after it.
 |---|---|---|
 | Rerun and month isolation | `spark-submit --driver-memory 3g /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result](work/results/checks/rerun_check_history_2026_02.txt)) |
 | Agreement with the analyst | `spark-submit /home/jovyan/work/checks/analyst_comparison.py dev /home/jovyan/work/results/baseline/20261212T124115Z_scale_0_02/baseline_report.csv` | The analyst's rules, recomputed from the raw exports, reproduce her report exactly; correcting one finding at a time then reaches the promotion table exactly, so every difference is explained ([result](work/results/checks/analyst_comparison_dev.txt)) |
+| Single machine gives the same rows | `spark-submit --driver-memory 3g /home/jovyan/work/checks/single_machine_agreement.py history` | The DuckDB version of the events step wrote the same curated events, hourly counts and quarantine rows as the Spark pipeline ([result](work/results/checks/single_machine_agreement_history.txt)) |
 | Stop rules | `python /home/jovyan/work/checks/stop_rule_check.py` | Each of 13 deliberate faults, injected into copies of `dev` data under `/tmp`, stops its step with exit code 2 and leaves `main` of every table it writes unchanged ([result](work/results/checks/stop_rule_check.txt)) |
 
 ### Recovering from a failed run
@@ -157,7 +158,17 @@ Each run writes a folder under `work/results/spark/`:
 - a report of each pipeline step's time, spill and data scanned, built from
   Spark's event log by `work/measurement/stage_report.py`.
 
+The same harness runs the other measurements:
+
+| Measurement | How |
+|---|---|
+| A Spark setting for one experiment, such as AQE off | `-e KK_SPARK_CONF="spark.sql.adaptive.enabled=false"`; recorded in the run's summary |
+| The file-layout experiments | `measure_spark.sh layout_experiments measurement/layout_experiments.py` |
+| The single-machine alternative (DuckDB) | install once: `pip install --target /home/jovyan/lake/tools/duckdb-1.5.6 duckdb==1.5.6`; then `-e KK_RUNNER=duckdb` and `measure_spark.sh duckdb_history measurement/single_machine_events.py history` |
+
 Keep the computer from sleeping during a run: a pause counts as run time.
+Close other applications too: Spark's 4 cores share the host's processors,
+and other work on the host slowed some measured runs by up to 52%.
 
 ## Repository layout
 
