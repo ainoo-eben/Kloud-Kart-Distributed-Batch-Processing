@@ -230,6 +230,69 @@ delete files that every reader must apply until maintenance rewrites them
 reads by month only, as before, and they change layout only if they are
 reprocessed.
 
+### Revised in Phase 9: table maintenance
+
+Every run leaves its snapshot and files behind, so by 16 December the history
+tables held 90.4 GiB on disk for about 1.8 GB of live data: 107 snapshots on
+the events table, 210 on the order lines. The reconciliation log, appended to
+by every run, held 4 MiB in 1,435 files. `jobs/maintain_tables.py` does
+three things on every table, and changes no rows:
+
+- **Compact only where it pays.** A partition is rewritten when it holds
+  delete files from a merge-on-read update, or more data files than its
+  size needs at the 128 MiB target. Rewriting a file that is already right
+  would only cost time. A partition still in an older partition layout is
+  left alone: it takes the current layout when it is next reprocessed (the
+  Phase 8 rule).
+- **Keep each table's last three runs.** Older snapshots are expired, and
+  the files only they referred to are deleted. A table can still be rolled
+  back to either of its two previous runs. Tags and branches are never
+  expired: Finance's `before_corrections` and `after_corrections` stay
+  readable, and so does any branch a failed run left for inspection. I
+  chose a count of runs over an age limit because the pipeline runs on
+  demand, not on a schedule. A 7-day limit would have freed nothing, since
+  every snapshot was less than four days old, and would keep dozens of
+  rebuilds after a busy week.
+- **Remove orphan files older than 24 hours.** Younger ones may belong to a
+  run that has only just failed; `ops/clean_up_run.py` removes those, scoped
+  to that run. On the history tables every orphan found was an old
+  `vN.metadata.json` that had dropped out of the table's metadata log; I
+  checked the full list before deleting.
+
+It prints its plan unless given `--apply`, and refuses to run while another
+Spark job runs: a pipeline run publishes by fast-forwarding `main`, which
+fails if maintenance has committed in the meantime.
+
+Measured on the history tables
+([runtime_report.md](../runtime_report.md#phase-9-table-maintenance)):
+from 90.4 GiB to 2.5 GiB on disk, in 221 s of maintenance. Compaction
+rewrote 19 events partitions of 2 or 3 files into one each, the
+reconciliation log's 1,435 files into one, the promotion table's 8 into
+one, and March's order lines with their delete file into one data file.
+`checks/maintenance_check.py` confirmed:
+- every table's contents are identical;
+- both correction tags read the same rows;
+- each table holds exactly its last three runs;
+- nothing is left to compact.
+
+Two things the check exposed were fixed:
+- **A delete file survived compaction.** A rewritten file keeps the sequence
+  number of the snapshot the rewrite started from. A delete file made by
+  that same snapshot therefore still counted as live, and every later
+  maintenance run would have rewritten March again. Compaction now gives
+  its files new sequence numbers. That is safe because nothing else writes
+  while maintenance runs.
+- **Compaction snapshots carry no run id.** Iceberg's rewrite procedure does
+  not copy it, so `ops/lake_status.py` reported "run None".
+  - `lake_status.py` now names the run whose data each table holds, and
+    notes when maintenance compacted it.
+  - `ops/roll_back.py` checks every table before moving any. It refuses a
+    run whose snapshots were expired on any table, rather than rolling back
+    only the others.
+
+The trade: a run more than three runs old can no longer be restored by a
+rollback, only rebuilt from the raw exports at its commit.
+
 ## Alternatives considered
 
 ### Alternative A: Partition by day

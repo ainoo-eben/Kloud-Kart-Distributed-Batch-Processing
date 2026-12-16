@@ -1,0 +1,104 @@
+event log: eventlog_v2_local-1797426219473
+application: 188.5 s from start to end; 287 stages; task time 568 s, so the 4 cores were busy 75% of the time
+
+=== per step (stages counted in the innermost step running when they started)
+step                                                         wall s  stages   task s  busy  input MiB  shuffle w MiB  shuffle r MiB  spill mem/disk MiB   GC s
+1. products maintained                                          3.7      14        2   15%          0              0              0                 0/0      0
+2. promotions maintained                                        2.5      14        1   15%          0              0              0                 0/0      0
+3. events maintained                                            3.4      14        3   24%          0              0              0                 0/0      0
+4. hourly_shopper_counts maintained                             2.2      14        1   13%          0              0              0                 0/0      0
+5. order_lines maintained                                       6.9      20        5   17%          0              0              0                 0/0      1
+6. finance_corrections maintained                               2.0      14        1   14%          0              0              0                 0/0      0
+7. quarantine maintained                                        1.7      14        1   14%          0              0              0                 0/0      0
+8. reconciliation maintained                                    2.3      14        2   23%          1              0              0                 0/0      0
+9. promotion_performance maintained                             1.5      14        1   14%          0              0              0                 0/0      0
+
+=== the 15 longest stages
+ stage step                                      wall s  tasks  median s   max s  skew  busy  input MiB  shuffle w MiB  shuffle r MiB  spill disk MiB
+    15 (no step)                                   66.7     93       2.5     8.2   3.3   98%          1              0              0               0
+   284 (no step)                                   61.6     93       2.4     5.8   2.4   99%          1              0              0               0
+    29 (no step)                                    4.2      8       2.0     2.5   1.2   98%          0              0              0               0
+   298 (no step)                                    4.0      8       2.0     2.2   1.1   97%          0              0              0               0
+   161 5. order_lines maintained                    2.0      1       2.0     2.0   1.0   25%          0              0              0               0
+   312 (no step)                                    1.5      2       1.3     1.5   1.1   43%          0              0              0               0
+     1 (no step)                                    1.4      1       1.3     1.3   1.0   24%          0              0              0               0
+   110 2. promotions maintained                     1.2    208       0.0     0.1  23.3   27%          0              0              0               0
+   131 3. events maintained                         1.2    214       0.0     0.1  19.7   41%          0              0              0               0
+    89 1. products maintained                       1.2    208       0.0     0.1  18.5   38%          0              0              0               0
+   242 8. reconciliation maintained                 1.1    211       0.0     0.1  11.4   38%          0              0              0               0
+   179 5. order_lines maintained                    0.9    211       0.0     0.1  17.0   30%          0              0              0               0
+    43 (no step)                                    0.8      2       0.6     0.8   1.2   41%          0              0              0               0
+   152 4. hourly_shopper_counts maintained          0.7    208       0.0     0.0  20.5   27%          0              0              0               0
+   263 9. promotion_performance maintained          0.7    209       0.0     0.0  20.5   29%          0              0              0               0
+
+=== data scanned, per step and table (Iceberg scan metrics; raw files: Spark's)
+step                                         table or source                                rows  files read  skipped   MiB read
+(no step)                                    lake.audit.quarantine                     1,300,612           6        0         38
+(no step)                                    lake.audit.quarantine.files                       9           0        0          0
+(no step)                                    lake.audit.quarantine.refs                        4           0        0          0
+(no step)                                    lake.audit.quarantine.snapshots                  12           0        0          0
+(no step)                                    lake.audit.reconciliation.files                   1           0        0          0
+(no step)                                    lake.audit.reconciliation.refs                    2           0        0          0
+(no step)                                    lake.audit.reconciliation.snapshots              22           0        0          0
+(no step)                                    lake.curated.events                     214,987,786         258        0      3,351
+(no step)                                    lake.curated.events.files                       387           0        0          0
+(no step)                                    lake.curated.events.refs                          4           0        0          0
+(no step)                                    lake.curated.events.snapshots                    44           0        0          0
+(no step)                                    lake.curated.finance_corrections              3,782           2        0          0
+(no step)                                    lake.curated.finance_corrections.fil              3           0        0          0
+(no step)                                    lake.curated.finance_corrections.ref              4           0        0          0
+(no step)                                    lake.curated.finance_corrections.sna              6           0        0          0
+(no step)                                    lake.curated.hourly_shopper_counts          174,760          52        0          2
+(no step)                                    lake.curated.hourly_shopper_counts.f             78           0        0          0
+(no step)                                    lake.curated.hourly_shopper_counts.r              4           0        0          0
+(no step)                                    lake.curated.hourly_shopper_counts.s              6           0        0          0
+(no step)                                    lake.curated.order_lines                 30,536,874         146        0        661
+(no step)                                    lake.curated.order_lines.files                   73           0        0          0
+(no step)                                    lake.curated.order_lines.refs                    10           0        0          0
+(no step)                                    lake.curated.order_lines.snapshots               18           0        0          0
+(no step)                                    lake.curated.products                         2,400           2        0          0
+(no step)                                    lake.curated.products.files                       3           0        0          0
+(no step)                                    lake.curated.products.refs                        4           0        0          0
+(no step)                                    lake.curated.products.snapshots                   6           0        0          0
+(no step)                                    lake.curated.promotions                         148           2        0          0
+(no step)                                    lake.curated.promotions.files                     3           0        0          0
+(no step)                                    lake.curated.promotions.refs                      4           0        0          0
+(no step)                                    lake.curated.promotions.snapshots                 6           0        0          0
+(no step)                                    lake.marts.promotion_performance                148           2        0          0
+(no step)                                    lake.marts.promotion_performance.fil              3           0        0          0
+(no step)                                    lake.marts.promotion_performance.ref              4           0        0          0
+(no step)                                    lake.marts.promotion_performance.sna              8           0        0          0
+1. products maintained                       lake.curated.products.all_manifests              12           0        0          0
+1. products maintained                       lake.curated.products.files                       1           0        0          0
+1. products maintained                       lake.curated.products.snapshots                   9           0        0          0
+2. promotions maintained                     lake.curated.promotions.all_manifest             12           0        0          0
+2. promotions maintained                     lake.curated.promotions.files                     1           0        0          0
+2. promotions maintained                     lake.curated.promotions.snapshots                 9           0        0          0
+3. events maintained                         lake.curated.events.all_manifests               516           0        0          0
+3. events maintained                         lake.curated.events.files                       129           0        0          0
+3. events maintained                         lake.curated.events.snapshots                    66           0        0          0
+4. hourly_shopper_counts maintained          lake.curated.hourly_shopper_counts.a             24           0        0          0
+4. hourly_shopper_counts maintained          lake.curated.hourly_shopper_counts.f             26           0        0          0
+4. hourly_shopper_counts maintained          lake.curated.hourly_shopper_counts.s              9           0        0          0
+5. order_lines maintained                    lake.curated.order_lines                    233,851           0        0          0
+5. order_lines maintained                    lake.curated.order_lines.all_manifes             90           0        0          0
+5. order_lines maintained                    lake.curated.order_lines.data_files              24           0        0          0
+5. order_lines maintained                    lake.curated.order_lines.delete_file              1           0        0          0
+5. order_lines maintained                    lake.curated.order_lines.entries                 27           0        0          0
+5. order_lines maintained                    lake.curated.order_lines.files                   25           0        0          0
+5. order_lines maintained                    lake.curated.order_lines.snapshots               27           0        0          0
+6. finance_corrections maintained            lake.curated.finance_corrections.all             12           0        0          0
+6. finance_corrections maintained            lake.curated.finance_corrections.fil              1           0        0          0
+6. finance_corrections maintained            lake.curated.finance_corrections.sna              9           0        0          0
+7. quarantine maintained                     lake.audit.quarantine.all_manifests              30           0        0          0
+7. quarantine maintained                     lake.audit.quarantine.files                       3           0        0          0
+7. quarantine maintained                     lake.audit.quarantine.snapshots                  18           0        0          0
+8. reconciliation maintained                 lake.audit.reconciliation.all_manife          1,276           0        0          0
+8. reconciliation maintained                 lake.audit.reconciliation.files                   1           0        0          0
+8. reconciliation maintained                 lake.audit.reconciliation.snapshots              33           0        0          0
+9. promotion_performance maintained          lake.marts.promotion_performance.all             16           0        0          0
+9. promotion_performance maintained          lake.marts.promotion_performance.fil              1           0        0          0
+9. promotion_performance maintained          lake.marts.promotion_performance.sna             12           0        0          0
+
+=== stages of 10 s or more whose slowest task took 3 times the median or longer: 1
+  stage 15 ((no step)): 66.7 s, 93 tasks, slowest 8.2 s against median 2.5 s (3.3x)

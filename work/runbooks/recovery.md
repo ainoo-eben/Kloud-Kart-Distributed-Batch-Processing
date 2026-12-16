@@ -40,6 +40,9 @@ in it as a result (section 5).
 - Never delete files in the warehouse by hand. Use the tools below; they
   only touch what no table refers to.
 - Never write to a table's `main` directly. Rerun the pipeline instead.
+- Do not run table maintenance (`jobs/maintain_tables.py`) until the
+  recovery is finished. It expires snapshots older than each table's last
+  three runs, which can remove the run you need to roll back to.
 
 ## How to run the commands
 
@@ -75,6 +78,9 @@ It prints three parts:
   publish. That line says either that the run committed on its branch, and
   when, or `no commit by this run`: the run was stopped before it wrote
   anything, and the branch still points at the snapshot it was made from.
+  `files compacted by table maintenance at ...` after a table means
+  maintenance rewrote its files after that run, without changing a row: the
+  data is still that run's.
 - **Latest runs:** the last five runs in the reconciliation log, with the
   command, the scope (`full` or a month) and which steps published.
 - **Verdict:** either `OK`, or one `NOT FINISHED` line per run that left
@@ -202,7 +208,11 @@ the previous version must be restored while the cause is found.
    ```
 
    It lists, for each table that run wrote, the snapshot `main` would move
-   back to. Tables the run did not write are left as they are.
+   back to. Tables the run did not write are left as they are. Table
+   maintenance keeps only each table's last three runs. If the run you chose
+   is older than that on any table, the command says so and rolls nothing
+   back. That run can then only be restored by rerunning the pipeline at its
+   commit.
 3. Roll back:
 
    ```bash
@@ -212,8 +222,9 @@ the previous version must be restored while the cause is found.
 4. Run `lake_status.py`: each table now shows the good run.
 
 Nothing is deleted. The bad run's snapshots stay in each table's history,
-so the rollback can be undone by rolling back to the later run. The next
-pipeline run starts from the rolled-back tables.
+so the rollback can be undone by rolling back to the later run, until table
+maintenance next runs. The next pipeline run starts from the rolled-back
+tables.
 
 ### Reading the order lines before and after Finance's corrections
 

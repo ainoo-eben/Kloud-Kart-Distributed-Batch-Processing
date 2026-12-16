@@ -1,0 +1,110 @@
+dataset history: state before
+
+=== maintain
+run 20261216T130338Z_5e1943: maintain_tables, dataset history, maintaining
+
+lake.curated.products: 5 MiB on disk
+  compaction: nothing to do
+  expiry: 3 snapshot(s), all from the last 3 runs: nothing to do
+  orphan files: none older than 24 hours
+  now 5 MiB on disk
+  products maintained: 4 s
+
+lake.curated.promotions: 5 MiB on disk
+  compaction: nothing to do
+  expiry: 3 snapshot(s), all from the last 3 runs: nothing to do
+  orphan files: none older than 24 hours
+  now 5 MiB on disk
+  promotions maintained: 2 s
+
+lake.curated.events: 2,258 MiB on disk
+  compaction: nothing to do
+  expiry: 22 snapshot(s), all from the last 3 runs: nothing to do
+  orphan files: 1 deleted
+    e.g. file:/home/jovyan/lake/warehouse/curated/events/metadata/v349.metadata.json
+  now 2,258 MiB on disk
+  events maintained: 3 s
+
+lake.curated.hourly_shopper_counts: 7 MiB on disk
+  compaction: nothing to do
+  expiry: 3 snapshot(s), all from the last 3 runs: nothing to do
+  orphan files: none older than 24 hours
+  now 7 MiB on disk
+  hourly_shopper_counts maintained: 2 s
+
+lake.curated.order_lines: 157 MiB on disk
+  compaction: rewrote [order_ts >= TIMESTAMP '2026-03-01' AND order_ts < TIMESTAMP '2026-04-01']: 1 delete file(s); 1 data files into 1, 1 delete file(s) removed
+  expiry: 9 snapshot(s), all from the last 3 runs: nothing to do
+  orphan files: none older than 24 hours
+  now 162 MiB on disk
+  order_lines maintained: 7 s
+
+lake.curated.finance_corrections: 11 MiB on disk
+  compaction: nothing to do
+  expiry: 3 snapshot(s), all from the last 3 runs: nothing to do
+  orphan files: none older than 24 hours
+  now 11 MiB on disk
+  finance_corrections maintained: 2 s
+
+lake.audit.quarantine: 73 MiB on disk
+  compaction: nothing to do
+  expiry: 6 snapshot(s), all from the last 3 runs: nothing to do
+  orphan files: none older than 24 hours
+  now 73 MiB on disk
+  quarantine maintained: 2 s
+
+lake.audit.reconciliation: 37 MiB on disk
+  compaction: nothing to do
+  expiry: 11 snapshot(s), all from the last 3 runs: nothing to do
+  orphan files: none older than 24 hours
+  now 37 MiB on disk
+  reconciliation maintained: 2 s
+
+lake.marts.promotion_performance: 14 MiB on disk
+  compaction: nothing to do
+  expiry: 4 snapshot(s), all from the last 3 runs: nothing to do
+  orphan files: none older than 24 hours
+  now 14 MiB on disk
+  promotion_performance maintained: 2 s
+
+=== checks
+  ok   products: same contents (1,200 rows in 1 groups)
+  ok   promotions: same contents (74 rows in 1 groups)
+  ok   events: same contents (107,493,893 rows in 26 groups)
+  ok   hourly_shopper_counts: same contents (87,380 rows in 26 groups)
+  ok   order_lines: same contents (5,089,479 rows in 24 groups)
+  ok   finance_corrections: same contents (1,891 rows in 1 groups)
+  ok   quarantine: same contents (650,306 rows in 3 groups)
+  ok   promotion_performance: same contents (74 rows in 1 groups)
+  ok   reconciliation: same rows (3,718)
+  ok   products: same tags and branches (main)
+  ok   promotions: same tags and branches (main)
+  ok   events: same tags and branches (main)
+  ok   hourly_shopper_counts: same tags and branches (main)
+  ok   order_lines: same tags and branches (after_corrections, before_corrections, main)
+  ok   finance_corrections: same tags and branches (main)
+  ok   quarantine: same tags and branches (main)
+  ok   reconciliation: same tags and branches (main)
+  ok   promotion_performance: same tags and branches (main)
+  ok   order_lines tag before_corrections: same rows and discount total (5089479, Decimal('113329123.69'))
+  ok   order_lines tag after_corrections: same rows and discount total (5089479, Decimal('113676706.20'))
+  ok   products: holds its last 3 runs and nothing older
+  ok   products: nothing left to compact
+  ok   promotions: holds its last 3 runs and nothing older
+  ok   promotions: nothing left to compact
+  ok   events: holds its last 3 runs and nothing older
+  ok   events: nothing left to compact
+  ok   hourly_shopper_counts: holds its last 3 runs and nothing older
+  ok   hourly_shopper_counts: nothing left to compact
+  ok   order_lines: holds its last 3 runs and nothing older
+  ok   order_lines: nothing left to compact
+  ok   finance_corrections: holds its last 3 runs and nothing older
+  ok   finance_corrections: nothing left to compact
+  ok   quarantine: holds its last 3 runs and nothing older
+  ok   quarantine: nothing left to compact
+  ok   reconciliation: holds its last 3 runs and nothing older
+  ok   reconciliation: nothing left to compact
+  ok   promotion_performance: holds its last 3 runs and nothing older
+  ok   promotion_performance: nothing left to compact
+
+all checks passed

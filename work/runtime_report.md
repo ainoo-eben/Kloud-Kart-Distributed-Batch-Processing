@@ -796,6 +796,63 @@ read, from Iceberg's scan metrics
 - Both summaries say `PUBLISHED`: the harness labels every Spark run that
   exits with code 0 that way, but these query runs write nothing.
 
+## Phase 9: table maintenance
+
+On 16 December `jobs/maintain_tables.py` ran on the history tables for the
+first time, inside `checks/maintenance_check.py`. The check records every
+table's contents, applies maintenance, then verifies (ADR-001, Phase 9
+revision).
+
+| Table | On disk before | Compacted | Snapshots expired, kept | Orphan files deleted | On disk after | Time |
+|---|---|---|---|---|---|---|
+| events | 84,490 MiB | 19 partitions of 2 or 3 files, into 1 each | 104, 22 | 348 | 2,258 MiB | 154 s |
+| order_lines | 6,029 MiB | March's 2 data files and delete file, into 1 data file | 204, 7 | 499 | 157 MiB | 12 s |
+| quarantine | 1,779 MiB | nothing to do | 205, 6 | 678 | 73 MiB | 6 s |
+| promotion_performance | 109 MiB | 8 files into 1 | 96, 4 | 303 | 14 MiB | 5 s |
+| reconciliation | 76 MiB | 1,435 files into 1 | 349, 11 | 262 | 37 MiB | 12 s |
+| finance_corrections | 35 MiB | nothing to do | 102, 3 | 317 | 11 MiB | 6 s |
+| hourly_shopper_counts | 30 MiB | nothing to do | 50, 3 | 109 | 7 MiB | 7 s |
+| products, promotions | 9 and 8 MiB | nothing to do | 48, 3 each | 101 each | 5 MiB each | 11 and 8 s |
+| **All** | **90.4 GiB** | | | | **2.5 GiB** | **221 s** |
+
+- **The check failed on that first run, on one point**
+  ([run](results/spark/20261216T125552Z_maintenance_check_history/summary.txt)):
+  the order lines still had something to compact.
+  - Every table's contents were identical, the tags read the same rows,
+    and each table held exactly its last three runs.
+  - Compaction had merged March's two data files into one with the right
+    233,851 rows, but kept the delete file.
+  - The cause: the new file took the sequence number of the snapshot the
+    rewrite started from, the same as the delete file's (210). Iceberg only
+    drops a delete file whose sequence number is lower than every live
+    data file's.
+  - It changed no rows, but every reader would still open the file, and
+    every later maintenance run would rewrite March again.
+- **Fixed and run again**
+  ([run](results/spark/20261216T130335Z_maintenance_check_history/summary.txt),
+  192.8 s, mostly the check's own content comparisons). Compaction now gives
+  its files new sequence numbers. The second run rewrote March into one
+  file, removed the delete file, found nothing else to do, and passed every
+  check.
+- **Peak process memory** was 57% of the container's limit, with no
+  out-of-memory kill.
+- **Orphan files:** every file removed as an orphan was an old
+  `vN.metadata.json` that had dropped out of its table's metadata log. Before
+  deleting anything I checked the full list: it held no data file, and
+  never the current metadata file or the catalog's `version-hint.text`.
+- **After maintenance:**
+  - `ops/lake_status.py` reports `OK`;
+  - a look-only rollback to the 2026-02 run lists every table it would move;
+  - a rollback to an older run, whose snapshots were expired, is refused,
+    with nothing rolled back.
+- **What remains:** events keep 2,258 MiB on disk for 1,676 MiB of live
+  data, the files of the last three runs' snapshots. Each full rebuild adds
+  about 1.6 GiB to the events table until the next maintenance.
+- **Small files return with every run.** Every run writes the small tables
+  in many small files again (the history's 1,435 reconciliation files grew
+  from about 13 per run). Maintenance compacts them; writing them in fewer
+  files would avoid the work, but was not changed.
+
 ## Caveats
 
 - **A disrupted Spark run is left out.** The first full rebuild, on
@@ -828,8 +885,9 @@ read, from Iceberg's scan metrics
   that did not change (step 5). The cause is not established. One candidate
   is the lake's growth: no old snapshot has been expired yet, so every full
   rebuild has kept the previous files, and the events table's folder holds
-  58 GB in 1,292 data files for a 1.8 GB table. The table-maintenance job
-  (snapshot expiry) will test it. The slowdown continued through tuning
+  58 GB in 1,292 data files for a 1.8 GB table. Table maintenance has since
+  brought the lake down to 2.5 GiB (Phase 9 below), but no full rebuild has
+  been timed on the maintained lake, so this candidate is still untested. The slowdown continued through tuning
   step 6: in the six full rebuilds after the restart, run one after another
   with only three month runs between them, the
   curated events step, whose code did not change, took 629, 682, 759, 761,

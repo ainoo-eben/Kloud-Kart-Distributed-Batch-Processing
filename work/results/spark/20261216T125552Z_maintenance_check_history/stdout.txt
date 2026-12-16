@@ -1,0 +1,154 @@
+dataset history: state before
+
+=== maintain
+run 20261216T125555Z_64c42f: maintain_tables, dataset history, maintaining
+
+lake.curated.products: 9 MiB on disk
+  compaction: nothing to do
+  expiry: 48 snapshot(s) expired, 3 kept; deleted 47 data, 0 delete and 93 manifest file(s)
+  orphan files: 101 deleted
+    e.g. file:/home/jovyan/lake/warehouse/curated/products/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/products/metadata/v32.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/products/metadata/v71.metadata.json
+  now 5 MiB on disk
+  products maintained: 11 s
+
+lake.curated.promotions: 8 MiB on disk
+  compaction: nothing to do
+  expiry: 48 snapshot(s) expired, 3 kept; deleted 47 data, 0 delete and 93 manifest file(s)
+  orphan files: 101 deleted
+    e.g. file:/home/jovyan/lake/warehouse/curated/promotions/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/promotions/metadata/v32.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/promotions/metadata/v71.metadata.json
+  now 5 MiB on disk
+  promotions maintained: 8 s
+
+lake.curated.events: 84,490 MiB on disk
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-04-01' AND event_ts < TIMESTAMP '2026-05-01' AND category = 'Phones and Accessories']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2025-10-01' AND event_ts < TIMESTAMP '2025-11-01' AND category = 'Phones and Accessories']: 3 data files where 1 would do; 3 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2025-07-01' AND event_ts < TIMESTAMP '2025-08-01' AND category = 'Fashion']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-09-01' AND event_ts < TIMESTAMP '2026-10-01' AND category = 'Fashion']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-05-01' AND event_ts < TIMESTAMP '2026-06-01' AND category = 'Fashion']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2025-12-01' AND event_ts < TIMESTAMP '2026-01-01' AND category = 'Phones and Accessories']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-05-01' AND event_ts < TIMESTAMP '2026-06-01' AND category = 'Groceries']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-04-01' AND event_ts < TIMESTAMP '2026-05-01' AND category = 'Appliances']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2025-07-01' AND event_ts < TIMESTAMP '2025-08-01' AND category = 'Groceries']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2025-11-01' AND event_ts < TIMESTAMP '2025-12-01' AND category = 'Phones and Accessories']: 3 data files where 1 would do; 3 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2025-12-01' AND event_ts < TIMESTAMP '2026-01-01' AND category = 'Fashion']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2025-10-01' AND event_ts < TIMESTAMP '2025-11-01' AND category = 'Groceries']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-01-01' AND event_ts < TIMESTAMP '2026-02-01' AND category = 'Fashion']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-01-01' AND event_ts < TIMESTAMP '2026-02-01' AND category = 'Groceries']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-09-01' AND event_ts < TIMESTAMP '2026-10-01' AND category = 'Appliances']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2025-07-01' AND event_ts < TIMESTAMP '2025-08-01' AND category = 'Phones and Accessories']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-07-01' AND event_ts < TIMESTAMP '2026-08-01' AND category = 'Fashion']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2025-09-01' AND event_ts < TIMESTAMP '2025-10-01' AND category = 'Fashion']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  compaction: rewrote [event_ts >= TIMESTAMP '2026-09-01' AND event_ts < TIMESTAMP '2026-10-01' AND category = 'Phones and Accessories']: 2 data files where 1 would do; 2 data files into 1, 0 delete file(s) removed
+  expiry: 104 snapshot(s) expired, 22 kept; deleted 2225 data, 0 delete and 228 manifest file(s)
+  orphan files: 348 deleted
+    e.g. file:/home/jovyan/lake/warehouse/curated/events/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/events/metadata/v32.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/events/metadata/v219.metadata.json
+  now 2,258 MiB on disk
+  events maintained: 154 s
+
+lake.curated.hourly_shopper_counts: 30 MiB on disk
+  compaction: nothing to do
+  expiry: 50 snapshot(s) expired, 3 kept; deleted 649 data, 0 delete and 106 manifest file(s)
+  orphan files: 109 deleted
+    e.g. file:/home/jovyan/lake/warehouse/curated/hourly_shopper_counts/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/hourly_shopper_counts/metadata/v32.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/hourly_shopper_counts/metadata/v71.metadata.json
+  now 7 MiB on disk
+  hourly_shopper_counts maintained: 7 s
+
+lake.curated.order_lines: 6,029 MiB on disk
+  compaction: rewrote [order_ts >= TIMESTAMP '2026-03-01' AND order_ts < TIMESTAMP '2026-04-01']: 1 delete file(s); 2 data files into 1, 0 delete file(s) removed
+  expiry: 204 snapshot(s) expired, 7 kept; deleted 1278 data, 1 delete and 370 manifest file(s)
+  orphan files: 499 deleted
+    e.g. file:/home/jovyan/lake/warehouse/curated/order_lines/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/order_lines/metadata/v32.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/order_lines/metadata/v382.metadata.json
+  now 157 MiB on disk
+  order_lines maintained: 12 s
+
+lake.curated.finance_corrections: 35 MiB on disk
+  compaction: nothing to do
+  expiry: 102 snapshot(s) expired, 3 kept; deleted 897 data, 0 delete and 201 manifest file(s)
+  orphan files: 317 deleted
+    e.g. file:/home/jovyan/lake/warehouse/curated/finance_corrections/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/finance_corrections/metadata/v32.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/finance_corrections/metadata/v219.metadata.json
+  now 11 MiB on disk
+  finance_corrections maintained: 6 s
+
+lake.audit.quarantine: 1,779 MiB on disk
+  compaction: nothing to do
+  expiry: 205 snapshot(s) expired, 6 kept; deleted 195 data, 0 delete and 294 manifest file(s)
+  orphan files: 678 deleted
+    e.g. file:/home/jovyan/lake/warehouse/audit/quarantine/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/audit/quarantine/metadata/v584.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/audit/quarantine/metadata/v624.metadata.json
+  now 73 MiB on disk
+  quarantine maintained: 6 s
+
+lake.audit.reconciliation: 76 MiB on disk
+  compaction: rewrote [TRUE]: 1435 data files where 1 would do; 1435 data files into 1, 0 delete file(s) removed
+  expiry: 349 snapshot(s) expired, 11 kept; deleted 0 data, 0 delete and 297 manifest file(s)
+  orphan files: 262 deleted
+    e.g. file:/home/jovyan/lake/warehouse/audit/reconciliation/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/audit/reconciliation/metadata/v32.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/audit/reconciliation/metadata/v219.metadata.json
+  now 37 MiB on disk
+  reconciliation maintained: 12 s
+
+lake.marts.promotion_performance: 109 MiB on disk
+  compaction: rewrote [TRUE]: 8 data files where 1 would do; 8 data files into 1, 0 delete file(s) removed
+  expiry: 96 snapshot(s) expired, 4 kept; deleted 3779 data, 0 delete and 189 manifest file(s)
+  orphan files: 303 deleted
+    e.g. file:/home/jovyan/lake/warehouse/marts/promotion_performance/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/marts/promotion_performance/metadata/v32.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/marts/promotion_performance/metadata/v219.metadata.json
+  now 14 MiB on disk
+  promotion_performance maintained: 5 s
+
+=== checks
+  ok   products: same contents (1,200 rows in 1 groups)
+  ok   promotions: same contents (74 rows in 1 groups)
+  ok   events: same contents (107,493,893 rows in 26 groups)
+  ok   hourly_shopper_counts: same contents (87,380 rows in 26 groups)
+  ok   order_lines: same contents (5,089,479 rows in 24 groups)
+  ok   finance_corrections: same contents (1,891 rows in 1 groups)
+  ok   quarantine: same contents (650,306 rows in 3 groups)
+  ok   promotion_performance: same contents (74 rows in 1 groups)
+  ok   reconciliation: same rows (3,718)
+  ok   products: same tags and branches (main)
+  ok   promotions: same tags and branches (main)
+  ok   events: same tags and branches (main)
+  ok   hourly_shopper_counts: same tags and branches (main)
+  ok   order_lines: same tags and branches (after_corrections, before_corrections, main)
+  ok   finance_corrections: same tags and branches (main)
+  ok   quarantine: same tags and branches (main)
+  ok   reconciliation: same tags and branches (main)
+  ok   promotion_performance: same tags and branches (main)
+  ok   order_lines tag before_corrections: same rows and discount total (5089479, Decimal('113329123.69'))
+  ok   order_lines tag after_corrections: same rows and discount total (5089479, Decimal('113676706.20'))
+  ok   products: holds its last 3 runs and nothing older
+  ok   products: nothing left to compact
+  ok   promotions: holds its last 3 runs and nothing older
+  ok   promotions: nothing left to compact
+  ok   events: holds its last 3 runs and nothing older
+  ok   events: nothing left to compact
+  ok   hourly_shopper_counts: holds its last 3 runs and nothing older
+  ok   hourly_shopper_counts: nothing left to compact
+  ok   order_lines: holds its last 3 runs and nothing older
+  FAIL order_lines: nothing left to compact
+  ok   finance_corrections: holds its last 3 runs and nothing older
+  ok   finance_corrections: nothing left to compact
+  ok   quarantine: holds its last 3 runs and nothing older
+  ok   quarantine: nothing left to compact
+  ok   reconciliation: holds its last 3 runs and nothing older
+  ok   reconciliation: nothing left to compact
+  ok   promotion_performance: holds its last 3 runs and nothing older
+  ok   promotion_performance: nothing left to compact
+
+1 check(s) FAILED
