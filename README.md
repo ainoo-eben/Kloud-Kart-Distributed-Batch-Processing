@@ -37,7 +37,7 @@ Listed in the recommended reading order.
 | Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | [work/jobs/](work/jobs/) | Built: reference tables, curated events and order lines, the promotion table, and table maintenance |
 | Decision records (4 to 6) | [work/decisions/](work/decisions/) | Five written: table layout, duplicates and corrections, promotion baseline, no cluster needed, uneven work across tasks |
 | Measurement report | [work/runtime_report.md](work/runtime_report.md) | Measured: the Pandas baseline, nine Spark tuning steps, the file layouts, the single-machine alternative at today's volume and twice it, whether the targets held, the Phase 8 changes before and after, table maintenance, and a full rebuild of the final code |
-| Memo to the client | `work/client_memo.md` | Not started |
+| Memo to the client | [work/client_memo.md](work/client_memo.md) | Written |
 | Improvement beyond the brief | [work/improvement.md](work/improvement.md) | Built and checked: data-quality trend alerts |
 | Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed once; updated after each drill |
 | Incident post-mortems | `work/postmortems/` | Not started |
@@ -163,6 +163,17 @@ a change in order lines per event. It exits with code 3 if an alert is new,
 meaning no finding in [data_findings.md](work/data_findings.md) explains it
 ([result on the history](work/results/checks/quality_trends_history.txt)). Why
 and how: [improvement.md](work/improvement.md).
+
+### Summarising the promotions
+
+```bash
+spark-submit --driver-memory 3g /home/jovyan/work/ops/promotion_summary.py history
+```
+
+Read-only. For flash sales and Black Fridays: each verdict, and the window's
+retail revenue as a multiple of its comparable ordinary days; then the
+promotions Finance's corrections changed. The memo's figures come from it
+([result](work/results/pipeline/promotion_summary_history.txt)).
 
 ### Recovering from a failed run
 

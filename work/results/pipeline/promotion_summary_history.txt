@@ -1,0 +1,23 @@
+=== lake.marts.promotion_performance: verdicts
++------------+-------------------------+-------------------------+----------+
+|kind        |retail_orders_verdict    |retail_revenue_verdict   |promotions|
++------------+-------------------------+-------------------------+----------+
+|Black Friday|higher than ordinary days|higher than ordinary days|2         |
+|flash sale  |higher than ordinary days|higher than ordinary days|72        |
++------------+-------------------------+-------------------------+----------+
+
+=== retail revenue in the window, as a multiple of comparable ordinary days
++------------+----------+---------------+-----------------+----------------+---------------+
+|kind        |promotions|median_multiple|smallest_multiple|largest_multiple|margin_of_error|
++------------+----------+---------------+-----------------+----------------+---------------+
+|Black Friday|2         |2.1            |2.1              |2.2             |0.297          |
+|flash sale  |72        |16.8           |4.7              |147.7           |0.297          |
++------------+----------+---------------+-----------------+----------------+---------------+
+
+=== promotions changed by Finance's corrections
++----------+-------------------+-------------------+--------------------------+-------------------------------------+------------------+--------------+-------------------------+
+|promo_code|promo_name         |starts_at          |lines_corrected_by_finance|retail_revenue_before_corrections_ghs|retail_revenue_ghs|multiple_after|retail_revenue_verdict   |
++----------+-------------------+-------------------+--------------------------+-------------------------------------+------------------+--------------+-------------------------+
+|FS2603A   |Flash sale: Fashion|2026-03-17 18:00:00|1872                      |1855985.42                           |1666376.31        |21.1          |higher than ordinary days|
++----------+-------------------+-------------------+--------------------------+-------------------------------------+------------------+--------------+-------------------------+
+
