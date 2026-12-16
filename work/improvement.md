@@ -11,11 +11,12 @@ move.
 This history holds three such faults. I found each one by hand while profiling
 in Phase 2:
 
-- **F-08:** no trading on 12 and 13 July 2025. Counted as ordinary days, those
-  two days would have lowered the baseline that every July promotion is
-  compared with.
-- **F-02:** November 2025's order lines were exported twice, 220,809 rows. Left
-  in, they would have doubled the revenue of November's three flash sales.
+- **F-08:** almost no trading on 12 and 13 July 2025. Counted as ordinary
+  days, those two days would have lowered the baseline of the four promotions
+  within 14 days of them.
+- **F-02:** November 2025's order lines were exported twice, 220,811 lines.
+  Left in, they would have doubled the revenue of every November promotion,
+  Black Friday 2025 included.
 - **F-03:** 429,495 events from 10 to 12 February 2026 were delivered twice.
   This doubled those days' views and cart adds.
 
@@ -36,12 +37,12 @@ spark-submit --driver-memory 3g /home/jovyan/work/ops/quality_trends.py history 
 It judges each full month against itself and against the three months before
 it, with four rules:
 
-| Rule | Fires when | The fault it stands for | Margin on this history |
+| Rule | Fires when | The fault it stands for | Margin on this history ([output](results/checks/quality_trends_history.txt)) |
 |---|---|---|---|
-| Thin day | a day has under 25% of the month's median day of events or order lines | an export day missing or cut short | the smallest ordinary day of events is 57% of its month's median (December 2025, whose median the flash sales raise); F-08's days are under 0.3% |
-| Repeated copies | over 1% of a month's events or order lines are quarantined as repeated copies | an export delivered twice | ordinary months have none or a handful; F-02 is 50.0%, F-03 8.9% |
-| Volume drop | a month's median day is below 70% of the median of the three months before | a source shrinking | no month's median day fell below the three before it; drops only, because December's rise is real |
-| Orders per event | order lines per 1,000 events move more than 20% from the three months before | one source missing, or doubled under new ids, against the other | every month is between 47.1 and 47.4 |
+| Thin day | a day has under 25% of the month's median day of events or order lines | an export day missing or cut short | the smallest day in a month without an alert is 57% of its month's median (order lines, December 2024); F-08's days are under 0.3% |
+| Repeated copies | over 1% of a month's events or order lines are quarantined as repeated copies | an export delivered twice | every other month is at most 0.001% (2 rows); F-02 is 50.0%, F-03 8.9% |
+| Volume drop | a month's median day is below 70% of the median of the three months before | a source shrinking | no month's median day fell below the median of the three before it (the lowest is 100%); drops only, because December's rise is real |
+| Orders per event | order lines per 1,000 events move more than 20% from the three months before | one source missing, or doubled under new ids, against the other | every month is between 47.0 and 47.5 |
 
 An alert that a finding already explains is printed with the finding's id. The
 known ones are listed in the command, so an alert is cleared only by writing
@@ -78,19 +79,21 @@ passes all nine of its tests:
   quiet; February's F-03 is raised but already explained, so nothing new.
 
 **Adwoa** no longer has to profile every month to trust it. The command reads
-only daily counts, so it takes about 20 seconds on the full history, against
-the hours Phase 2 took. The `dev` dataset, about 50 times smaller, raises the same
-four alerts, so the thresholds do not depend on how much data there is.
+only daily counts, so it takes 17.9 seconds on the full history, Spark's
+start-up included, against the hours Phase 2 took. The `dev` dataset, about 50
+times smaller, raises the same four alerts
+([output](results/checks/quality_trends_dev.txt)), so the thresholds do not
+depend on how much data there is.
 
 **Nana** sets the budget from months that have passed this check. When one
 has not, the problem is caught before it reaches her as an implausible lift.
 
 ## What it cost
 
-- **Code:** about 190 lines for the command and 115 for its check. There are
+- **Code:** about 300 lines for the command and 130 for its check. There are
   no new tables, no change to the pipeline, and nothing to maintain beyond the
   list of explained alerts.
-- **Time to run:** about 20 seconds on the full history. The pipeline does not
+- **Time to run:** 17.9 seconds on the full history (14.0 on `dev`). The pipeline does not
   call it, so the measured rebuild and month times are unchanged.
 - **Limits:** it counts rows, so it does not see:
   - faults inside a row: a renamed event type (F-01) or shifted order times

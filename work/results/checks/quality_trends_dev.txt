@@ -1,0 +1,12 @@
+months judged: 24 (2024-10 to 2026-09)
+  2025-07 | thin day | events: 12 Jul (0), 13 Jul (0) against a median day of 2,601  [explained by F-08]
+  2025-07 | thin day | order lines: 12 Jul (0), 13 Jul (0) against a median day of 116  [explained by F-08]
+  2025-11 | repeated copies | order lines: 4,296 rows quarantined as copies, 50.0% of the month  [explained by F-02]
+  2026-02 | repeated copies | events: 8,242 rows quarantined as copies, 8.5% of the month  [explained by F-03]
+alerts: 4, explained: 4, new: 0
+closest to each threshold, among months without that alert:
+  thin day: smallest day 48% of its month's median (2024-12, order lines); alert under 25%
+  repeated copies: largest share 0.000% (2024-10, events, 0 rows); alert over 1%
+  volume drop: lowest median day 93% of the 3 months before (2026-03, order lines); alert under 70%
+  orders per event: 44.4 to 48.9 order lines per 1,000 events
+exit code 0, 14.0 s wall clock including Spark start-up, run 2026-12-16T21:55Z, commit b4689a6-dirty
