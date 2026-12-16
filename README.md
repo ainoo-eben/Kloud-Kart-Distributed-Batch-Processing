@@ -217,6 +217,15 @@ retail revenue as a multiple of its comparable ordinary days; then the
 promotions Finance's corrections changed. The memo's figures come from it
 ([result](work/results/pipeline/promotion_summary_history.txt)).
 
+```bash
+spark-submit --driver-memory 3g /home/jovyan/work/ops/correction_time_travel.py history
+```
+
+Read-only. Reads the order lines by time travel at the `before_corrections`
+and `after_corrections` tags: the whole table and each promotion's revenue at
+both, and the lines whose discount differs between them
+([result](work/results/pipeline/correction_time_travel_history.txt)).
+
 ### Recovering from a failed run
 
 The [recovery runbook](work/runbooks/recovery.md) says when and how to use
@@ -309,7 +318,7 @@ Each is stated, and checked where it can be, where it is applied:
 | `work/runbooks/` | `recovery.md` |
 | `work/jobs/` | Entry points: `run_pipeline.py`, `build_reference.py`, `build_events.py`, `build_order_lines.py`, `build_promotion_performance.py`, `maintain_tables.py`, `add_correction_reasons.py`. Modules they share: `pipeline_run.py` (run id, session, reconciliation record), `audit_branch.py` (branch, tag, publish), `lake_tables.py` (table definitions), `raw_sources.py` and `schemas.py` (reading the exports, the column contract), `cleaning.py`, `reference.py`, `events.py`, `order_lines.py`, `corrections.py`, `promotion_windows.py`, `promotion_performance.py` (the rules of each table) |
 | `work/checks/` | The checks in "Checking the pipeline" above |
-| `work/ops/` | `lake_status.py`, `clean_up_run.py`, `roll_back.py`, `quality_trends.py`, `promotion_summary.py` |
+| `work/ops/` | `lake_status.py`, `clean_up_run.py`, `roll_back.py`, `quality_trends.py`, `promotion_summary.py`, `correction_time_travel.py` |
 | `work/measurement/` | `measure_spark.sh` and `measure_baseline.sh` (the harnesses), `stage_report.py`, `build_baseline_index.py`, `layout_experiments.py`, `ninety_day_queries.py`, `single_machine_events.py` |
 | `work/profiling/` | One script per question asked of the raw exports; each finding in data_findings.md links the script and its output |
 | `work/results/` | Every output the documents cite: `baseline/`, `spark/` (one folder per measured run), `checks/`, `pipeline/`, `profiling/`, `rehearsal/`, `spark_ui/` |

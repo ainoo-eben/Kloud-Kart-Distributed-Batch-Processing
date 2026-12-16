@@ -208,7 +208,10 @@ Landed on 16 December 2026 (details and proof in ADR-001's Phase 8 revision):
     the quarantine grows.
   - **The auditor's question:** "what were the numbers before the
     correction?" is answered by the `before_corrections` tag for any query,
-    and by `exported_discount_ghs` line by line.
+    and by `exported_discount_ghs` line by line. Shown on the history: read at
+    the two tags, FS2603A's revenue falls 12.4% and exactly the 1,884
+    corrected lines differ ([script](../ops/correction_time_travel.py),
+    [output](../results/pipeline/correction_time_travel_history.txt)).
 - (+) **Where it is weakest:** 13 of Finance's amounts differ from the
   discount the promotion implies and are applied as listed, unexplained; and
   the 11 lines bought just before FS2603A opened are corrected as Finance

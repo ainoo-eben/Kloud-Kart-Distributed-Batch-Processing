@@ -383,7 +383,15 @@ promotion; it changes only the ordinary days they are compared with.
   suggests Finance placed lines in the sale by the shifted order time.
 - **What I did about it:** the pipeline applies each correction once, keeps
   the exported value in `exported_discount_ghs`, and tags the table before
-  and after the corrections so both numbers can be shown. Every list row is
+  and after the corrections so both numbers can be shown. Read by time travel
+  from the two tags, FS2603A falls from 2,718,454.13 GHS to 2,382,535.56 GHS
+  (12.4%), and exactly the 1,884 corrected lines differ between them
+  ([script](ops/correction_time_travel.py),
+  [output](results/pipeline/correction_time_travel_history.txt)). The figures
+  above differ by 7 lines, all timing: the pipeline times a line by its
+  order's first purchase (F-05), so 6 lines (3,808.37 GHS) bought in the
+  window in orders begun before it fall outside, and 1 line (133.99 GHS) the
+  other way. Every list row is
   recorded with its outcome, including the 5 refunds as "order not in
   exports". Lines bought before the sale are applied as Finance listed them
   and flagged for Finance to confirm. The pipeline times a line by its

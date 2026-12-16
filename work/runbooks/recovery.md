@@ -250,6 +250,8 @@ spark-sql -e "SELECT sum(discount_ghs) FROM lake.curated.order_lines VERSION AS 
 ```
 
 The exported discount is also kept on every line, in `exported_discount_ghs`.
+For the full comparison (each promotion's revenue at both tags, and the lines
+that differ), run `ops/correction_time_travel.py history`.
 
 ## 5. Rehearsals and uses of this runbook
 
