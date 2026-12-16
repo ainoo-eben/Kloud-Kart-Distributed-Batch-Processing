@@ -1,7 +1,8 @@
 """Apply Finance's correction list to curated order lines, and record each row's outcome (ADR-002).
 
   - Each listed line is corrected once, by one MERGE that sets discount_ghs to
-    Finance's amount; the exported discount stays in exported_discount_ghs.
+    Finance's amount and correction_reason to Finance's reason; the exported
+    discount stays in exported_discount_ghs.
   - Every row of the list gets one outcome: applied; repeated row, same values;
     line not in exports (its order is exported, the line is not); or order not
     in exports. The list therefore reconciles row for row. Lines are looked
@@ -45,6 +46,7 @@ def merge(spark: SparkSession, target: str, listed: DataFrame, run_id: str,
         USING finance_corrections_to_apply c
         ON t.order_id = c.order_id AND t.line_no = c.line_no AND {scope_sql}
         WHEN MATCHED THEN UPDATE SET t.discount_ghs = c.correct_discount_ghs,
+                                     t.correction_reason = c.reason,
                                      t.run_id = '{run_id}'
     """)
 

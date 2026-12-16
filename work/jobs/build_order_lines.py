@@ -15,7 +15,7 @@ Steps (ADR-001, ADR-002), all on this run's branch:
   3. Replace the scope's quarantine rows, and the whole finance_corrections
      table, which records every list row's outcome against all curated lines.
   4. Reconcile: lines read = curated + quarantined; list rows = the sum of the
-     outcomes; every applied line in scope carries Finance's amount.
+     outcomes; every applied line in scope carries Finance's amount and reason.
   5. Publish by fast-forwarding `main` on all three tables, then record the
      counts in audit.reconciliation. Otherwise stop and leave the branch.
 
@@ -39,6 +39,9 @@ from pipeline_run import Count, Run, StopRun
 
 SOURCE = "order_lines"
 LIST_SOURCE = "finance_corrections"
+# Counts that must be zero before the run publishes.
+MUST_BE_ZERO = {"unexplained", "applied lines without Finance's amount",
+                "applied lines without Finance's reason"}
 
 
 def main() -> None:
@@ -67,8 +70,7 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     counts = reconcile(spark, run, listed, read)
     pipeline_run.show(counts)
     stage.done("reconciled from the branch")
-    must_be_zero = [c for c in counts if c.stage in ("unexplained", "applied lines without "
-                                                     "Finance's amount") and c.rows != 0]
+    must_be_zero = [c for c in counts if c.stage in MUST_BE_ZERO and c.rows != 0]
     if must_be_zero:
         pipeline_run.record(spark, run, counts, outcome="not published")
         raise StopRun("; ".join(f"{c.source} {c.stage}: {c.rows:,}" for c in must_be_zero))
@@ -179,10 +181,15 @@ def reconcile(spark: SparkSession, run: Run, listed: DataFrame, read: DataFrame)
                         flags.outside or 0))
     counts.append(Count(LIST_SOURCE, "flag: differs from the implied promotion discount",
                         flags.differs or 0))
-    not_applied = (outcomes.filter("outcome = 'applied'")
-                   .join(in_scope, corrections.LINE_KEY)
-                   .filter(F.col("discount_ghs") != F.col("correct_discount_ghs")).count())
-    counts.append(Count(LIST_SOURCE, "applied lines without Finance's amount", not_applied))
+    applied = outcomes.filter("outcome = 'applied'").join(
+        in_scope.select(*corrections.LINE_KEY, "discount_ghs", "correction_reason"),
+        corrections.LINE_KEY)
+    counts.append(Count(LIST_SOURCE, "applied lines without Finance's amount",
+                        applied.filter(F.col("discount_ghs") != F.col("correct_discount_ghs"))
+                        .count()))
+    counts.append(Count(LIST_SOURCE, "applied lines without Finance's reason",
+                        applied.filter(~F.col("correction_reason").eqNullSafe(F.col("reason")))
+                        .count()))
     return counts
 
 

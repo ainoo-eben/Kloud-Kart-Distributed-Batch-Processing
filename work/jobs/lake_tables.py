@@ -90,7 +90,7 @@ _DEFINITIONS = {
         source_file STRING NOT NULL,
         run_id STRING NOT NULL
     ) USING iceberg
-    PARTITIONED BY (months(event_ts))""",
+    PARTITIONED BY (months(event_ts), category)""",
     # Views, cart adds and purchases per scope (a category, or ALL) and clock hour,
     # written with the events in the same run and partitioned the same way, so a
     # month run replaces one month (events.hourly_shopper_counts).
@@ -124,7 +124,8 @@ _DEFINITIONS = {
         exported_at TIMESTAMP NOT NULL,
         export_date DATE NOT NULL,
         source_file STRING NOT NULL,
-        run_id STRING NOT NULL
+        run_id STRING NOT NULL,
+        correction_reason STRING
     ) USING iceberg
     PARTITIONED BY (months(order_ts))""",
     "finance_corrections": """
@@ -223,7 +224,7 @@ _DEFINITIONS = {
     ) USING iceberg""",
 }
 
-# Rows are grouped by month before they are written, so a month's rows are
+# Rows are grouped by partition before they are written, so a month's rows are
 # not spread over every task's files (ADR-001). Rows are not sorted within a
 # month: each file is a single row group, so a sort let no reader skip any
 # data, and it was the slowest part of every write (runtime_report.md, tuning
@@ -231,8 +232,25 @@ _DEFINITIONS = {
 # write tasks by adaptive query execution: one task per month left three of
 # four cores idle in a month run (tuning step 7).
 WRITE_DISTRIBUTION = "WRITE DISTRIBUTED BY PARTITION"
-WRITE_ADVISORY_SIZE = ("write.spark.advisory-partition-size-bytes", str(128 * 1024 * 1024))
 _DISTRIBUTED_BY_PARTITION = {"events", "order_lines"}
+
+# Table properties beyond FILE_PROPERTIES; metadata only, set on existing
+# tables too. Order lines record Finance's corrections as delete files plus
+# the corrected rows (merge-on-read), so correcting a line never rewrites the
+# data file that holds it (ADR-001, Phase 8).
+_ADVISORY_SIZE = {"write.spark.advisory-partition-size-bytes": str(128 * 1024 * 1024)}
+_TABLE_PROPERTIES = {
+    "events": _ADVISORY_SIZE,
+    "order_lines": {**_ADVISORY_SIZE, "write.merge.mode": "merge-on-read"},
+}
+
+# Partition fields added after a table was first created (partition evolution,
+# Phase 8): files already written keep the layout they were written with, and
+# new writes use the new one. Events gain category for Adwoa's questions by
+# day and category (ADR-001).
+_ADDED_PARTITION_FIELDS = [
+    ("events", "category"),
+]
 
 
 # Columns added after a table was first created, as (table, column, type). A
@@ -240,6 +258,7 @@ _DISTRIBUTED_BY_PARTITION = {"events", "order_lines"}
 # rewritten, and its older rows read the new column as empty.
 _ADDED_COLUMNS = [
     ("reconciliation", "job", "STRING"),   # which command recorded the row (runbook)
+    ("order_lines", "correction_reason", "STRING"),   # Finance's reason, on corrected lines
 ]
 
 
@@ -252,25 +271,33 @@ def ensure_tables(spark: SparkSession, tables: Tables) -> None:
             for added_to, column, column_type in _ADDED_COLUMNS:
                 if added_to == table.name and column not in spark.table(name).columns:
                     spark.sql(f"ALTER TABLE {name} ADD COLUMN {column} {column_type}")
-            if table.name in _DISTRIBUTED_BY_PARTITION:
-                if _has_sort_order(spark, name):
-                    # Created with the earlier sort: drop it. Metadata only; no file is rewritten.
-                    spark.sql(f"ALTER TABLE {name} {WRITE_DISTRIBUTION}")
-                _set_advisory_size(spark, name)
+            for added_to, field in _ADDED_PARTITION_FIELDS:
+                if added_to == table.name and field not in _partition_fields(spark, name):
+                    spark.sql(f"ALTER TABLE {name} ADD PARTITION FIELD {field}")
+            if table.name in _DISTRIBUTED_BY_PARTITION and _has_sort_order(spark, name):
+                # Created with the earlier sort: drop it. Metadata only; no file is rewritten.
+                spark.sql(f"ALTER TABLE {name} {WRITE_DISTRIBUTION}")
+            _set_properties(spark, name, _TABLE_PROPERTIES.get(table.name, {}))
             continue
         spark.sql(f"CREATE TABLE {name} ({definition} TBLPROPERTIES ({FILE_PROPERTIES})")
         if table.name in _DISTRIBUTED_BY_PARTITION:
             spark.sql(f"ALTER TABLE {name} {WRITE_DISTRIBUTION}")
-            _set_advisory_size(spark, name)
+        _set_properties(spark, name, _TABLE_PROPERTIES.get(table.name, {}))
 
 
 def _has_sort_order(spark: SparkSession, name: str) -> bool:
     return any(row.key == "sort-order" for row in spark.sql(f"SHOW TBLPROPERTIES {name}").collect())
 
 
-def _set_advisory_size(spark: SparkSession, name: str) -> None:
-    """Metadata only; no file is rewritten. Skipped when already set."""
-    key, value = WRITE_ADVISORY_SIZE
+def _partition_fields(spark: SparkSession, name: str) -> list[str]:
+    """The partition fields of every spec the table has had, as its partitions table names them."""
+    return spark.table(f"{name}.partitions").schema["partition"].dataType.fieldNames()
+
+
+def _set_properties(spark: SparkSession, name: str, properties: dict[str, str]) -> None:
+    """Metadata only; no file is rewritten. Skips the ones already set."""
     current = {row.key: row.value for row in spark.sql(f"SHOW TBLPROPERTIES {name}").collect()}
-    if current.get(key) != value:
-        spark.sql(f"ALTER TABLE {name} SET TBLPROPERTIES ('{key}' = '{value}')")
+    changed = {k: v for k, v in properties.items() if current.get(k) != v}
+    if changed:
+        listed = ", ".join(f"'{k}' = '{v}'" for k, v in changed.items())
+        spark.sql(f"ALTER TABLE {name} SET TBLPROPERTIES ({listed})")

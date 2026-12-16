@@ -45,7 +45,7 @@ CURATED_COLUMNS = [
     "order_id", "line_no", "order_ts", "recorded_order_ts", "order_ts_source", "customer_id",
     "source_customer_id", "product_id", "category", "quantity", "unit_price_ghs",
     "discount_ghs", "exported_discount_ghs", "promo_code", "channel", "city", "status",
-    "exported_at", "export_date", "source_file",
+    "exported_at", "export_date", "source_file", "correction_reason",
 ]
 # Copies of a line must agree on everything except their status and export.
 COMPARED_COLUMNS = ["order_id", "line_no", "customer_id", "product_id", "quantity",
@@ -207,6 +207,7 @@ def build_order_lines(spark: SparkSession, dataset: str, events_table: str, prod
 
     curated = (ranked.filter("copy_rank = 1")
                .withColumn("discount_ghs", F.col("exported_discount_ghs"))
+               .withColumn("correction_reason", F.lit(None).cast("string"))  # set by the MERGE
                .select(*CURATED_COLUMNS))
     quarantine = (_quarantine_rows(rejected, F.col("reject_reason"))
                   .unionByName(_quarantine_rows(ranked.filter("copy_rank > 1"),
