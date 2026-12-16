@@ -5,6 +5,8 @@ run the step the fault belongs to, and require that it
   - exits with code 2,
   - names the broken rule in its message,
   - leaves `main` of every table the step writes on the same snapshot.
+A new export with an added column is the one change the pipeline handles: its
+step must publish and name the column it did not read.
 A clean fixture first runs the whole pipeline and must publish, so the faults,
 not the fixture, are what stop the steps.
 
@@ -44,8 +46,9 @@ ORDER_LINES = ["stop_test_curated/order_lines", "stop_test_audit/quarantine",
 class Scenario:
     name: str
     job: str
-    expected: str        # words the stop message must contain
-    tables: list[str]    # tables the job writes: their `main` must not move
+    expected: str        # words the stop message (or, if handled, the output) must contain
+    tables: list[str]    # tables the job writes: their `main` must not move if it stops
+    exit_code: int = STOPPED_EXIT_CODE   # 0: the change is handled and the step publishes
 
 
 SCENARIOS = [
@@ -65,6 +68,14 @@ SCENARIOS = [
     Scenario("export_in_no_format", "build_order_lines", "neither known format", ORDER_LINES),
     Scenario("conflicting_corrections", "build_order_lines", "different amounts or reasons",
              ORDER_LINES),
+    # Drill 2: a new export with a changed column must stop loudly, or be handled.
+    Scenario("renamed_order_column", "build_order_lines", "column promo_code is missing",
+             ORDER_LINES),
+    Scenario("changed_event_column_type", "build_events",
+             "column price_pesewas is double, expected bigint", EVENTS),
+    Scenario("renamed_csv_column", "build_order_lines", "header is", ORDER_LINES),
+    Scenario("added_order_column", "build_order_lines", "new column loyalty_points", ORDER_LINES,
+             exit_code=0),
 ]
 failures: list[str] = []
 
@@ -116,16 +127,21 @@ def main() -> None:
             before = {table: refs(table)["main"] for table in scenario.tables}
             branches_before = {n for n in refs(scenario.tables[0]) if n.startswith("run_")}
             result = spark_submit(WORK / "jobs" / f"{scenario.job}.py", [DATASET], scenario.name)
-            stop_line = next((line for line in result.stdout.splitlines()
-                              if line.startswith("STOPPED")), "")
-            check(result.returncode == STOPPED_EXIT_CODE,
-                  f"exit code {result.returncode} (expected {STOPPED_EXIT_CODE})")
-            check(scenario.expected in stop_line, f"message: {stop_line}")
+            stops = scenario.exit_code == STOPPED_EXIT_CODE
+            line = next((line.strip() for line in result.stdout.splitlines()
+                         if (line.startswith("STOPPED") if stops else scenario.expected in line)), "")
+            check(result.returncode == scenario.exit_code,
+                  f"exit code {result.returncode} (expected {scenario.exit_code})")
+            check(scenario.expected in line, f"message: {line}")
             for table in scenario.tables:
-                check(refs(table)["main"] == before[table], f"{table}: main unchanged")
+                moved = refs(table)["main"] != before[table]
+                check(moved != stops, f"{table}: main {'published' if moved else 'unchanged'}")
             left = {n for n in refs(scenario.tables[0]) if n.startswith("run_")} - branches_before
-            print(f"  branch left on {scenario.tables[0]} for inspection: "
-                  f"{', '.join(sorted(left)) or 'none (stopped before it was made)'}")
+            if stops:
+                print(f"  branch left on {scenario.tables[0]} for inspection: "
+                      f"{', '.join(sorted(left)) or 'none (stopped before it was made)'}")
+            else:
+                check(not left, f"{scenario.tables[0]}: no branch left after publishing")
             if result.returncode not in (0, STOPPED_EXIT_CODE):
                 print(result.stderr[-2000:])
     finally:

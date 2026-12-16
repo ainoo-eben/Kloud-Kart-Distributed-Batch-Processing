@@ -3,7 +3,9 @@
 Copies June and July 2025 of the `dev` dataset (both storefront platforms and
 both order-export formats) into the container's own /tmp, never into the raw
 exports, in the same folder layout. Each scenario gets its own copy, with one
-fault injected; "clean" has none.
+fault injected; "clean" has none. The drill 2 scenarios add a new export folder
+whose columns differ from the contract (a renamed column, a changed type, a
+renamed CSV header, an added column).
 
 Run inside the spark container:
     spark-submit /home/jovyan/work/checks/stop_rule_fixtures.py <fixture root>
@@ -139,6 +141,35 @@ def promotion_off_the_hour(f: Frames) -> Frames:
                                       F.col("starts_at_local") + F.expr("INTERVAL 30 MINUTES"))}
 
 
+# Drill 2: a new export, dropped beside the others, with a changed column.
+NEW_ORDER_EXPORT, NEW_EVENT_ARRIVAL = "2025-09-02", "2025-08-08"
+
+
+def new_order_export(f: Frames) -> DataFrame:
+    """Twenty lines exported again later, in a new export folder of their own."""
+    return (f["v2"].orderBy("order_id", "line_no").limit(20)
+            .withColumn("export_date", F.lit(NEW_ORDER_EXPORT).cast("date")))
+
+
+def renamed_order_column(f: Frames) -> Frames:
+    return {**f, "new_orders": new_order_export(f).withColumnRenamed("promo_code", "promotion_code")}
+
+
+def added_order_column(f: Frames) -> Frames:
+    return {**f, "new_orders": new_order_export(f).withColumn("loyalty_points", F.lit(0))}
+
+
+def changed_event_column_type(f: Frames) -> Frames:
+    events = (f["new"].orderBy("event_id").limit(20)
+              .withColumn("ingest_date", F.lit(NEW_EVENT_ARRIVAL).cast("date"))
+              .withColumn("price_pesewas", F.col("price_pesewas").cast("double")))
+    return {**f, "new_events": events}
+
+
+def renamed_csv_column(f: Frames) -> Frames:
+    return {**f, "corrections": f["corrections"].withColumnRenamed("reason", "correction_reason")}
+
+
 SCENARIOS: dict[str, Callable[[Frames], Frames]] = {
     "clean": lambda f: f,
     "duplicate_product": duplicate_product,
@@ -154,6 +185,10 @@ SCENARIOS: dict[str, Callable[[Frames], Frames]] = {
     "status_goes_back_to_pending": status_goes_back_to_pending,
     "export_in_no_format": export_in_no_format,
     "conflicting_corrections": conflicting_corrections,
+    "renamed_order_column": renamed_order_column,
+    "changed_event_column_type": changed_event_column_type,
+    "renamed_csv_column": renamed_csv_column,
+    "added_order_column": added_order_column,
 }
 
 
@@ -165,6 +200,11 @@ def write(frames: Frames, root: Path) -> None:
     frames["new"].write.partitionBy("ingest_date").parquet(str(base / "clickstream"), mode="append")
     for variant in ("v1", "v2"):
         frames[variant].write.partitionBy("export_date").parquet(str(base / "orders"), mode="append")
+    if "new_orders" in frames:
+        frames["new_orders"].write.partitionBy("export_date").parquet(str(base / "orders"), mode="append")
+    if "new_events" in frames:
+        frames["new_events"].write.partitionBy("ingest_date").parquet(str(base / "clickstream"),
+                                                                      mode="append")
     frames["products"].coalesce(1).write.parquet(str(base / "reference" / "products.parquet"))
     (frames["promotions"]
      .withColumn("starts_at_local", F.date_format("starts_at_local", "yyyy-MM-dd HH:mm"))
