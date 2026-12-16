@@ -1,0 +1,200 @@
+26/12/16 10:45:36 INFO DAGScheduler: Got map stage job 24 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) with 4 output partitions
+26/12/16 10:45:36 INFO DAGScheduler: Final stage: ShuffleMapStage 38 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70)
+26/12/16 10:45:36 INFO DAGScheduler: Parents of final stage: List(ShuffleMapStage 37)
+26/12/16 10:45:36 INFO DAGScheduler: Missing parents: List()
+26/12/16 10:45:36 INFO DAGScheduler: Missing parents found for ShuffleMapStage 38: List()
+26/12/16 10:45:36 INFO DAGScheduler: Submitting ShuffleMapStage 38 (MapPartitionsRDD[85] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70), which has no missing parents
+26/12/16 10:45:36 INFO MemoryStore: Block broadcast_68 stored as values in memory (estimated size 59.5 KiB, free 1661.6 MiB)
+26/12/16 10:45:36 INFO MemoryStore: Block broadcast_68_piece0 stored as bytes in memory (estimated size 23.1 KiB, free 1661.5 MiB)
+26/12/16 10:45:36 INFO SparkContext: Created broadcast 68 from broadcast at DAGScheduler.scala:1686
+26/12/16 10:45:36 INFO DAGScheduler: Submitting 4 missing tasks from ShuffleMapStage 38 (MapPartitionsRDD[85] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) (first 15 tasks are for partitions Vector(0, 1, 2, 3))
+26/12/16 10:45:36 INFO TaskSchedulerImpl: Adding task set 38.0 with 4 tasks resource profile 0
+26/12/16 10:45:36 INFO TaskSetManager: Starting task 0.0 in stage 38.0 (TID 77) (68141c161f48,executor driver, partition 0, NODE_LOCAL, 9820 bytes) 
+26/12/16 10:45:36 INFO TaskSetManager: Starting task 1.0 in stage 38.0 (TID 78) (68141c161f48,executor driver, partition 1, NODE_LOCAL, 9820 bytes) 
+26/12/16 10:45:36 INFO TaskSetManager: Starting task 2.0 in stage 38.0 (TID 79) (68141c161f48,executor driver, partition 2, NODE_LOCAL, 9820 bytes) 
+26/12/16 10:45:36 INFO TaskSetManager: Starting task 3.0 in stage 38.0 (TID 80) (68141c161f48,executor driver, partition 3, NODE_LOCAL, 9820 bytes) 
+26/12/16 10:45:36 INFO Executor: Running task 1.0 in stage 38.0 (TID 78)
+26/12/16 10:45:36 INFO Executor: Running task 3.0 in stage 38.0 (TID 80)
+26/12/16 10:45:36 INFO Executor: Running task 2.0 in stage 38.0 (TID 79)
+26/12/16 10:45:36 INFO Executor: Running task 0.0 in stage 38.0 (TID 77)
+26/12/16 10:45:36 INFO ShuffleBlockFetcherIterator: Getting 2 (3.3 MiB) non-empty blocks including 2 (3.3 MiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:36 INFO ShuffleBlockFetcherIterator: Getting 2 (3.4 MiB) non-empty blocks including 2 (3.4 MiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:36 INFO ShuffleBlockFetcherIterator: Getting 2 (3.4 MiB) non-empty blocks including 2 (3.4 MiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:36 INFO ShuffleBlockFetcherIterator: Getting 2 (3.3 MiB) non-empty blocks including 2 (3.3 MiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:36 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 1 ms
+26/12/16 10:45:36 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 1 ms
+26/12/16 10:45:36 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 2 ms
+26/12/16 10:45:36 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 2 ms
+26/12/16 10:45:37 INFO Executor: Finished task 1.0 in stage 38.0 (TID 78). 8173 bytes result sent to driver
+26/12/16 10:45:37 INFO TaskSetManager: Finished task 1.0 in stage 38.0 (TID 78) in 549 ms on 68141c161f48 (executor driver) (1/4)
+26/12/16 10:45:37 INFO Executor: Finished task 0.0 in stage 38.0 (TID 77). 8173 bytes result sent to driver
+26/12/16 10:45:37 INFO TaskSetManager: Finished task 0.0 in stage 38.0 (TID 77) in 555 ms on 68141c161f48 (executor driver) (2/4)
+26/12/16 10:45:37 INFO Executor: Finished task 3.0 in stage 38.0 (TID 80). 8173 bytes result sent to driver
+26/12/16 10:45:37 INFO TaskSetManager: Finished task 3.0 in stage 38.0 (TID 80) in 560 ms on 68141c161f48 (executor driver) (3/4)
+26/12/16 10:45:37 INFO Executor: Finished task 2.0 in stage 38.0 (TID 79). 8173 bytes result sent to driver
+26/12/16 10:45:37 INFO TaskSetManager: Finished task 2.0 in stage 38.0 (TID 79) in 566 ms on 68141c161f48 (executor driver) (4/4)
+26/12/16 10:45:37 INFO TaskSchedulerImpl: Removed TaskSet 38.0 whose tasks have all completed, from pool 
+26/12/16 10:45:37 INFO DAGScheduler: ShuffleMapStage 38 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) finished in 579 ms
+26/12/16 10:45:37 INFO DAGScheduler: looking for newly runnable stages
+26/12/16 10:45:37 INFO DAGScheduler: running: HashSet()
+26/12/16 10:45:37 INFO DAGScheduler: waiting: HashSet()
+26/12/16 10:45:37 INFO DAGScheduler: failed: HashSet()
+26/12/16 10:45:37 INFO ShufflePartitionsUtil: For shuffle(13, advisory target size: 67108864, actual target size 1048576, minimum partition size: 1048576
+26/12/16 10:45:37 INFO HashAggregateExec: spark.sql.codegen.aggregate.map.twolevel.enabled is set to true, but current version of codegened fast hashmap does not support this aggregate.
+26/12/16 10:45:37 INFO SparkContext: Starting job: collect at /home/jovyan/work/measurement/ninety_day_queries.py:70
+26/12/16 10:45:37 INFO DAGScheduler: Got job 25 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) with 1 output partitions
+26/12/16 10:45:37 INFO DAGScheduler: Final stage: ResultStage 41 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70)
+26/12/16 10:45:37 INFO DAGScheduler: Parents of final stage: List(ShuffleMapStage 40)
+26/12/16 10:45:37 INFO DAGScheduler: Missing parents: List()
+26/12/16 10:45:37 INFO DAGScheduler: Missing parents found for ResultStage 41: List()
+26/12/16 10:45:37 INFO DAGScheduler: Submitting ResultStage 41 (MapPartitionsRDD[88] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70), which has no missing parents
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_69 stored as values in memory (estimated size 62.1 KiB, free 1661.5 MiB)
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_69_piece0 stored as bytes in memory (estimated size 24.3 KiB, free 1661.5 MiB)
+26/12/16 10:45:37 INFO SparkContext: Created broadcast 69 from broadcast at DAGScheduler.scala:1686
+26/12/16 10:45:37 INFO DAGScheduler: Submitting 1 missing tasks from ResultStage 41 (MapPartitionsRDD[88] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) (first 15 tasks are for partitions Vector(0))
+26/12/16 10:45:37 INFO TaskSchedulerImpl: Adding task set 41.0 with 1 tasks resource profile 0
+26/12/16 10:45:37 INFO TaskSetManager: Starting task 0.0 in stage 41.0 (TID 81) (68141c161f48,executor driver, partition 0, NODE_LOCAL, 9831 bytes) 
+26/12/16 10:45:37 INFO Executor: Running task 0.0 in stage 41.0 (TID 81)
+26/12/16 10:45:37 INFO ShuffleBlockFetcherIterator: Getting 4 (107.7 KiB) non-empty blocks including 4 (107.7 KiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:37 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 1 ms
+26/12/16 10:45:37 INFO Executor: Finished task 0.0 in stage 41.0 (TID 81). 18164 bytes result sent to driver
+26/12/16 10:45:37 INFO TaskSetManager: Finished task 0.0 in stage 41.0 (TID 81) in 19 ms on 68141c161f48 (executor driver) (1/1)
+26/12/16 10:45:37 INFO TaskSchedulerImpl: Removed TaskSet 41.0 whose tasks have all completed, from pool 
+26/12/16 10:45:37 INFO DAGScheduler: ResultStage 41 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) finished in 29 ms
+26/12/16 10:45:37 INFO DAGScheduler: Job 25 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/16 10:45:37 INFO TaskSchedulerImpl: Canceling stage 41
+26/12/16 10:45:37 INFO TaskSchedulerImpl: Killing all running tasks in stage 41: Stage finished
+26/12/16 10:45:37 INFO DAGScheduler: Job 25 finished: collect at /home/jovyan/work/measurement/ninety_day_queries.py:70, took 39.714808 ms
+26/12/16 10:45:37 INFO V2ScanRelationPushDown: 
+Pushing operators to lake.curated.order_lines
+Pushed Filters: order_ts >= 1783038320000000
+Post-Scan Filters: (order_ts#76 >= 2026-07-03 00:25:20)
+           
+26/12/16 10:45:37 INFO V2ScanRelationPushDown: 
+Output: order_id#74, order_ts#76, category#82, quantity#83, unit_price_ghs#84, discount_ghs#85
+           
+26/12/16 10:45:37 INFO SnapshotScan: Scanning table lake.curated.order_lines snapshot 545935067161168484 created at 2026-12-16T10:43:28.168+00:00 with filter order_ts >= (16-digit-int)
+26/12/16 10:45:37 INFO BaseDistributedDataScan: Planning file tasks locally for table lake.curated.order_lines
+26/12/16 10:45:37 INFO SparkPartitioningAwareScan: Reporting UnknownPartitioning with 2 partition(s) for table lake.curated.order_lines
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_70 stored as values in memory (estimated size 32.0 KiB, free 1661.5 MiB)
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_70_piece0 stored as bytes in memory (estimated size 33.8 KiB, free 1661.4 MiB)
+26/12/16 10:45:37 INFO SparkContext: Created broadcast 70 from collect at /home/jovyan/work/measurement/ninety_day_queries.py:70
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_71 stored as values in memory (estimated size 32.0 KiB, free 1661.4 MiB)
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_71_piece0 stored as bytes in memory (estimated size 32.1 KiB, free 1661.4 MiB)
+26/12/16 10:45:37 INFO SparkContext: Created broadcast 71 from collect at /home/jovyan/work/measurement/ninety_day_queries.py:70
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_72 stored as values in memory (estimated size 32.0 KiB, free 1661.4 MiB)
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_72_piece0 stored as bytes in memory (estimated size 33.8 KiB, free 1661.3 MiB)
+26/12/16 10:45:37 INFO SparkContext: Created broadcast 72 from collect at /home/jovyan/work/measurement/ninety_day_queries.py:70
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_73 stored as values in memory (estimated size 32.0 KiB, free 1661.3 MiB)
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_73_piece0 stored as bytes in memory (estimated size 32.1 KiB, free 1661.3 MiB)
+26/12/16 10:45:37 INFO SparkContext: Created broadcast 73 from collect at /home/jovyan/work/measurement/ninety_day_queries.py:70
+26/12/16 10:45:37 INFO HashAggregateExec: spark.sql.codegen.aggregate.map.twolevel.enabled is set to true, but current version of codegened fast hashmap does not support this aggregate.
+26/12/16 10:45:37 INFO DAGScheduler: Registering RDD 92 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) as input to shuffle 14
+26/12/16 10:45:37 INFO DAGScheduler: Got map stage job 26 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) with 2 output partitions
+26/12/16 10:45:37 INFO DAGScheduler: Final stage: ShuffleMapStage 42 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70)
+26/12/16 10:45:37 INFO DAGScheduler: Parents of final stage: List()
+26/12/16 10:45:37 INFO DAGScheduler: Missing parents: List()
+26/12/16 10:45:37 INFO DAGScheduler: Missing parents found for ShuffleMapStage 42: List()
+26/12/16 10:45:37 INFO DAGScheduler: Submitting ShuffleMapStage 42 (MapPartitionsRDD[92] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70), which has no missing parents
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_74 stored as values in memory (estimated size 41.0 KiB, free 1661.2 MiB)
+26/12/16 10:45:37 INFO MemoryStore: Block broadcast_74_piece0 stored as bytes in memory (estimated size 17.7 KiB, free 1661.2 MiB)
+26/12/16 10:45:37 INFO SparkContext: Created broadcast 74 from broadcast at DAGScheduler.scala:1686
+26/12/16 10:45:37 INFO DAGScheduler: Submitting 2 missing tasks from ShuffleMapStage 42 (MapPartitionsRDD[92] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) (first 15 tasks are for partitions Vector(0, 1))
+26/12/16 10:45:37 INFO TaskSchedulerImpl: Adding task set 42.0 with 2 tasks resource profile 0
+26/12/16 10:45:37 INFO TaskSetManager: Starting task 0.0 in stage 42.0 (TID 82) (68141c161f48,executor driver, partition 0, PROCESS_LOCAL, 18824 bytes) 
+26/12/16 10:45:37 INFO TaskSetManager: Starting task 1.0 in stage 42.0 (TID 83) (68141c161f48,executor driver, partition 1, PROCESS_LOCAL, 18145 bytes) 
+26/12/16 10:45:37 INFO Executor: Running task 0.0 in stage 42.0 (TID 82)
+26/12/16 10:45:37 INFO Executor: Running task 1.0 in stage 42.0 (TID 83)
+26/12/16 10:45:37 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/16 10:45:37 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/16 10:45:38 INFO CodecPool: Got brand-new decompressor [.zstd]
+26/12/16 10:45:38 INFO Executor: Finished task 1.0 in stage 42.0 (TID 83). 5421 bytes result sent to driver
+26/12/16 10:45:38 INFO TaskSetManager: Finished task 1.0 in stage 42.0 (TID 83) in 417 ms on 68141c161f48 (executor driver) (1/2)
+26/12/16 10:45:38 INFO Executor: Finished task 0.0 in stage 42.0 (TID 82). 5378 bytes result sent to driver
+26/12/16 10:45:38 INFO TaskSetManager: Finished task 0.0 in stage 42.0 (TID 82) in 693 ms on 68141c161f48 (executor driver) (2/2)
+26/12/16 10:45:38 INFO TaskSchedulerImpl: Removed TaskSet 42.0 whose tasks have all completed, from pool 
+26/12/16 10:45:38 INFO DAGScheduler: ShuffleMapStage 42 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) finished in 703 ms
+26/12/16 10:45:38 INFO DAGScheduler: looking for newly runnable stages
+26/12/16 10:45:38 INFO DAGScheduler: running: HashSet()
+26/12/16 10:45:38 INFO DAGScheduler: waiting: HashSet()
+26/12/16 10:45:38 INFO DAGScheduler: failed: HashSet()
+26/12/16 10:45:38 INFO ShufflePartitionsUtil: For shuffle(14, advisory target size: 67108864, actual target size 3500671, minimum partition size: 1048576
+26/12/16 10:45:38 INFO HashAggregateExec: spark.sql.codegen.aggregate.map.twolevel.enabled is set to true, but current version of codegened fast hashmap does not support this aggregate.
+26/12/16 10:45:38 INFO HashAggregateExec: spark.sql.codegen.aggregate.map.twolevel.enabled is set to true, but current version of codegened fast hashmap does not support this aggregate.
+26/12/16 10:45:38 INFO DAGScheduler: Registering RDD 95 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) as input to shuffle 15
+26/12/16 10:45:38 INFO DAGScheduler: Got map stage job 27 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) with 4 output partitions
+26/12/16 10:45:38 INFO DAGScheduler: Final stage: ShuffleMapStage 44 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70)
+26/12/16 10:45:38 INFO DAGScheduler: Parents of final stage: List(ShuffleMapStage 43)
+26/12/16 10:45:38 INFO DAGScheduler: Missing parents: List()
+26/12/16 10:45:38 INFO DAGScheduler: Missing parents found for ShuffleMapStage 44: List()
+26/12/16 10:45:38 INFO DAGScheduler: Submitting ShuffleMapStage 44 (MapPartitionsRDD[95] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70), which has no missing parents
+26/12/16 10:45:38 INFO MemoryStore: Block broadcast_75 stored as values in memory (estimated size 59.5 KiB, free 1661.3 MiB)
+26/12/16 10:45:38 INFO MemoryStore: Block broadcast_75_piece0 stored as bytes in memory (estimated size 23.1 KiB, free 1661.3 MiB)
+26/12/16 10:45:38 INFO SparkContext: Created broadcast 75 from broadcast at DAGScheduler.scala:1686
+26/12/16 10:45:38 INFO DAGScheduler: Submitting 4 missing tasks from ShuffleMapStage 44 (MapPartitionsRDD[95] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) (first 15 tasks are for partitions Vector(0, 1, 2, 3))
+26/12/16 10:45:38 INFO TaskSchedulerImpl: Adding task set 44.0 with 4 tasks resource profile 0
+26/12/16 10:45:38 INFO TaskSetManager: Starting task 0.0 in stage 44.0 (TID 84) (68141c161f48,executor driver, partition 0, NODE_LOCAL, 9820 bytes) 
+26/12/16 10:45:38 INFO TaskSetManager: Starting task 1.0 in stage 44.0 (TID 85) (68141c161f48,executor driver, partition 1, NODE_LOCAL, 9820 bytes) 
+26/12/16 10:45:38 INFO TaskSetManager: Starting task 2.0 in stage 44.0 (TID 86) (68141c161f48,executor driver, partition 2, NODE_LOCAL, 9820 bytes) 
+26/12/16 10:45:38 INFO TaskSetManager: Starting task 3.0 in stage 44.0 (TID 87) (68141c161f48,executor driver, partition 3, NODE_LOCAL, 9820 bytes) 
+26/12/16 10:45:38 INFO Executor: Running task 0.0 in stage 44.0 (TID 84)
+26/12/16 10:45:38 INFO Executor: Running task 3.0 in stage 44.0 (TID 87)
+26/12/16 10:45:38 INFO Executor: Running task 2.0 in stage 44.0 (TID 86)
+26/12/16 10:45:38 INFO Executor: Running task 1.0 in stage 44.0 (TID 85)
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Getting 2 (3.3 MiB) non-empty blocks including 2 (3.3 MiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Getting 2 (3.3 MiB) non-empty blocks including 2 (3.3 MiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Getting 2 (3.3 MiB) non-empty blocks including 2 (3.3 MiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Getting 2 (3.4 MiB) non-empty blocks including 2 (3.4 MiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 2 ms
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 1 ms
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 3 ms
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 2 ms
+26/12/16 10:45:38 INFO Executor: Finished task 2.0 in stage 44.0 (TID 86). 8216 bytes result sent to driver
+26/12/16 10:45:38 INFO TaskSetManager: Finished task 2.0 in stage 44.0 (TID 86) in 214 ms on 68141c161f48 (executor driver) (1/4)
+26/12/16 10:45:38 INFO Executor: Finished task 1.0 in stage 44.0 (TID 85). 8173 bytes result sent to driver
+26/12/16 10:45:38 INFO TaskSetManager: Finished task 1.0 in stage 44.0 (TID 85) in 277 ms on 68141c161f48 (executor driver) (2/4)
+26/12/16 10:45:38 INFO Executor: Finished task 3.0 in stage 44.0 (TID 87). 8173 bytes result sent to driver
+26/12/16 10:45:38 INFO TaskSetManager: Finished task 3.0 in stage 44.0 (TID 87) in 284 ms on 68141c161f48 (executor driver) (3/4)
+26/12/16 10:45:38 INFO Executor: Finished task 0.0 in stage 44.0 (TID 84). 8173 bytes result sent to driver
+26/12/16 10:45:38 INFO TaskSetManager: Finished task 0.0 in stage 44.0 (TID 84) in 342 ms on 68141c161f48 (executor driver) (4/4)
+26/12/16 10:45:38 INFO TaskSchedulerImpl: Removed TaskSet 44.0 whose tasks have all completed, from pool 
+26/12/16 10:45:38 INFO DAGScheduler: ShuffleMapStage 44 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) finished in 351 ms
+26/12/16 10:45:38 INFO DAGScheduler: looking for newly runnable stages
+26/12/16 10:45:38 INFO DAGScheduler: running: HashSet()
+26/12/16 10:45:38 INFO DAGScheduler: waiting: HashSet()
+26/12/16 10:45:38 INFO DAGScheduler: failed: HashSet()
+26/12/16 10:45:38 INFO ShufflePartitionsUtil: For shuffle(15, advisory target size: 67108864, actual target size 1048576, minimum partition size: 1048576
+26/12/16 10:45:38 INFO HashAggregateExec: spark.sql.codegen.aggregate.map.twolevel.enabled is set to true, but current version of codegened fast hashmap does not support this aggregate.
+26/12/16 10:45:38 INFO SparkContext: Starting job: collect at /home/jovyan/work/measurement/ninety_day_queries.py:70
+26/12/16 10:45:38 INFO DAGScheduler: Got job 28 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) with 1 output partitions
+26/12/16 10:45:38 INFO DAGScheduler: Final stage: ResultStage 47 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70)
+26/12/16 10:45:38 INFO DAGScheduler: Parents of final stage: List(ShuffleMapStage 46)
+26/12/16 10:45:38 INFO DAGScheduler: Missing parents: List()
+26/12/16 10:45:38 INFO DAGScheduler: Missing parents found for ResultStage 47: List()
+26/12/16 10:45:38 INFO DAGScheduler: Submitting ResultStage 47 (MapPartitionsRDD[98] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70), which has no missing parents
+26/12/16 10:45:38 INFO MemoryStore: Block broadcast_76 stored as values in memory (estimated size 62.1 KiB, free 1661.3 MiB)
+26/12/16 10:45:38 INFO MemoryStore: Block broadcast_76_piece0 stored as bytes in memory (estimated size 24.3 KiB, free 1661.3 MiB)
+26/12/16 10:45:38 INFO SparkContext: Created broadcast 76 from broadcast at DAGScheduler.scala:1686
+26/12/16 10:45:38 INFO DAGScheduler: Submitting 1 missing tasks from ResultStage 47 (MapPartitionsRDD[98] at collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) (first 15 tasks are for partitions Vector(0))
+26/12/16 10:45:38 INFO TaskSchedulerImpl: Adding task set 47.0 with 1 tasks resource profile 0
+26/12/16 10:45:38 INFO TaskSetManager: Starting task 0.0 in stage 47.0 (TID 88) (68141c161f48,executor driver, partition 0, NODE_LOCAL, 9831 bytes) 
+26/12/16 10:45:38 INFO Executor: Running task 0.0 in stage 47.0 (TID 88)
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Getting 4 (107.5 KiB) non-empty blocks including 4 (107.5 KiB) local and 0 (0.0 B) host-local and 0 (0.0 B) push-merged-local and 0 (0.0 B) remote blocks
+26/12/16 10:45:38 INFO ShuffleBlockFetcherIterator: Started 0 remote fetches in 1 ms
+26/12/16 10:45:38 INFO Executor: Finished task 0.0 in stage 47.0 (TID 88). 18137 bytes result sent to driver
+26/12/16 10:45:38 INFO TaskSetManager: Finished task 0.0 in stage 47.0 (TID 88) in 20 ms on 68141c161f48 (executor driver) (1/1)
+26/12/16 10:45:38 INFO TaskSchedulerImpl: Removed TaskSet 47.0 whose tasks have all completed, from pool 
+26/12/16 10:45:38 INFO DAGScheduler: ResultStage 47 (collect at /home/jovyan/work/measurement/ninety_day_queries.py:70) finished in 30 ms
+26/12/16 10:45:38 INFO DAGScheduler: Job 28 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/16 10:45:38 INFO TaskSchedulerImpl: Canceling stage 47
+26/12/16 10:45:38 INFO TaskSchedulerImpl: Killing all running tasks in stage 47: Stage finished
+26/12/16 10:45:38 INFO DAGScheduler: Job 28 finished: collect at /home/jovyan/work/measurement/ninety_day_queries.py:70, took 41.535476 ms
+26/12/16 10:45:39 INFO SparkContext: Invoking stop() from shutdown hook
+26/12/16 10:45:39 INFO SparkContext: SparkContext is stopping with exitCode 0 from run at Executors.java:572.
+26/12/16 10:45:39 INFO SparkUI: Stopped Spark web UI at http://68141c161f48:4040
+26/12/16 10:45:39 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/16 10:45:39 INFO MemoryStore: MemoryStore cleared
+26/12/16 10:45:39 INFO BlockManager: BlockManager stopped
+26/12/16 10:45:39 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/16 10:45:39 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/16 10:45:39 INFO SparkContext: Successfully stopped SparkContext (Uptime: 29577 ms)

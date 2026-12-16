@@ -1,0 +1,51 @@
+dataset history: data files now, against /home/jovyan/work/results/checks/history_files_before_phase8.json
+  events: 93 data files in 26 months
+  hourly_shopper_counts: 26 data files in 26 months
+  order_lines: 25 data files in 24 months
+  quarantine: 3 data files in 3 months
+  ok   events: 22 of 22 other months keep every data file they had
+  ok   events: 2026-09 reprocessed (5 files replaced by 6)
+  ok   events: 2026-08 reprocessed (6 files replaced by 5)
+  ok   events: 2026-10 reprocessed (1 files replaced by 5)
+  ok   events: 2026-07 reprocessed (5 files replaced by 5)
+  events: snapshots on main since the record
+      2026-12-16 10:35:24 overwrite data files +5 -5, delete files +0  run 20261216T103434Z_9d84e0
+      2026-12-16 10:38:14 overwrite data files +5 -6, delete files +0  run 20261216T103720Z_29d290
+      2026-12-16 10:40:57 overwrite data files +6 -5, delete files +0  run 20261216T104008Z_04dcb2
+      2026-12-16 10:43:15 overwrite data files +5 -1, delete files +0  run 20261216T104257Z_31bdb1
+  ok   hourly_shopper_counts: 22 of 22 other months keep every data file they had
+  ok   hourly_shopper_counts: 2026-09 reprocessed (1 files replaced by 1)
+  ok   hourly_shopper_counts: 2026-08 reprocessed (1 files replaced by 1)
+  ok   hourly_shopper_counts: 2026-10 reprocessed (1 files replaced by 1)
+  ok   hourly_shopper_counts: 2026-07 reprocessed (1 files replaced by 1)
+  hourly_shopper_counts: snapshots on main since the record
+      2026-12-16 10:35:27 overwrite data files +1 -1, delete files +0  run 20261216T103434Z_9d84e0
+      2026-12-16 10:38:17 overwrite data files +1 -1, delete files +0  run 20261216T103720Z_29d290
+      2026-12-16 10:41:00 overwrite data files +1 -1, delete files +0  run 20261216T104008Z_04dcb2
+      2026-12-16 10:43:16 overwrite data files +1 -1, delete files +0  run 20261216T104257Z_31bdb1
+  ok   order_lines: 21 of 21 other months keep every data file they had
+  ok   order_lines: 2026-09 reprocessed (1 files replaced by 1)
+  ok   order_lines: 2026-08 reprocessed (1 files replaced by 1)
+  ok   order_lines: 2026-07 reprocessed (1 files replaced by 1)
+  order_lines: snapshots on main since the record
+      2026-12-16 10:34:24 overwrite data files +1 -0, delete files +1  run 20261216T103410Z_c4bf9e
+      2026-12-16 10:35:48 overwrite data files +1 -1, delete files +0  run 20261216T103434Z_9d84e0
+      2026-12-16 10:35:51 overwrite data files +0 -0, delete files +0  run 20261216T103434Z_9d84e0
+      2026-12-16 10:38:37 overwrite data files +1 -1, delete files +0  run 20261216T103720Z_29d290
+      2026-12-16 10:38:40 overwrite data files +0 -0, delete files +0  run 20261216T103720Z_29d290
+      2026-12-16 10:41:21 overwrite data files +1 -1, delete files +0  run 20261216T104008Z_04dcb2
+      2026-12-16 10:41:24 overwrite data files +0 -0, delete files +0  run 20261216T104008Z_04dcb2
+      2026-12-16 10:43:24 delete    data files +0 -0, delete files +0  run 20261216T104257Z_31bdb1
+      2026-12-16 10:43:28 overwrite data files +0 -0, delete files +0  run 20261216T104257Z_31bdb1
+  ok   quarantine: 3 of 3 other months keep every data file they had
+  quarantine: snapshots on main since the record
+      2026-12-16 10:35:33 delete    data files +0 -0, delete files +0  run 20261216T103434Z_9d84e0
+      2026-12-16 10:35:59 delete    data files +0 -0, delete files +0  run 20261216T103434Z_9d84e0
+      2026-12-16 10:38:24 delete    data files +0 -0, delete files +0  run 20261216T103720Z_29d290
+      2026-12-16 10:38:47 delete    data files +0 -0, delete files +0  run 20261216T103720Z_29d290
+      2026-12-16 10:41:07 delete    data files +0 -0, delete files +0  run 20261216T104008Z_04dcb2
+      2026-12-16 10:41:31 delete    data files +0 -0, delete files +0  run 20261216T104008Z_04dcb2
+      2026-12-16 10:43:17 delete    data files +0 -0, delete files +0  run 20261216T104257Z_31bdb1
+      2026-12-16 10:43:31 delete    data files +0 -0, delete files +0  run 20261216T104257Z_31bdb1
+
+all checks passed

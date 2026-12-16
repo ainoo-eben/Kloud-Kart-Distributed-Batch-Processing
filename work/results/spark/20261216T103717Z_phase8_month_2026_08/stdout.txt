@@ -1,0 +1,60 @@
+reference tables left as they are: a month run does not rebuild them
+run 20261216T103720Z_29d290: build_events, dataset history, scope 2026-08, branch run_20261216T103720Z_29d290
+  tables ready, branch created: 2 s
+  curated events written to the branch: 46 s
+  hourly shopper counts written to the branch: 4 s
+  quarantine written to the branch: 7 s
+    events | rows read: 5,517,841
+    events | curated: 5,517,841
+    events | unexplained: 0
+    hourly_shopper_counts | curated views, cart adds and purchases: 4,957,318
+    hourly_shopper_counts | hours with any of them: 744
+    hourly_shopper_counts | events the hourly counts do not add up to: 0
+  reconciled from the branch: 2 s
+  published and recorded: 1 s
+published
+run 20261216T103720Z_29d290: build_order_lines, dataset history, scope 2026-08, branch run_20261216T103720Z_29d290
+  tables ready, branch created: 1 s
+  curated order lines written to the branch: 10 s
+  Finance's corrections merged on the branch: 3 s
+  quarantine written to the branch: 7 s
+  correction outcomes written to the branch: 11 s
+    order_lines | rows read: 261,216
+    order_lines | curated: 261,216
+    order_lines | unexplained: 0
+    order_lines | lines read with no purchase event (recorded time kept): 0
+    order_lines | lines read recorded an hour after purchase (F-05): 0
+    order_lines | days without orders: 0
+    finance_corrections | list rows: 1,891
+    finance_corrections | outcome: applied: 1,884
+    finance_corrections | outcome: order not in exports: 5
+    finance_corrections | outcome: repeated row, same values: 2
+    finance_corrections | unexplained: 0
+    finance_corrections | flag: bought outside every promotion window: 12
+    finance_corrections | flag: differs from the implied promotion discount: 13
+    finance_corrections | applied lines without Finance's amount: 0
+    finance_corrections | applied lines without Finance's reason: 0
+  reconciled from the branch: 6 s
+  published and recorded: 0 s
+published
+run 20261216T103720Z_29d290: build_promotion_performance, dataset history, scope 2026-08, branch run_20261216T103720Z_29d290
+  table ready, branch created: 1 s
+  rules and margins of error measured: 26 s
+  written to the branch: 29 s
+    promotion_performance | promotions read: 74
+    promotion_performance | rows written: 74
+    promotion_performance | unexplained: 0
+    promotion_performance | rows whose retail revenue by status does not add up: 0
+    promotion_performance | rows whose retail and large-buyer revenue do not add up to the total: 0
+    promotion_performance | days of history: 732  (2024-09-30 to 2026-10-01)
+    promotion_performance | days with almost no orders, left out of baselines: 4  (2024-09-30, 2025-07-12, 2025-07-13, 2026-10-01)
+    promotion_performance | large buyers: 1
+    promotion_performance | placebo windows measured: 799  (views ±18.7%, cart_adds ±20.9%, purchases ±23.0%, retail_orders ±22.7%, retail_revenue_ghs ±29.7%, total_orders ±22.8%, total_revenue_ghs ±93.7%)
+    promotion_performance | promotions with fewer than 7 comparison days: 0
+    promotion_performance | promotions where one line is over 10% of revenue: 15
+    promotion_performance | promotions with retail orders higher than ordinary days: 74
+    promotion_performance | promotions with retail revenue higher than ordinary days: 74
+  reconciled from the branch: 0 s
+  published and recorded: 0 s
+published
+  pipeline 20261216T103720Z_29d290, scope 2026-08: 156 s

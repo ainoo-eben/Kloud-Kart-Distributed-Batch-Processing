@@ -715,6 +715,61 @@ Both of today's targets hold, with little margin, on the lab machine when
 nothing else is running on it. At larger volumes Spark on this machine does
 not hold the full-rebuild target; ADR-004 covers what that means.
 
+## Phase 8: the two requirement changes
+
+On 16 December, commit `f4e39f5`, the history was changed in place: the
+events table also partitioned by category for the last 90 days, and a
+correction reason on every corrected order line (ADR-001 and ADR-002, Phase 8
+revisions). Each step ran through the harness, one at a time, with sleep
+turned off:
+
+| Step | Elapsed | Result |
+|---|---|---|
+| [Fill the reason on the 1,884 corrected lines](results/spark/20261216T103408Z_add_correction_reasons/summary.txt) | 22.8 s | 1,884 lines with Finance's reason; 0 without; 0 reasons on lines not corrected |
+| [Reprocess 2026-07](results/spark/20261216T103431Z_phase8_month_2026_07/summary.txt) | 165.0 s | published, nothing unexplained |
+| [Reprocess 2026-08](results/spark/20261216T103717Z_phase8_month_2026_08/summary.txt) | 165.3 s | published, nothing unexplained |
+| [Reprocess 2026-09](results/spark/20261216T104004Z_phase8_month_2026_09/summary.txt) | 169.0 s | published, nothing unexplained |
+| [Reprocess 2026-10](results/spark/20261216T104254Z_phase8_month_2026_10/summary.txt) (470 events) | 114.6 s | published, nothing unexplained |
+
+Every month run wrote the new layout and stayed inside the 3-minute target;
+these are single runs of different months, so they add to the month
+target's evidence but do not replace its medians. Peak process memory was
+69% of the limit.
+
+The [history check](results/checks/history_untouched_history.txt) compared
+every data file before and after: all months not reprocessed keep every
+file they had, and in `main`'s lineage the only data files removed are the
+four reprocessed months'.
+
+### The questions on the last 90 days, before and after
+
+[`measurement/ninety_day_queries.py`](measurement/ninety_day_queries.py) runs
+four of Adwoa's kinds of question over 3 July to 1 October 2026, three times
+each. Below, runs 2 and 3 (run 1 includes warming up), and the data each
+read, from Iceberg's scan metrics
+([before](results/spark/20261216T102317Z_ninety_day_before/stages.txt),
+[after](results/spark/20261216T104506Z_ninety_day_after/stages.txt)):
+
+| Question | Before: wall s | Before: files, MiB read | After: wall s | After: files, MiB read |
+|---|---|---|---|---|
+| Every category, by day | 2.3, 2.2 | 17, 258 | 2.3, 1.8 | 21, 258 |
+| One category (Fashion), by day and device | 1.3, 1.2 | 17, 258 | 0.9, 0.9 | 4, 78 |
+| One category on one day, by hour | 0.5, 0.3 | 3, 58 | 0.4, 0.4 | 1, 26 |
+| Orders, every category by day | 1.4, 1.2 | 3, 17 | 1.8, 1.3 | 3, 17 |
+
+- A question about one category now reads 70% less data (78 MiB instead of
+  258 MiB) because Iceberg skips the other categories' files from metadata.
+  One category on one day reads 55% less.
+- A question across every category reads the same data, as expected: it
+  needs every category.
+- At today's volume the time saved is a few tenths of a second; reading
+  258 MiB already takes about 2 s. The saving in data read grows with the
+  volume, and so does the time it saves.
+- The order lines were not re-laid out, so the orders question is unchanged;
+  its 1.4 s to 1.8 s difference is run-to-run variation.
+- Both summaries say `PUBLISHED`: the harness labels every Spark run that
+  exits with code 0 that way, but these query runs write nothing.
+
 ## Caveats
 
 - **A disrupted Spark run is left out.** The first full rebuild, on

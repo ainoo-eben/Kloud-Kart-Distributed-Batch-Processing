@@ -1,0 +1,18 @@
+90 days: 2026-07-03 00:25:20 to 2026-10-01 00:25:20; one day: 2026-09-01
+  last event found: 4 s
+  every category by day, run 1: 7 s
+  every category by day, run 2: 2 s
+  every category by day, run 3: 2 s
+every category by day: 455 result rows
+  one category by day and device, run 1: 1 s
+  one category by day and device, run 2: 1 s
+  one category by day and device, run 3: 1 s
+one category by day and device: 364 result rows
+  one category on one day, run 1: 0 s
+  one category on one day, run 2: 0 s
+  one category on one day, run 3: 0 s
+one category on one day: 96 result rows
+  orders, every category by day, run 1: 2 s
+  orders, every category by day, run 2: 2 s
+  orders, every category by day, run 3: 1 s
+orders, every category by day: 360 result rows

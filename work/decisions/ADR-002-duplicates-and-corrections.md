@@ -113,6 +113,25 @@ unchanged with the unpublished branch as evidence of what went wrong.
 Adding a column rewrites no data files; the update rewrites only the files
 that hold corrected lines.
 
+### Revised in Phase 8: every corrected line says why
+
+Landed on 16 December (details and proof in ADR-001's Phase 8 revision):
+
+- `order_lines.correction_reason` holds Finance's reason on each applied
+  line and is empty on every other line. The corrections `MERGE` sets it
+  together with Finance's amount.
+- Reconciliation gained a stop rule: an applied line without Finance's
+  reason stops the run, as one without Finance's amount already did.
+- `jobs/add_correction_reasons.py` filled the reason once for the 1,884
+  lines corrected before the column existed, on a branch, and published
+  only after checking three counts were zero: applied lines without
+  Finance's amount, without Finance's reason, and lines with a reason but
+  no applied correction. It took 22.8 s.
+- `order_lines` now uses merge-on-read, so the update did not rewrite a
+  data file as planned above: it added the 1,884 changed rows and a 3.7 KB
+  delete file. All 1,884 lines carry one reason, "promo discount not
+  recorded on app orders".
+
 ## Alternatives considered
 
 ### Alternative A: Apply corrections in a view at query time

@@ -180,6 +180,56 @@ The layout above is kept.
   lines. Iceberg adds a column without rewriting data files, and the update
   rewrites only the files that hold those lines.
 
+### Revised in Phase 8: the announced changes, landed
+
+Adwoa's questions now look at the last 90 days by day and by category, and
+Finance wants every corrected line to say why. Both landed on the existing
+tables on 16 December, without rebuilding two years of history.
+
+- **Events partitioned by month and category.** The events table's partition
+  spec gained `category` (`ALTER TABLE ... ADD PARTITION FIELD category`),
+  which changes metadata only. Files already written keep the month-only
+  layout; every month written from now on is split by category, and a
+  search event (no category) goes in its own partition. I chose a partition
+  field over a sort order because every data file is one Parquet row group
+  (above): a sort would not let a reader skip anything, while a category
+  partition lets Iceberg skip whole files from metadata.
+- **Only the last 90 days rewritten.** The last 90 days run from 3 July to
+  1 October 2026, so I reprocessed 2026-07 to 2026-10 with the ordinary month
+  run, which writes the new layout. Each took 114.6 s to 169.0 s, inside the
+  3-minute target.
+- **A reason on every corrected line.** `order_lines` gained
+  `correction_reason` (metadata only) and now uses merge-on-read
+  (`write.merge.mode`), so an update writes a small delete file and the
+  changed rows instead of rewriting a data file. The corrections step sets the
+  reason in the same `MERGE` as the amount, and
+  `jobs/add_correction_reasons.py` filled it once, on a branch, for the 1,884
+  lines corrected before (ADR-002).
+- **Proof that history was not rewritten.**
+  [`checks/history_untouched.py`](../checks/history_untouched.py) recorded
+  every data file per month before the change and compared after
+  ([output](../results/checks/history_untouched_history.txt)). Every month
+  not reprocessed keeps every data file it had: 22 of 22 in events and in the
+  hourly counts, 21 of 21 in order lines, 3 of 3 in quarantine. In `main`'s
+  snapshot lineage the only data files removed are the four reprocessed
+  months'. The reason backfill removed none: all 1,884 corrected lines are in
+  2026-03, whose data file stayed, and the backfill added one data file of
+  1,884 rows and one delete file of 3.7 KB. Every run reconciled with nothing
+  unexplained.
+- **Measured** ([runtime_report.md](../runtime_report.md#phase-8-the-two-requirement-changes)):
+  a query on one category over the 90 days now reads 4 files and 78 MiB
+  instead of 17 files and 258 MiB (70% less), and one category on one day
+  reads 26 MiB instead of 58 MiB. At today's volume the wall time barely
+  moves (about 1.2 s to 0.9 s): the gain is in data read, which grows with
+  the volume.
+
+The cost: a month is now 5 or 6 smaller files instead of a few
+size-split ones (events: 89 to 93 files in all), and merge-on-read leaves
+delete files that every reader must apply until maintenance rewrites them
+(Phase 9). Months before July 2026 keep the old layout; a query over them
+reads by month only, as before, and they change layout only if they are
+reprocessed.
+
 ## Alternatives considered
 
 ### Alternative A: Partition by day

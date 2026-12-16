@@ -1,0 +1,11 @@
+run 20261216T103410Z_c4bf9e: add_correction_reasons, dataset history, scope full, branch run_20261216T103410Z_c4bf9e
+  tables ready, branch created: 3 s
+  reasons merged on the branch: 7 s
+    finance_corrections | applied corrections: 1,884
+    finance_corrections | lines with a reason: 1,884
+    finance_corrections | applied lines without Finance's amount: 0
+    finance_corrections | applied lines without Finance's reason: 0
+    finance_corrections | lines with a reason but no applied correction: 0
+  reconciled from the branch: 4 s
+  published and recorded: 1 s
+published
