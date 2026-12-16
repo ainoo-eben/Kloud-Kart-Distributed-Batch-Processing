@@ -548,6 +548,37 @@ run: 501, 694 and 739 s, against 485 to 496 s in step 7's two faster month
 runs. The first full rebuild ran under the same load (5,597 s of task time
 against 4,111 and 4,222 s in the other two).
 
+### Step 9, rejected: read the raw clickstream once per run
+
+A full rebuild reads the 9,229 raw clickstream files about six times: to
+count the event ids, to rank the repeated ones, for the curated and the
+quarantine writes, and twice in the reconciliation counts. Step 9 kept the
+checked raw rows on local disk for the run (Spark's `DISK_ONLY` cache, since
+they do not fit in the heap), so the raw files were read once
+(commit `5d69095`). The rerun check passed with it
+([output](results/checks/rerun_check_history_2026_02.txt)). It was measured
+with one full rebuild and one month run, then reverted (commit `b2e50ae`):
+
+| Query / stage | Step 8 | Step 9 | Change |
+|---|---|---|---|
+| First read of the raw files, which now also writes the 5.3 GB copy (full) | 137–243 s | 490.9 s | +248 to +354 s |
+| The later reads, from the copy (full) | about 445 s | about 255 s | about −190 s |
+| Quarantine written (full) | 96.4 s | 10.1 s | −86.3 s |
+| Curated events written (full) | 719.8 s | 1,008.9 s | +289.1 s (+40%) |
+| Full rebuild | 1,153.6 s (median) | 1,313.6 s (one run) | +160.0 s |
+| Curated events written (month) | 60.6 s (step 7) | 92.1 s | +31.5 s |
+| One month | 174.5 s (step 7, median) | 246.7 s (one run) | +72.2 s |
+
+Writing Spark's cache to disk cost more than the reads it saved. The
+computer was also busy during these two runs (Windows showed its processors
+55 to 67% busy, with Spark using half), which inflates the totals, but the
+first stage alone more than doubled. The remaining four runs were not taken.
+The rerun check ran on step 9's code; step 9 changed only how the events
+job reads, not how any table is written, so it also covers step 8's writes.
+
+Evidence: [full rebuild](results/spark/20261216T093124Z_step9_full_rebuild_run1/stages.txt),
+[month run](results/spark/20261216T095319Z_step9_month_run1/stages.txt).
+
 ## File-layout experiments
 
 Step 3 compared sorted and unsorted files. The other layout choices were
