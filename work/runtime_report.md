@@ -741,6 +741,17 @@ every data file before and after: all months not reprocessed keep every
 file they had, and in `main`'s lineage the only data files removed are the
 four reprocessed months'.
 
+The tables are now written differently, so the
+[rerun check](results/checks/rerun_check_history_2026_02.txt) ran again
+afterwards, on the same commit, and passed:
+- **Full rerun:** left every table's contents identical. That includes the
+  reasons the one-off job had filled, so the pipeline now produces them on
+  its own.
+- **Reprocess of 2026-02:** replaced only that month's files.
+
+That full rerun rewrote every month in the new layout. The history check
+above was taken before it.
+
 ### The questions on the last 90 days, before and after
 
 [`measurement/ninety_day_queries.py`](measurement/ninety_day_queries.py) runs
