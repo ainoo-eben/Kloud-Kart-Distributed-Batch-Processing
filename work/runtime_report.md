@@ -715,6 +715,17 @@ Both of today's targets hold, with little margin, on the lab machine when
 nothing else is running on it. At larger volumes Spark on this machine does
 not hold the full-rebuild target; ADR-004 covers what that means.
 
+**Rechecked on the final code.** The code measured above changed twice
+afterwards: Phase 8 added the category to the events layout, and Phase 10
+added the column contract, which reads every export file's footer before the
+first row (about 1 to 5 s over the 9,255 history files). One full rebuild of
+the final code, on the maintained lake, took
+[961.0 s](results/spark/20261216T194626Z_phase10_full_rebuild/summary.txt)
+(commit `a08cdc4`): 20% under the limit, with every step published and nothing
+unexplained, process memory at most 76% of the limit and no kill. Its curated
+events step took 614 s. It is one run, so it shows the target still holds on
+the final code; it does not replace the medians above.
+
 ## Phase 8: the two requirement changes
 
 On 16 December, commit `f4e39f5`, the history was changed in place: the
@@ -886,8 +897,12 @@ revision).
   is the lake's growth: no old snapshot has been expired yet, so every full
   rebuild has kept the previous files, and the events table's folder holds
   58 GB in 1,292 data files for a 1.8 GB table. Table maintenance has since
-  brought the lake down to 2.5 GiB (Phase 9 below), but no full rebuild has
-  been timed on the maintained lake, so this candidate is still untested. The slowdown continued through tuning
+  brought the lake down to 2.5 GiB (Phase 9 below). The first full rebuild
+  timed on the maintained lake (961.0 s, above) ran its curated events step
+  in 614 s: close to 14 December's 584 to 587 s, and faster than all six runs
+  of 15 December. That fits the lake's growth as a cause, but the run came
+  after hours of light load, so heat and other applications are not ruled
+  out, and the cause is still not established. The slowdown continued through tuning
   step 6: in the six full rebuilds after the restart, run one after another
   with only three month runs between them, the
   curated events step, whose code did not change, took 629, 682, 759, 761,

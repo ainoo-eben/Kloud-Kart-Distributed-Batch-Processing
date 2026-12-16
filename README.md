@@ -36,7 +36,7 @@ Listed in the recommended reading order.
 | Data findings and row reconciliation | [work/data_findings.md](work/data_findings.md) | In progress |
 | Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | [work/jobs/](work/jobs/) | Built: reference tables, curated events and order lines, the promotion table, and table maintenance |
 | Decision records (4 to 6) | [work/decisions/](work/decisions/) | Five written: table layout, duplicates and corrections, promotion baseline, no cluster needed, uneven work across tasks |
-| Measurement report | [work/runtime_report.md](work/runtime_report.md) | Measured: the Pandas baseline, nine Spark tuning steps, the file layouts, the single-machine alternative at today's volume and twice it, whether the targets held, the Phase 8 changes before and after, and table maintenance |
+| Measurement report | [work/runtime_report.md](work/runtime_report.md) | Measured: the Pandas baseline, nine Spark tuning steps, the file layouts, the single-machine alternative at today's volume and twice it, whether the targets held, the Phase 8 changes before and after, table maintenance, and a full rebuild of the final code |
 | Memo to the client | `work/client_memo.md` | Not started |
 | Improvement beyond the brief | [work/improvement.md](work/improvement.md) | Built and checked: data-quality trend alerts |
 | Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed once; updated after each drill |
