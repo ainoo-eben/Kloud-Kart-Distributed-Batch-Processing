@@ -132,6 +132,19 @@ full. Keep this output for the incident record.
   changed column. The run's branch holds what it had written, for
   inspection. Record the message and escalate to the data engineer; a rerun
   will stop again in the same place.
+- **The message says an export "breaks the column contract"**: a file
+  arrived with a column missing, renamed, of another type, or a CSV with a
+  different header. It names the column, how many files and the first one.
+  The step stopped before writing any row, so readers still see the last
+  published run; the step's branch, if it was made, is empty and is cleaned
+  up with 2.6 once the run has been rerun. Do not edit or move the export. Ask whoever sends it
+  whether the change is intended. If it is, the data engineer adds the new
+  shape to `jobs/schemas.py` as a variant, as was done when the order
+  exports changed in July 2025, and you rerun. If it is not, the sender
+  re-delivers the file and you rerun.
+- **A line says `column contract ... new column ... not read`**: an export
+  gained a column the pipeline does not use. Nothing is wrong, and the step
+  carries on. Mention it to the data engineer, in case the column is wanted.
 
 ### 2.4 Rerun the same scope
 
