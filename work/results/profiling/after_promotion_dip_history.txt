@@ -1,6 +1,3 @@
-before: 74	96780686243646884748
-published
-after:  74	96780686243646884748
 dataset history: windows with at least 3 usable days on each side: 74 promotions, 795 placebo windows
 
 === 1. after against before: mean of the days after / mean of the days before - 1

@@ -1,0 +1,80 @@
+
+=== clickstream: 9,229 files, 2 schema variant(s)
+
+  variant 1: 9,199 files in 448 folder(s), from ingest_date=2025-07-13 to ingest_date=2026-10-03
+    event_id         string                       nullable
+    session_id       string                       nullable
+    customer_id      int64                        nullable
+    product_id       int32                        nullable
+    event_type       string                       nullable
+    event_ts         timestamp[us, tz=UTC]        nullable
+    price_pesewas    int64                        nullable
+    device           string                       nullable
+    city             string                       nullable
+    referrer         string                       nullable
+    order_id         string                       nullable
+    app_version      string                       nullable
+
+  variant 2: 30 files in 11 folder(s), from year=2024/month=09 to year=2025/month=07
+    event_id         string                       nullable
+    session_id       string                       nullable
+    customer_id      int64                        nullable
+    product_id       int32                        nullable
+    event_type       string                       nullable
+    event_ts         timestamp[us]                nullable
+    price_ghs        double                       nullable
+    device           string                       nullable
+    city             string                       nullable
+    referrer         string                       nullable
+    order_id         string                       nullable
+
+=== orders: 25 files, 2 schema variant(s)
+
+  variant 1: 9 files in 9 folder(s), from export_date=2024-11-02 to export_date=2025-07-02
+    order_id         string                       nullable
+    line_no          int32                        nullable
+    customer_id      int64                        nullable
+    product_id       int32                        nullable
+    quantity         int32                        nullable
+    unit_price_ghs   decimal128(12, 2)            nullable
+    discount_ghs     decimal128(12, 2)            nullable
+    promo_code       string                       nullable
+    order_ts         timestamp[us]                nullable
+    channel          string                       nullable
+    city             string                       nullable
+    status           string                       nullable
+    exported_at      timestamp[us]                nullable
+
+  variant 2: 16 files in 16 folder(s), from export_date=2025-08-02 to export_date=2026-10-02
+    order_id         string                       nullable
+    line_no          int32                        nullable
+    customer_id      string                       nullable
+    product_id       int32                        nullable
+    quantity         int32                        nullable
+    unit_price_ghs   decimal128(12, 2)            nullable
+    discount_ghs     decimal128(12, 2)            nullable
+    promo_code       string                       nullable
+    order_ts         timestamp[us]                nullable
+    channel          string                       nullable
+    city             string                       nullable
+    status           string                       nullable
+    exported_at      timestamp[us]                nullable
+
+=== reference: 1 files, 1 schema variant(s)
+
+  variant 1: 1 files in 1 folder(s), from (top level) to (top level)
+    product_id       int32                        nullable
+    product_name     string                       nullable
+    category         string                       nullable
+    subcategory      string                       nullable
+    brand            string                       nullable
+    list_price_ghs   decimal128(12, 2)            nullable
+    launched_on      date32[day]                  nullable
+
+=== reference/promotions.csv: 74 data rows
+    header:    promo_code,promo_name,category,hero_product_id,discount_pct,starts_at_local,ends_at_local
+    first row: FS2410A,Flash sale: Fashion,Fashion,10664,25,2024-10-07 20:00,2024-10-07 22:00
+
+=== corrections/finance_corrections.csv: 1,891 data rows
+    header:    order_id,line_no,correct_discount_ghs,reason,raised_on
+    first row: KK-2978808,1,230.00,promo discount not recorded on app orders,2026-09-18

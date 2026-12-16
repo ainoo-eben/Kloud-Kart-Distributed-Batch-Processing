@@ -29,21 +29,21 @@ building fixtures
   ok   message: STOPPED, nothing published by this step: event type outside the known list (F-01): new click
   ok   stop_test_curated/events: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
-  branch left on stop_test_curated/events for inspection: run_20261216T192845Z_10bc50
+  branch left on stop_test_curated/events for inspection: run_20261216T220029Z_97dea2
 
 === negative_customer: build_events
   ok   exit code 2 (expected 2)
   ok   message: STOPPED, nothing published by this step: negative customer_id (F-07) on event E600626
   ok   stop_test_curated/events: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
-  branch left on stop_test_curated/events for inspection: run_20261216T192903Z_e0efb0
+  branch left on stop_test_curated/events for inspection: run_20261216T220047Z_12c1eb
 
 === differing_event_copies: build_events
   ok   exit code 2 (expected 2)
   ok   message: STOPPED, nothing published by this step: copies differ beyond their arrival (ADR-002): event ev713521
   ok   stop_test_curated/events: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
-  branch left on stop_test_curated/events for inspection: run_20261216T192924Z_351fbd
+  branch left on stop_test_curated/events for inspection: run_20261216T220109Z_5449b0
 
 === unknown_status: build_order_lines
   ok   exit code 2 (expected 2)
@@ -51,7 +51,7 @@ building fixtures
   ok   stop_test_curated/order_lines: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
   ok   stop_test_curated/finance_corrections: main unchanged
-  branch left on stop_test_curated/order_lines for inspection: run_20261216T192945Z_96d35c
+  branch left on stop_test_curated/order_lines for inspection: run_20261216T220133Z_60d6cf
 
 === unknown_channel: build_order_lines
   ok   exit code 2 (expected 2)
@@ -59,7 +59,7 @@ building fixtures
   ok   stop_test_curated/order_lines: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
   ok   stop_test_curated/finance_corrections: main unchanged
-  branch left on stop_test_curated/order_lines for inspection: run_20261216T193001Z_2fb5d9
+  branch left on stop_test_curated/order_lines for inspection: run_20261216T220150Z_f26e83
 
 === malformed_customer: build_order_lines
   ok   exit code 2 (expected 2)
@@ -67,7 +67,7 @@ building fixtures
   ok   stop_test_curated/order_lines: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
   ok   stop_test_curated/finance_corrections: main unchanged
-  branch left on stop_test_curated/order_lines for inspection: run_20261216T193017Z_419bd6
+  branch left on stop_test_curated/order_lines for inspection: run_20261216T220208Z_ce532b
 
 === two_hour_gap: build_order_lines
   ok   exit code 2 (expected 2)
@@ -75,7 +75,7 @@ building fixtures
   ok   stop_test_curated/order_lines: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
   ok   stop_test_curated/finance_corrections: main unchanged
-  branch left on stop_test_curated/order_lines for inspection: run_20261216T193034Z_a07a4b
+  branch left on stop_test_curated/order_lines for inspection: run_20261216T220225Z_865b90
 
 === status_goes_back_to_pending: build_order_lines
   ok   exit code 2 (expected 2)
@@ -83,7 +83,7 @@ building fixtures
   ok   stop_test_curated/order_lines: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
   ok   stop_test_curated/finance_corrections: main unchanged
-  branch left on stop_test_curated/order_lines for inspection: run_20261216T193050Z_587d3a
+  branch left on stop_test_curated/order_lines for inspection: run_20261216T220244Z_4b4e36
 
 === export_in_no_format: build_order_lines
   ok   exit code 2 (expected 2)
@@ -91,7 +91,7 @@ building fixtures
   ok   stop_test_curated/order_lines: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
   ok   stop_test_curated/finance_corrections: main unchanged
-  branch left on stop_test_curated/order_lines for inspection: run_20261216T193113Z_c39144
+  branch left on stop_test_curated/order_lines for inspection: run_20261216T220310Z_78bad1
 
 === conflicting_corrections: build_order_lines
   ok   exit code 2 (expected 2)
@@ -99,22 +99,22 @@ building fixtures
   ok   stop_test_curated/order_lines: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
   ok   stop_test_curated/finance_corrections: main unchanged
-  branch left on stop_test_curated/order_lines for inspection: run_20261216T193125Z_0227e9
+  branch left on stop_test_curated/order_lines for inspection: run_20261216T220323Z_2b7b8a
 
 === renamed_order_column: build_order_lines
   ok   exit code 2 (expected 2)
-  ok   message: STOPPED, nothing published by this step: orders exports break the column contract (schemas.py): column promo_code is missing in 1 file(s), first export_date=2025-09-02/part-00000-48560e05-ceae-4935-ab32-c70823767786.c000.snappy.parquet
+  ok   message: STOPPED, nothing published by this step: orders exports break the column contract (schemas.py): column promo_code is missing in 1 file(s), first export_date=2025-09-02/part-00000-d9075dec-c900-4268-b80e-65c6fc170e9e.c000.snappy.parquet
   ok   stop_test_curated/order_lines: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
   ok   stop_test_curated/finance_corrections: main unchanged
-  branch left on stop_test_curated/order_lines for inspection: run_20261216T193137Z_5e4693
+  branch left on stop_test_curated/order_lines for inspection: run_20261216T220335Z_7e0365
 
 === changed_event_column_type: build_events
   ok   exit code 2 (expected 2)
-  ok   message: STOPPED, nothing published by this step: clickstream exports break the column contract (schemas.py): column price_pesewas is double, expected bigint in 1 file(s), first ingest_date=2025-08-08/part-00000-7234440b-213a-4403-bd39-455d0a4a30ed.c000.snappy.parquet
+  ok   message: STOPPED, nothing published by this step: clickstream exports break the column contract (schemas.py): column price_pesewas is double, expected bigint in 1 file(s), first ingest_date=2025-08-08/part-00000-fe41fa92-b7b2-4eff-b597-e29365611448.c000.snappy.parquet
   ok   stop_test_curated/events: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
-  branch left on stop_test_curated/events for inspection: run_20261216T193149Z_3afe16
+  branch left on stop_test_curated/events for inspection: run_20261216T220348Z_5ddd95
 
 === renamed_csv_column: build_order_lines
   ok   exit code 2 (expected 2)
@@ -122,7 +122,7 @@ building fixtures
   ok   stop_test_curated/order_lines: main unchanged
   ok   stop_test_audit/quarantine: main unchanged
   ok   stop_test_curated/finance_corrections: main unchanged
-  branch left on stop_test_curated/order_lines for inspection: run_20261216T193159Z_f33f81
+  branch left on stop_test_curated/order_lines for inspection: run_20261216T220358Z_473316
 
 === added_order_column: build_order_lines
   ok   exit code 0 (expected 0)

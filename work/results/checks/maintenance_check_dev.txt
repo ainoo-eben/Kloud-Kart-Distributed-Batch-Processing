@@ -1,0 +1,115 @@
+dataset dev: state before
+
+=== maintain
+run 20261216T221029Z_2b0d93: maintain_tables, dataset dev, maintaining
+
+lake.dev_curated.products: 0 MiB on disk
+  compaction: nothing to do
+  expiry: 1 snapshot(s) expired, 3 kept; deleted 1 data, 0 delete and 2 manifest file(s)
+  orphan files: none older than 24 hours
+  now 0 MiB on disk
+  products maintained: 8 s
+
+lake.dev_curated.promotions: 0 MiB on disk
+  compaction: nothing to do
+  expiry: 1 snapshot(s) expired, 3 kept; deleted 1 data, 0 delete and 2 manifest file(s)
+  orphan files: none older than 24 hours
+  now 0 MiB on disk
+  promotions maintained: 6 s
+
+lake.dev_curated.events: 70 MiB on disk
+  compaction: nothing to do
+  expiry: 2 snapshot(s) expired, 3 kept; deleted 2 data, 0 delete and 2 manifest file(s)
+  orphan files: none older than 24 hours
+  now 68 MiB on disk
+  events maintained: 6 s
+
+lake.dev_curated.hourly_shopper_counts: 1 MiB on disk
+  compaction: nothing to do
+  expiry: 2 snapshot(s) expired, 3 kept; deleted 2 data, 0 delete and 2 manifest file(s)
+  orphan files: none older than 24 hours
+  now 1 MiB on disk
+  hourly_shopper_counts maintained: 5 s
+
+lake.dev_curated.order_lines: 8 MiB on disk
+  compaction: rewrote [order_ts >= TIMESTAMP '2026-03-01' AND order_ts < TIMESTAMP '2026-04-01']: 1 delete file(s); 2 data files into 1, 1 delete file(s) removed
+  expiry: 6 snapshot(s) expired, 10 kept; deleted 4 data, 0 delete and 5 manifest file(s)
+  orphan files: 4 deleted
+    e.g. file:/home/jovyan/lake/warehouse/dev_curated/order_lines/metadata/v1.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/dev_curated/order_lines/metadata/v2.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/dev_curated/order_lines/metadata/v3.metadata.json
+  now 8 MiB on disk
+  order_lines maintained: 7 s
+
+lake.dev_curated.finance_corrections: 1 MiB on disk
+  compaction: rewrote [TRUE]: 31 data files where 1 would do; 31 data files into 1, 0 delete file(s) removed
+  expiry: 2 snapshot(s) expired, 5 kept; deleted 62 data, 0 delete and 4 manifest file(s)
+  orphan files: none older than 24 hours
+  now 1 MiB on disk
+  finance_corrections maintained: 5 s
+
+lake.dev_audit.quarantine: 3 MiB on disk
+  compaction: nothing to do
+  expiry: 4 snapshot(s) expired, 6 kept; deleted 0 data, 0 delete and 0 manifest file(s)
+  orphan files: 17 deleted
+    e.g. file:/home/jovyan/lake/warehouse/dev_audit/quarantine/metadata/v14.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/dev_audit/quarantine/metadata/v9.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/dev_audit/quarantine/metadata/v5.metadata.json
+  now 3 MiB on disk
+  quarantine maintained: 4 s
+
+lake.dev_audit.reconciliation: 3 MiB on disk
+  compaction: rewrote [TRUE]: 29 data files where 1 would do; 29 data files into 1, 0 delete file(s) removed
+  expiry: 6 snapshot(s) expired, 12 kept; deleted 0 data, 0 delete and 0 manifest file(s)
+  orphan files: none older than 24 hours
+  now 3 MiB on disk
+  reconciliation maintained: 5 s
+
+lake.dev_marts.promotion_performance: 3 MiB on disk
+  compaction: rewrote [TRUE]: 8 data files where 1 would do; 8 data files into 1, 0 delete file(s) removed
+  expiry: 2 snapshot(s) expired, 5 kept; deleted 16 data, 0 delete and 4 manifest file(s)
+  orphan files: none older than 24 hours
+  now 3 MiB on disk
+  promotion_performance maintained: 4 s
+
+=== checks
+  ok   products: same contents (1,200 rows in 1 groups)
+  ok   promotions: same contents (74 rows in 1 groups)
+  ok   events: same contents (2,156,831 rows in 25 groups)
+  ok   hourly_shopper_counts: same contents (82,008 rows in 25 groups)
+  ok   order_lines: same contents (101,727 rows in 24 groups)
+  ok   finance_corrections: same contents (35 rows in 1 groups)
+  ok   quarantine: same contents (12,538 rows in 2 groups)
+  ok   promotion_performance: same contents (74 rows in 1 groups)
+  ok   reconciliation: same rows (504)
+  ok   products: same tags and branches (main)
+  ok   promotions: same tags and branches (main)
+  ok   events: same tags and branches (main)
+  ok   hourly_shopper_counts: same tags and branches (main)
+  ok   order_lines: same tags and branches (after_corrections, before_corrections, main)
+  ok   finance_corrections: same tags and branches (main)
+  ok   quarantine: same tags and branches (main)
+  ok   reconciliation: same tags and branches (main)
+  ok   promotion_performance: same tags and branches (main)
+  ok   order_lines tag before_corrections: same rows and discount total (101727, Decimal('2575744.09'))
+  ok   order_lines tag after_corrections: same rows and discount total (101727, Decimal('2577953.09'))
+  ok   products: holds its last 3 runs and nothing older
+  ok   products: nothing left to compact
+  ok   promotions: holds its last 3 runs and nothing older
+  ok   promotions: nothing left to compact
+  ok   events: holds its last 3 runs and nothing older
+  ok   events: nothing left to compact
+  ok   hourly_shopper_counts: holds its last 3 runs and nothing older
+  ok   hourly_shopper_counts: nothing left to compact
+  ok   order_lines: holds its last 3 runs and nothing older
+  ok   order_lines: nothing left to compact
+  ok   finance_corrections: holds its last 3 runs and nothing older
+  ok   finance_corrections: nothing left to compact
+  ok   quarantine: holds its last 3 runs and nothing older
+  ok   quarantine: nothing left to compact
+  ok   reconciliation: holds its last 3 runs and nothing older
+  ok   reconciliation: nothing left to compact
+  ok   promotion_performance: holds its last 3 runs and nothing older
+  ok   promotion_performance: nothing left to compact
+
+all checks passed

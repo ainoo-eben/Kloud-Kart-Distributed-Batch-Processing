@@ -1,0 +1,3 @@
+raw clickstream file sizes, history (old platform: year=/month= folders; new platform: ingest_date= folders)
+old platform: 30 files, 693 MiB in all, median 30.39 MiB, largest 34.7 MiB, row groups per file 1 to 2, rows per file median 1,546,940, largest 1,768,825
+new platform: 9,199 files, 1,271 MiB in all, median 0.03 MiB, largest 6.1 MiB, row groups per file 1 to 1, rows per file median 1,339, largest 429,495

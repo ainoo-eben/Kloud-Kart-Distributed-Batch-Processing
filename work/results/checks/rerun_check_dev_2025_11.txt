@@ -1,8 +1,8 @@
 dataset dev: state before
 
 === 1. rerun the full pipeline
-run 20261213T205725Z_c7f8bc: build_reference, dataset dev, scope full, branch run_20261213T205725Z_c7f8bc
-  checked: 3 s
+run 20261216T220530Z_556f2e: build_reference, dataset dev, scope full, branch run_20261216T220530Z_556f2e
+  checked: 4 s
   written to the branch: 1 s
     products | rows read: 1,200
     products | curated: 1,200
@@ -12,22 +12,26 @@ run 20261213T205725Z_c7f8bc: build_reference, dataset dev, scope full, branch ru
     promotions | unexplained: 0
   published and recorded: 1 s
 published
-run 20261213T205725Z_c7f8bc: build_events, dataset dev, scope full, branch run_20261213T205725Z_c7f8bc
+run 20261216T220530Z_556f2e: build_events, dataset dev, scope full, branch run_20261216T220530Z_556f2e
   tables ready, branch created: 0 s
-  curated events written to the branch: 34 s
-  quarantine written to the branch: 24 s
+  curated events written to the branch: 65 s
+  hourly shopper counts written to the branch: 3 s
+  quarantine written to the branch: 10 s
     events | rows read: 2,165,073
     events | curated: 2,156,831
     events | quarantined: repeated delivery: 8,242
     events | unexplained: 0
+    hourly_shopper_counts | curated views, cart adds and purchases: 1,937,061
+    hourly_shopper_counts | hours with any of them: 17,010
+    hourly_shopper_counts | events the hourly counts do not add up to: 0
     events | outside the month reprocess window: 0
-  reconciled from the branch: 9 s
+  reconciled from the branch: 11 s
   published and recorded: 0 s
 published
-run 20261213T205725Z_c7f8bc: build_order_lines, dataset dev, scope full, branch run_20261213T205725Z_c7f8bc
-  tables ready, branch created: 0 s
-  curated order lines written to the branch: 5 s
-  Finance's corrections merged on the branch: 3 s
+run 20261216T220530Z_556f2e: build_order_lines, dataset dev, scope full, branch run_20261216T220530Z_556f2e
+  tables ready, branch created: 1 s
+  curated order lines written to the branch: 6 s
+  Finance's corrections merged on the branch: 2 s
   quarantine written to the branch: 3 s
   correction outcomes written to the branch: 3 s
     order_lines | rows read: 106,023
@@ -45,32 +49,59 @@ run 20261213T205725Z_c7f8bc: build_order_lines, dataset dev, scope full, branch 
     finance_corrections | flag: bought outside every promotion window: 0
     finance_corrections | flag: differs from the implied promotion discount: 0
     finance_corrections | applied lines without Finance's amount: 0
+    finance_corrections | applied lines without Finance's reason: 0
   reconciled from the branch: 3 s
   published and recorded: 0 s
 published
-  pipeline 20261213T205725Z_c7f8bc, scope full: 90 s
+run 20261216T220530Z_556f2e: build_promotion_performance, dataset dev, scope full, branch run_20261216T220530Z_556f2e
+  table ready, branch created: 1 s
+  rules and margins of error measured: 8 s
+  written to the branch: 4 s
+    promotion_performance | promotions read: 74
+    promotion_performance | rows written: 74
+    promotion_performance | unexplained: 0
+    promotion_performance | rows whose retail revenue by status does not add up: 0
+    promotion_performance | rows whose retail and large-buyer revenue do not add up to the total: 0
+    promotion_performance | days of history: 731  (2024-10-01 to 2026-10-01)
+    promotion_performance | days with almost no orders, left out of baselines: 3  (2025-07-12, 2025-07-13, 2026-10-01)
+    promotion_performance | large buyers: 1
+    promotion_performance | placebo windows measured: 799  (views ±45.6%, cart_adds ±74.2%, purchases ±100.0%, retail_orders ±100.0%, retail_revenue_ghs ±127.8%, total_orders ±100.0%, total_revenue_ghs ±112.7%)
+    promotion_performance | promotions with fewer than 7 comparison days: 0
+    promotion_performance | promotions where one line is over 10% of revenue: 42
+    promotion_performance | promotions with retail orders higher than ordinary days: 73
+    promotion_performance | promotions with retail revenue higher than ordinary days: 73
+  reconciled from the branch: 0 s
+  published and recorded: 0 s
+published
+  pipeline 20261216T220530Z_556f2e, scope full: 127 s
 
 checks
   ok   products: same contents (1,200 rows in 1 groups)
   ok   promotions: same contents (74 rows in 1 groups)
   ok   events: same contents (2,156,831 rows in 25 groups)
+  ok   hourly_shopper_counts: same contents (82,008 rows in 25 groups)
   ok   order_lines: same contents (101,727 rows in 24 groups)
   ok   finance_corrections: same contents (35 rows in 1 groups)
   ok   quarantine: same contents (12,538 rows in 2 groups)
+  ok   promotion_performance: same contents (74 rows in 1 groups)
 
 === 2. reprocess 2025-11
 reference tables left as they are: a month run does not rebuild them
-run 20261213T205915Z_de2242: build_events, dataset dev, scope 2025-11, branch run_20261213T205915Z_de2242
+run 20261216T220758Z_8b80f2: build_events, dataset dev, scope 2025-11, branch run_20261216T220758Z_8b80f2
   tables ready, branch created: 0 s
-  curated events written to the branch: 3 s
-  quarantine written to the branch: 2 s
+  curated events written to the branch: 4 s
+  hourly shopper counts written to the branch: 1 s
+  quarantine written to the branch: 1 s
     events | rows read: 93,531
     events | curated: 93,531
     events | unexplained: 0
+    hourly_shopper_counts | curated views, cart adds and purchases: 83,929
+    hourly_shopper_counts | hours with any of them: 705
+    hourly_shopper_counts | events the hourly counts do not add up to: 0
   reconciled from the branch: 1 s
   published and recorded: 0 s
 published
-run 20261213T205915Z_de2242: build_order_lines, dataset dev, scope 2025-11, branch run_20261213T205915Z_de2242
+run 20261216T220758Z_8b80f2: build_order_lines, dataset dev, scope 2025-11, branch run_20261216T220758Z_8b80f2
   tables ready, branch created: 0 s
   curated order lines written to the branch: 2 s
   Finance's corrections merged on the branch: 1 s
@@ -91,21 +122,47 @@ run 20261213T205915Z_de2242: build_order_lines, dataset dev, scope 2025-11, bran
     finance_corrections | flag: bought outside every promotion window: 0
     finance_corrections | flag: differs from the implied promotion discount: 0
     finance_corrections | applied lines without Finance's amount: 0
+    finance_corrections | applied lines without Finance's reason: 0
   reconciled from the branch: 2 s
   published and recorded: 0 s
 published
-  pipeline 20261213T205915Z_de2242, scope 2025-11: 16 s
+run 20261216T220758Z_8b80f2: build_promotion_performance, dataset dev, scope 2025-11, branch run_20261216T220758Z_8b80f2
+  table ready, branch created: 0 s
+  rules and margins of error measured: 8 s
+  written to the branch: 5 s
+    promotion_performance | promotions read: 74
+    promotion_performance | rows written: 74
+    promotion_performance | unexplained: 0
+    promotion_performance | rows whose retail revenue by status does not add up: 0
+    promotion_performance | rows whose retail and large-buyer revenue do not add up to the total: 0
+    promotion_performance | days of history: 731  (2024-10-01 to 2026-10-01)
+    promotion_performance | days with almost no orders, left out of baselines: 3  (2025-07-12, 2025-07-13, 2026-10-01)
+    promotion_performance | large buyers: 1
+    promotion_performance | placebo windows measured: 799  (views ±45.6%, cart_adds ±74.2%, purchases ±100.0%, retail_orders ±100.0%, retail_revenue_ghs ±127.8%, total_orders ±100.0%, total_revenue_ghs ±112.7%)
+    promotion_performance | promotions with fewer than 7 comparison days: 0
+    promotion_performance | promotions where one line is over 10% of revenue: 42
+    promotion_performance | promotions with retail orders higher than ordinary days: 73
+    promotion_performance | promotions with retail revenue higher than ordinary days: 73
+  reconciled from the branch: 0 s
+  published and recorded: 0 s
+published
+  pipeline 20261216T220758Z_8b80f2, scope 2025-11: 30 s
 
 checks
   ok   products: same contents (1,200 rows in 1 groups)
   ok   promotions: same contents (74 rows in 1 groups)
   ok   events: same contents (2,156,831 rows in 25 groups)
+  ok   hourly_shopper_counts: same contents (82,008 rows in 25 groups)
   ok   order_lines: same contents (101,727 rows in 24 groups)
   ok   finance_corrections: same contents (35 rows in 1 groups)
   ok   quarantine: same contents (12,538 rows in 2 groups)
+  ok   promotion_performance: same contents (74 rows in 1 groups)
   ok   events: same partitions (25)
   ok   events: other months keep the same data files (24 of 24)
-  ok   events: 2025-11 rewritten (1 files replaced by 1)
+  ok   events: 2025-11 rewritten (5 files replaced by 5)
+  ok   hourly_shopper_counts: same partitions (25)
+  ok   hourly_shopper_counts: other months keep the same data files (24 of 24)
+  ok   hourly_shopper_counts: 2025-11 rewritten (1 files replaced by 1)
   ok   order_lines: same partitions (24)
   ok   order_lines: other months keep the same data files (23 of 23)
   ok   order_lines: 2025-11 rewritten (1 files replaced by 1)

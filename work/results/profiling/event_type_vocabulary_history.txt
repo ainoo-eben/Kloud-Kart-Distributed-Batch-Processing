@@ -1,0 +1,14 @@
+old platform (year=/month=): 30 files, 35,338,244 events
+  event_ts range: 2024-09-30 23:19:26 to 2025-07-12 00:35:57
+  page_view      26,462,803
+  cart_add        3,610,649
+  search          2,210,237
+  purchase        1,672,489
+  wishlist        1,382,066
+new platform (ingest_date=): 9,199 files, 72,585,144 events
+  event_ts range: 2025-07-13 23:16:45+00:00 to 2026-10-01 00:25:20+00:00
+  view           54,353,439
+  add_to_cart     7,415,279
+  search          4,541,088
+  purchase        3,437,401
+  wishlist        2,837,937

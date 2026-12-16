@@ -1,4 +1,3 @@
-published
 dataset dev: 74 promotions; analyst report /home/jovyan/work/results/baseline/20261212T124115Z_scale_0_02/baseline_report.csv (74 rows); table lake.dev_marts.promotion_performance
 
 === views
@@ -55,4 +54,3 @@ dataset dev: 74 promotions; analyst report /home/jovyan/work/results/baseline/20
   ok   revenue_ghs: step 6 = the table's retail_revenue_ghs for all 74 promotions (largest gap 0.0000)
 
 all checks passed: every difference from the analyst's report is explained
-exit 0
