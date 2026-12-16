@@ -15,7 +15,7 @@ Phase 4 exit gate, on tables that have already been built in full:
      compared.
 
 Run inside the spark container:
-    spark-submit /home/jovyan/work/checks/rerun_check.py <dataset> <YYYY-MM>
+    spark-submit --driver-memory 3g /home/jovyan/work/checks/rerun_check.py <dataset> <YYYY-MM>
 """
 
 import sys
@@ -46,7 +46,6 @@ ROW_GROUP = {
     "order_lines": "date_format(order_ts, 'yyyy-MM')",
     "quarantine": "concat(source, ' ', date_format(row_month, 'yyyy-MM'))",
 }
-UNPARTITIONED = ["products", "promotions", "finance_corrections"]
 
 
 def check(condition: bool, message: str) -> None:
@@ -57,45 +56,63 @@ def check(condition: bool, message: str) -> None:
 
 @dataclass
 class TableState:
-    fingerprint: dict[str, tuple[int, int]]   # group -> (rows, summed hash)
-    files: dict[str, frozenset[str]]          # partition (or "all") -> data file paths
+    fingerprint: dict[str, tuple[int, int]]  # group -> (rows, summed hash)
+    files: dict[str, frozenset[str]]  # partition (or "all") -> data file paths
     snapshot: int
 
 
 def fingerprint(frame: DataFrame, group: str) -> dict[str, tuple[int, int]]:
-    columns = [c for c in frame.columns if c != "run_id"]
+    columns = [column for column in frame.columns if column != "run_id"]
     row_hash = F.xxhash64(*columns).cast("decimal(38,0)")
-    rows = (frame.groupBy(F.expr(group).alias("g"))
-            .agg(F.count(F.lit(1)).alias("rows"), F.sum(row_hash).alias("hash")).collect())
-    return {r.g: (r.rows, int(r.hash)) for r in rows}
+    rows = (
+        frame.groupBy(F.expr(group).alias("group_key"))
+        .agg(F.count(F.lit(1)).alias("rows"), F.sum(row_hash).alias("hash"))
+        .collect()
+    )
+    return {row.group_key: (row.rows, int(row.hash)) for row in rows}
 
 
 def files(spark: SparkSession, table: str, month_expr: str | None) -> dict[str, frozenset[str]]:
     key = F.expr(month_expr) if month_expr else F.lit("all")
-    grouped = (spark.table(f"{table}.files").groupBy(key.alias("k"))
-               .agg(F.collect_set("file_path").alias("paths")).collect())
-    return {r.k: frozenset(r.paths) for r in grouped}
+    grouped = (
+        spark.table(f"{table}.files")
+        .groupBy(key.alias("partition_key"))
+        .agg(F.collect_set("file_path").alias("paths"))
+        .collect()
+    )
+    return {row.partition_key: frozenset(row.paths) for row in grouped}
 
 
 def state(spark: SparkSession, tables: lake_tables.Tables) -> dict[str, TableState]:
     result = {}
-    for name in ["products", "promotions", "events", "hourly_shopper_counts", "order_lines",
-                 "finance_corrections", "quarantine", "promotion_performance"]:
+    for name in [
+        "products",
+        "promotions",
+        "events",
+        "hourly_shopper_counts",
+        "order_lines",
+        "finance_corrections",
+        "quarantine",
+        "promotion_performance",
+    ]:
         table = getattr(tables, name)
         snapshot = spark.sql(f"SELECT snapshot_id FROM {table}.refs WHERE name = 'main'").first()[0]
         result[name] = TableState(
             fingerprint=fingerprint(spark.table(table), ROW_GROUP.get(name, "'all'")),
             files=files(spark, table, PARTITION_MONTH.get(name)),
-            snapshot=snapshot)
+            snapshot=snapshot,
+        )
     return result
 
 
 def compare_contents(before: dict[str, TableState], after: dict[str, TableState]) -> None:
     for name, old in before.items():
         new = after[name]
-        rows = sum(r for r, _ in new.fingerprint.values())
-        check(old.fingerprint == new.fingerprint,
-              f"{name}: same contents ({rows:,} rows in {len(new.fingerprint)} groups)")
+        rows = sum(row_count for row_count, _ in new.fingerprint.values())
+        check(
+            old.fingerprint == new.fingerprint,
+            f"{name}: same contents ({rows:,} rows in {len(new.fingerprint)} groups)",
+        )
 
 
 def in_month(key: str, month: str) -> bool:
@@ -127,17 +144,20 @@ def main() -> None:
     for name in PARTITION_MONTH:
         old, new = after_full[name].files, after_month[name].files
         check(set(old) == set(new), f"{name}: same partitions ({len(new)})")
-        others = [k for k in old if not in_month(k, month)]
-        unchanged = [k for k in others if old[k] == new.get(k)]
-        check(len(unchanged) == len(others),
-              f"{name}: other months keep the same data files ({len(unchanged)} of {len(others)})")
-        for key in [k for k in old if in_month(k, month)]:
-            check(old[key].isdisjoint(new.get(key, frozenset())),
-                  f"{name}: {key} rewritten ({len(old[key])} files replaced by "
-                  f"{len(new.get(key, frozenset()))})")
+        others = [key for key in old if not in_month(key, month)]
+        unchanged = [key for key in others if old[key] == new.get(key)]
+        check(
+            len(unchanged) == len(others),
+            f"{name}: other months keep the same data files ({len(unchanged)} of {len(others)})",
+        )
+        for key in [partition_key for partition_key in old if in_month(partition_key, month)]:
+            check(
+                old[key].isdisjoint(new.get(key, frozenset())),
+                f"{name}: {key} rewritten ({len(old[key])} files replaced by "
+                f"{len(new.get(key, frozenset()))})",
+            )
     for name in ["products", "promotions"]:
-        check(after_full[name].snapshot == after_month[name].snapshot,
-              f"{name}: not touched (same snapshot)")
+        check(after_full[name].snapshot == after_month[name].snapshot, f"{name}: not touched (same snapshot)")
 
     spark.stop()
     if failures:

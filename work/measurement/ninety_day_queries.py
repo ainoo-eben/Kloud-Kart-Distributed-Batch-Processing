@@ -35,8 +35,11 @@ def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     tables = lake_tables.for_dataset(sys.argv[1])
-    spark = (SparkSession.builder.appName("ninety day queries")
-             .config("spark.sql.session.timeZone", "UTC").getOrCreate())
+    spark = (
+        SparkSession.builder.appName("ninety day queries")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
     stage = pipeline_run.Stage()
     last = spark.table(tables.events).agg(F.max("event_ts")).first()[0]
     since = last - timedelta(days=DAYS)
@@ -49,21 +52,30 @@ def main() -> None:
     day = F.to_date("event_ts").alias("day")
     queries = {
         "every category by day": lambda: events.groupBy(day, "category").agg(
-            *[F.sum((F.col("event_type") == t).cast("long")).alias(t)
-              for t in ("view", "add_to_cart", "purchase")]),
-        "one category by day and device": lambda: events
-            .filter(F.col("category") == CATEGORY)
-            .groupBy(day, "device").agg(
+            *[
+                F.sum((F.col("event_type") == event_type).cast("long")).alias(event_type)
+                for event_type in ("view", "add_to_cart", "purchase")
+            ]
+        ),
+        "one category by day and device": lambda: (
+            events.filter(F.col("category") == CATEGORY)
+            .groupBy(day, "device")
+            .agg(
                 F.sum((F.col("event_type") == "view").cast("long")).alias("views"),
-                F.sum((F.col("event_type") == "purchase").cast("long")).alias("purchases")),
-        "one category on one day": lambda: events
-            .filter((F.col("category") == CATEGORY) & (F.to_date("event_ts") == F.lit(one_day)))
-            .groupBy(F.hour("event_ts").alias("hour"), "event_type").count(),
+                F.sum((F.col("event_type") == "purchase").cast("long")).alias("purchases"),
+            )
+        ),
+        "one category on one day": lambda: (
+            events.filter((F.col("category") == CATEGORY) & (F.to_date("event_ts") == F.lit(one_day)))
+            .groupBy(F.hour("event_ts").alias("hour"), "event_type")
+            .count()
+        ),
         "orders, every category by day": lambda: lines.groupBy(
-            F.to_date("order_ts").alias("day"), "category").agg(
-                F.countDistinct("order_id").alias("orders"),
-                F.sum(F.col("quantity") * F.col("unit_price_ghs") - F.col("discount_ghs"))
-                .alias("revenue_ghs")),
+            F.to_date("order_ts").alias("day"), "category"
+        ).agg(
+            F.countDistinct("order_id").alias("orders"),
+            F.sum(F.col("quantity") * F.col("unit_price_ghs") - F.col("discount_ghs")).alias("revenue_ghs"),
+        ),
     }
     for name, query in queries.items():
         for run in range(1, REPEATS + 1):

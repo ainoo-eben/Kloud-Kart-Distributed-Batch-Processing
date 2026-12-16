@@ -1,7 +1,8 @@
 """Clean up what a stopped or killed run left behind.
 
-    spark-submit /home/jovyan/work/ops/clean_up_run.py <dataset> <run id>            # look only
-    spark-submit /home/jovyan/work/ops/clean_up_run.py <dataset> <run id> --apply    # clean up
+    # look only, then clean up
+    spark-submit --driver-memory 3g /home/jovyan/work/ops/clean_up_run.py <dataset> <run id>
+    spark-submit --driver-memory 3g /home/jovyan/work/ops/clean_up_run.py <dataset> <run id> --apply
 
 A run that did not publish can leave two things:
   - its `run_<run id>` branch on each table it was writing (readers of `main`
@@ -50,11 +51,16 @@ def main() -> None:
     if other_spark_jobs() > 0:
         raise SystemExit("another Spark job is running: wait for it to finish, then retry")
     branch = audit_branch.branch_name(run_id)
-    spark = (SparkSession.builder.appName(f"clean_up_run {dataset} {run_id}")
-             .config("spark.sql.session.timeZone", "UTC").getOrCreate())
+    spark = (
+        SparkSession.builder.appName(f"clean_up_run {dataset} {run_id}")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
     spark.sparkContext.setLogLevel("ERROR")
-    print(f"dataset {dataset}, run {run_id} (started {started:%Y-%m-%d %H:%M:%S} UTC): "
-          f"{'cleaning up' if apply else 'looking only'}")
+    print(
+        f"dataset {dataset}, run {run_id} (started {started:%Y-%m-%d %H:%M:%S} UTC): "
+        f"{'cleaning up' if apply else 'looking only'}"
+    )
 
     tables = lake_tables.for_dataset(dataset)
     for field in fields(tables):
@@ -74,8 +80,7 @@ def main() -> None:
                 path.unlink(missing_ok=True)
             print(f"{table}: orphan file {'deleted' if apply else 'found'}: {path}")
         if apply and orphans:
-            print(f"{table}: orphan files left after clean-up: "
-                  f"{len(orphan_files(spark, table, started))}")
+            print(f"{table}: orphan files left after clean-up: {len(orphan_files(spark, table, started))}")
         if not has_branch and not orphans:
             print(f"{table}: nothing left by this run")
     spark.stop()
@@ -86,7 +91,7 @@ def run_started(run_id: str) -> datetime:
     try:
         return datetime.strptime(run_id.split("_")[0], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
     except ValueError:
-        raise SystemExit(f"{run_id} is not a run ID: expected e.g. 20261213T214740Z_ea415a")
+        raise SystemExit(f"{run_id} is not a run ID: expected e.g. 20261213T214740Z_ea415a") from None
 
 
 def local_path(location: str) -> Path:
@@ -108,7 +113,7 @@ def referenced_files(spark: SparkSession, table: str) -> set[Path]:
 
 def table_folder(spark: SparkSession, table: str) -> Path:
     rows = spark.sql(f"DESCRIBE TABLE EXTENDED {table}").collect()
-    return local_path(next(r.data_type for r in rows if r.col_name == "Location"))
+    return local_path(next(row.data_type for row in rows if row.col_name == "Location"))
 
 
 def orphan_files(spark: SparkSession, table: str, since: datetime) -> list[Path]:

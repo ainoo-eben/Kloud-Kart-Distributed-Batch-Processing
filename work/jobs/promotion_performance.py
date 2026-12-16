@@ -46,15 +46,15 @@ from pyspark.sql import functions as F
 
 from events import SHOPPER_MEASURES, with_scopes
 
-COMPARISON_DAYS = 14          # either side of the promotion (ADR-003)
-FEW_COMPARISON_DAYS = 7       # fewer is flagged (ADR-003)
-PLACEBO_WEEKS = [w for w in range(-10, 11) if abs(w) >= 5]
-PLACEBO_MIN_DAYS = 2          # as in the placebo test ADR-003 was decided on
+COMPARISON_DAYS = 14  # either side of the promotion (ADR-003)
+FEW_COMPARISON_DAYS = 7  # fewer is flagged (ADR-003)
+PLACEBO_WEEKS = [week for week in range(-10, 11) if abs(week) >= 5]
+PLACEBO_MIN_DAYS = 2  # as in the placebo test ADR-003 was decided on
 MARGIN_QUANTILE = 0.9
-MIN_PLACEBO_WINDOWS = 50      # fewer: no margin (the history has about 800)
+MIN_PLACEBO_WINDOWS = 50  # fewer: no margin (the history has about 800)
 LARGE_BUYER_MEDIAN_UNITS = 10
-LEFT_OUT_SHARE = 0.10         # of the median day's orders
-ONE_LINE_SHARE = 0.10         # a promotion where one line is more of its revenue is flagged (F-09)
+LEFT_OUT_SHARE = 0.10  # of the median day's orders
+ONE_LINE_SHARE = 0.10  # a promotion where one line is more of its revenue is flagged (F-09)
 # Pending lines' only observed outcome: the November 2025 re-export, where 90.7% became
 # delivered (data_findings.md, F-04). Only that share is estimated as delivered revenue.
 PENDING_DELIVERED_SHARE = 0.907
@@ -69,16 +69,22 @@ MONEY = "decimal(16, 2)"
 MONEY_SUM = "decimal(26, 2)"  # what Spark makes of a sum of MONEY values
 # Detail columns that are 0, not empty, for a promotion with no order line in its window.
 DETAIL_COUNTS_AND_MONEY = [
-    *[f"retail_{s}_revenue_ghs" for s in STATUSES], "large_buyer_orders", "large_buyer_revenue_ghs",
-    "total_delivered_revenue_ghs", "retail_revenue_before_corrections_ghs",
-    "lines_corrected_by_finance", "retail_unrecorded_discount_ghs"]
+    *[f"retail_{status}_revenue_ghs" for status in STATUSES],
+    "large_buyer_orders",
+    "large_buyer_revenue_ghs",
+    "total_delivered_revenue_ghs",
+    "retail_revenue_before_corrections_ghs",
+    "lines_corrected_by_finance",
+    "retail_unrecorded_discount_ghs",
+]
 
 
 @dataclass
 class Inputs:
     """What every window is measured from: the rules found in the data, and hourly measures."""
-    lines: DataFrame                 # curated order lines with large_buyer and revenue
-    hours: DataFrame                 # every lift measure per scope and clock hour
+
+    lines: DataFrame  # curated order lines with large_buyer and revenue
+    hours: DataFrame  # every lift measure per scope and clock hour
     first_day: date
     last_day: date
     left_out: list[date]
@@ -87,7 +93,7 @@ class Inputs:
 
 @dataclass
 class Result:
-    table: DataFrame                 # one row per promotion, without run_id
+    table: DataFrame  # one row per promotion, without run_id
     margins: dict[str, float | None]  # measure -> margin of error, as a fraction; None if too few windows
     placebo_windows: int
     first_and_last_day: tuple[date, date]
@@ -95,64 +101,98 @@ class Result:
     large_buyers: int
 
 
-def build(spark: SparkSession, products: DataFrame, promotions: DataFrame,
-          events: DataFrame, shopper_counts: DataFrame, lines: DataFrame) -> Result:
+def build(
+    spark: SparkSession,
+    products: DataFrame,
+    promotions: DataFrame,
+    events: DataFrame,
+    shopper_counts: DataFrame,
+    lines: DataFrame,
+) -> Result:
     inputs = prepare(spark, events, shopper_counts, lines)
     lines = inputs.lines
     windows = promotion_windows(promotions).unionByName(placebo_windows(promotions))
     values = window_values(daily_values(windows, inputs, promotion_hours(promotions))).cache()
 
-    placebo = values.filter((F.col("kind") == "placebo") & ~F.col("window_blocked")
-                            & (F.col("comparison_days") >= PLACEBO_MIN_DAYS))
+    placebo = values.filter(
+        (F.col("kind") == "placebo")
+        & ~F.col("window_blocked")
+        & (F.col("comparison_days") >= PLACEBO_MIN_DAYS)
+    )
     margins = margins_of_error(placebo)
     real = values.filter(F.col("kind") == "promotion").drop("kind", "window_blocked")
 
-    table = (promotions.drop("run_id", "hero_product_id")
-             .join(real.withColumnRenamed("window_id", "promo_code"), "promo_code")
-             .join(window_detail(lines, events, promotions), "promo_code", "left")
-             .fillna(0, subset=DETAIL_COUNTS_AND_MONEY)
-             .join(usual_rates(lines, promotions), "category", "left"))
-    return Result(table=finish(table, margins), margins=margins,
-                  placebo_windows=placebo.count(),
-                  first_and_last_day=(inputs.first_day, inputs.last_day),
-                  days_left_out=inputs.left_out, large_buyers=inputs.large_buyers)
+    table = (
+        promotions.drop("run_id", "hero_product_id")
+        .join(real.withColumnRenamed("window_id", "promo_code"), "promo_code")
+        .join(window_detail(lines, events, promotions), "promo_code", "left")
+        .fillna(0, subset=DETAIL_COUNTS_AND_MONEY)
+        .join(usual_rates(lines, promotions), "category", "left")
+    )
+    return Result(
+        table=finish(table, margins),
+        margins=margins,
+        placebo_windows=placebo.count(),
+        first_and_last_day=(inputs.first_day, inputs.last_day),
+        days_left_out=inputs.left_out,
+        large_buyers=inputs.large_buyers,
+    )
 
 
-def prepare(spark: SparkSession, events: DataFrame, shopper_counts: DataFrame,
-            lines: DataFrame) -> Inputs:
+def prepare(spark: SparkSession, events: DataFrame, shopper_counts: DataFrame, lines: DataFrame) -> Inputs:
     # min and max of event_ts itself, so Iceberg can answer from its file statistics.
-    first_day, last_day = events.agg(F.to_date(F.min("event_ts")),
-                                     F.to_date(F.max("event_ts"))).first()
+    first_day, last_day = events.agg(F.to_date(F.min("event_ts")), F.to_date(F.max("event_ts"))).first()
     left_out = days_left_out(spark, lines, first_day, last_day)
     large = large_buyers(lines).cache()
-    lines = (lines.join(F.broadcast(large), "customer_id", "left")
-             .withColumn("large_buyer", F.coalesce("large_buyer", F.lit(False)))
-             .withColumn("revenue", line_revenue("discount_ghs")))
+    lines = (
+        lines.join(F.broadcast(large), "customer_id", "left")
+        .withColumn("large_buyer", F.coalesce("large_buyer", F.lit(False)))
+        .withColumn("revenue", line_revenue("discount_ghs"))
+    )
     # The hourly measures feed both sides of every lift, the window's own day and
     # its comparison days; kept for the run (a local checkpoint, about 200K
     # rows) so they are built once, not once per side.
     hours = hourly_measures(lines, shopper_counts).localCheckpoint()
-    return Inputs(lines=lines, hours=hours, first_day=first_day,
-                  last_day=last_day, left_out=left_out, large_buyers=large.count())
+    return Inputs(
+        lines=lines,
+        hours=hours,
+        first_day=first_day,
+        last_day=last_day,
+        left_out=left_out,
+        large_buyers=large.count(),
+    )
 
 
 def days_left_out(spark: SparkSession, lines: DataFrame, first: date, last: date) -> list[date]:
     """Days from first to last with fewer orders than LEFT_OUT_SHARE of the median day's
     (a day with no order at all included)."""
-    calendar = (spark.range((last - first).days + 1)
-                .select(F.date_add(F.lit(first), F.col("id").cast("int")).alias("day")))
-    per_day = (calendar.join(lines.groupBy(F.to_date("order_ts").alias("day"))
-                             .agg(F.countDistinct("order_id").alias("orders")), "day", "left")
-               .withColumn("orders", F.coalesce("orders", F.lit(0))).cache())
+    calendar = spark.range((last - first).days + 1).select(
+        F.date_add(F.lit(first), F.col("id").cast("int")).alias("day")
+    )
+    per_day = (
+        calendar.join(
+            lines.groupBy(F.to_date("order_ts").alias("day")).agg(
+                F.countDistinct("order_id").alias("orders")
+            ),
+            "day",
+            "left",
+        )
+        .withColumn("orders", F.coalesce("orders", F.lit(0)))
+        .cache()
+    )
     median = per_day.agg(F.median("orders")).first()[0]
-    return [r.day for r in per_day.filter(F.col("orders") < LEFT_OUT_SHARE * median)
-            .orderBy("day").collect()]
+    return [
+        row.day for row in per_day.filter(F.col("orders") < LEFT_OUT_SHARE * median).orderBy("day").collect()
+    ]
 
 
 def large_buyers(lines: DataFrame) -> DataFrame:
-    return (lines.groupBy("customer_id").agg(F.median("quantity").alias("median_units"))
-            .filter(F.col("median_units") > LARGE_BUYER_MEDIAN_UNITS)
-            .select("customer_id", F.lit(True).alias("large_buyer")))
+    return (
+        lines.groupBy("customer_id")
+        .agg(F.median("quantity").alias("median_units"))
+        .filter(F.col("median_units") > LARGE_BUYER_MEDIAN_UNITS)
+        .select("customer_id", F.lit(True).alias("large_buyer"))
+    )
 
 
 def line_revenue(discount: str) -> Column:
@@ -171,46 +211,66 @@ def hourly_measures(lines: DataFrame, shopper_counts: DataFrame) -> DataFrame:
     would copy every line three times. Each money total keeps the type of a
     single sum (MONEY_SUM), so the figures are exactly those of one level."""
     retail = ~F.col("large_buyer")
-    per_order = (with_scopes(lines)
-                 .groupBy("scope", F.date_trunc("hour", "order_ts").alias("hour"), "order_id")
-                 .agg(F.max(retail.cast("int")).alias("retail"),
-                      F.sum(F.when(retail, F.col("revenue")).otherwise(0)).alias("retail_revenue_ghs"),
-                      F.sum("revenue").alias("total_revenue_ghs")))
-    orders = (per_order.groupBy("scope", "hour")
-              .agg(F.sum("retail").cast("long").alias("retail_orders"),
-                   F.sum("retail_revenue_ghs").cast(MONEY_SUM).alias("retail_revenue_ghs"),
-                   F.count(F.lit(1)).alias("total_orders"),
-                   F.sum("total_revenue_ghs").cast(MONEY_SUM).alias("total_revenue_ghs")))
+    per_order = (
+        with_scopes(lines)
+        .groupBy("scope", F.date_trunc("hour", "order_ts").alias("hour"), "order_id")
+        .agg(
+            F.max(retail.cast("int")).alias("retail"),
+            F.sum(F.when(retail, F.col("revenue")).otherwise(0)).alias("retail_revenue_ghs"),
+            F.sum("revenue").alias("total_revenue_ghs"),
+        )
+    )
+    orders = per_order.groupBy("scope", "hour").agg(
+        F.sum("retail").cast("long").alias("retail_orders"),
+        F.sum("retail_revenue_ghs").cast(MONEY_SUM).alias("retail_revenue_ghs"),
+        F.count(F.lit(1)).alias("total_orders"),
+        F.sum("total_revenue_ghs").cast(MONEY_SUM).alias("total_revenue_ghs"),
+    )
     shopper = shopper_counts.select("scope", "hour", *EVENT_MEASURES)
     return orders.join(shopper, ["scope", "hour"], "full")
 
 
 def window_hours(promotions: DataFrame) -> DataFrame:
-    return (promotions.withColumn("hours", ((F.unix_timestamp("ends_at")
-                                             - F.unix_timestamp("starts_at")) / 3600).cast("int")))
+    return promotions.withColumn(
+        "hours", ((F.unix_timestamp("ends_at") - F.unix_timestamp("starts_at")) / 3600).cast("int")
+    )
 
 
 def promotion_windows(promotions: DataFrame) -> DataFrame:
-    return (window_hours(promotions)
-            .select(F.col("promo_code").alias("window_id"), F.lit("promotion").alias("kind"),
-                    F.col("category").alias("scope"), "starts_at", "hours"))
+    return window_hours(promotions).select(
+        F.col("promo_code").alias("window_id"),
+        F.lit("promotion").alias("kind"),
+        F.col("category").alias("scope"),
+        "starts_at",
+        "hours",
+    )
 
 
 def placebo_windows(promotions: DataFrame) -> DataFrame:
     """Each promotion's hours and category, moved by whole weeks."""
-    weeks = F.explode(F.array(*[F.lit(w) for w in PLACEBO_WEEKS]))
-    return (window_hours(promotions).withColumn("weeks", weeks)
-            .select(F.concat_ws("@", "promo_code", F.col("weeks").cast("string")).alias("window_id"),
-                    F.lit("placebo").alias("kind"), F.col("category").alias("scope"),
-                    F.expr("timestampadd(DAY, weeks * 7, starts_at)").alias("starts_at"), "hours"))
+    weeks = F.explode(F.array(*[F.lit(week) for week in PLACEBO_WEEKS]))
+    return (
+        window_hours(promotions)
+        .withColumn("weeks", weeks)
+        .select(
+            F.concat_ws("@", "promo_code", F.col("weeks").cast("string")).alias("window_id"),
+            F.lit("placebo").alias("kind"),
+            F.col("category").alias("scope"),
+            F.expr("timestampadd(DAY, weeks * 7, starts_at)").alias("starts_at"),
+            "hours",
+        )
+    )
 
 
 def promotion_hours(promotions: DataFrame) -> DataFrame:
     """Every clock hour inside any promotion window, whatever its category."""
-    return (window_hours(promotions)
-            .select(F.explode(F.sequence(F.lit(0), F.col("hours") - 1)).alias("h"), "starts_at")
-            .select(F.expr("timestampadd(HOUR, h, starts_at)").alias("hour"))
-            .distinct().withColumn("promotion_hour", F.lit(True)))
+    return (
+        window_hours(promotions)
+        .select(F.explode(F.sequence(F.lit(0), F.col("hours") - 1)).alias("hour_index"), "starts_at")
+        .select(F.expr("timestampadd(HOUR, hour_index, starts_at)").alias("hour"))
+        .distinct()
+        .withColumn("promotion_hour", F.lit(True))
+    )
 
 
 def daily_values(windows: DataFrame, inputs: Inputs, promo_hours: DataFrame) -> DataFrame:
@@ -218,19 +278,29 @@ def daily_values(windows: DataFrame, inputs: Inputs, promo_hours: DataFrame) -> 
 
     blocked says whether that day's hours touch a promotion, a day left out or a
     day outside the history."""
-    every_hour = (windows
-                  .withColumn("offset_days", F.explode(F.sequence(F.lit(-COMPARISON_DAYS),
-                                                                  F.lit(COMPARISON_DAYS))))
-                  .withColumn("h", F.explode(F.sequence(F.lit(0), F.col("hours") - 1)))
-                  .withColumn("hour", F.expr("timestampadd(HOUR, offset_days * 24 + h, starts_at)")))
+    every_hour = (
+        windows.withColumn(
+            "offset_days", F.explode(F.sequence(F.lit(-COMPARISON_DAYS), F.lit(COMPARISON_DAYS)))
+        )
+        .withColumn("hour_index", F.explode(F.sequence(F.lit(0), F.col("hours") - 1)))
+        .withColumn("hour", F.expr("timestampadd(HOUR, offset_days * 24 + hour_index, starts_at)"))
+    )
     day = F.to_date("hour")
-    blocked = (F.col("promotion_hour").isNotNull() | (day < F.lit(inputs.first_day))
-               | (day > F.lit(inputs.last_day)) | day.isin(*inputs.left_out))
-    return (every_hour.join(inputs.hours, ["scope", "hour"], "left")
-            .join(F.broadcast(promo_hours), "hour", "left")
-            .groupBy("window_id", "kind", "offset_days")
-            .agg(F.max(blocked).alias("blocked"),
-                 *[F.sum(F.coalesce(m, F.lit(0))).alias(m) for m in LIFT_MEASURES]))
+    blocked = (
+        F.col("promotion_hour").isNotNull()
+        | (day < F.lit(inputs.first_day))
+        | (day > F.lit(inputs.last_day))
+        | day.isin(*inputs.left_out)
+    )
+    return (
+        every_hour.join(inputs.hours, ["scope", "hour"], "left")
+        .join(F.broadcast(promo_hours), "hour", "left")
+        .groupBy("window_id", "kind", "offset_days")
+        .agg(
+            F.max(blocked).alias("blocked"),
+            *[F.sum(F.coalesce(measure, F.lit(0))).alias(measure) for measure in LIFT_MEASURES],
+        )
+    )
 
 
 def window_values(per_day: DataFrame) -> DataFrame:
@@ -238,42 +308,71 @@ def window_values(per_day: DataFrame) -> DataFrame:
 
     window_blocked says whether the window itself touches a promotion, a day
     left out or a day outside the history (it must not, for a placebo window)."""
-    actual = (per_day.filter(F.col("offset_days") == 0)
-              .select("window_id", "kind", F.col("blocked").alias("window_blocked"), *LIFT_MEASURES))
-    baseline = (per_day.filter((F.col("offset_days") != 0) & ~F.col("blocked"))
-                .groupBy("window_id")
-                .agg(F.count(F.lit(1)).alias("comparison_days"),
-                     *[F.avg(m).cast("double").alias(f"{m}_baseline") for m in LIFT_MEASURES]))
-    return (actual.join(baseline, "window_id", "left")
-            .withColumn("comparison_days", F.coalesce("comparison_days", F.lit(0)))
-            .select("*", *[F.when(F.col(f"{m}_baseline") > 0,
-                                  F.col(m).cast("double") / F.col(f"{m}_baseline") - 1)
-                           .alias(f"{m}_lift") for m in LIFT_MEASURES]))
+    actual = per_day.filter(F.col("offset_days") == 0).select(
+        "window_id", "kind", F.col("blocked").alias("window_blocked"), *LIFT_MEASURES
+    )
+    baseline = (
+        per_day.filter((F.col("offset_days") != 0) & ~F.col("blocked"))
+        .groupBy("window_id")
+        .agg(
+            F.count(F.lit(1)).alias("comparison_days"),
+            *[F.avg(measure).cast("double").alias(f"{measure}_baseline") for measure in LIFT_MEASURES],
+        )
+    )
+    return (
+        actual.join(baseline, "window_id", "left")
+        .withColumn("comparison_days", F.coalesce("comparison_days", F.lit(0)))
+        .select(
+            "*",
+            *[
+                F.when(
+                    F.col(f"{measure}_baseline") > 0,
+                    F.col(measure).cast("double") / F.col(f"{measure}_baseline") - 1,
+                ).alias(f"{measure}_lift")
+                for measure in LIFT_MEASURES
+            ],
+        )
+    )
 
 
 def margins_of_error(placebo: DataFrame) -> dict[str, float | None]:
     """Per measure, the absolute lift that 90% of placebo windows stay within."""
-    rows = placebo.select(*[f"{m}_lift" for m in LIFT_MEASURES]).collect()
+    rows = placebo.select(*[f"{measure}_lift" for measure in LIFT_MEASURES]).collect()
     margins = {}
-    for m in LIFT_MEASURES:
-        values = sorted(abs(r[f"{m}_lift"]) for r in rows if r[f"{m}_lift"] is not None)
-        margins[m] = (values[int(MARGIN_QUANTILE * (len(values) - 1))]
-                      if len(values) >= MIN_PLACEBO_WINDOWS else None)
+    for measure in LIFT_MEASURES:
+        values = sorted(abs(row[f"{measure}_lift"]) for row in rows if row[f"{measure}_lift"] is not None)
+        margins[measure] = (
+            values[int(MARGIN_QUANTILE * (len(values) - 1))] if len(values) >= MIN_PLACEBO_WINDOWS else None
+        )
     return margins
 
 
 def in_windows(frame: DataFrame, time_column: str, promotions: DataFrame) -> DataFrame:
     """Rows inside each promotion's window and category, with the promotion's code and discount."""
-    hours = (window_hours(promotions)
-             .select("promo_code", F.col("category").alias("promo_category"), "discount_pct",
-                     F.explode(F.sequence(F.lit(0), F.col("hours") - 1)).alias("h"), "starts_at")
-             .select("promo_code", "promo_category", "discount_pct",
-                     F.expr("timestampadd(HOUR, h, starts_at)").alias("hour")))
+    hours = (
+        window_hours(promotions)
+        .select(
+            "promo_code",
+            F.col("category").alias("promo_category"),
+            "discount_pct",
+            F.explode(F.sequence(F.lit(0), F.col("hours") - 1)).alias("hour_index"),
+            "starts_at",
+        )
+        .select(
+            "promo_code",
+            "promo_category",
+            "discount_pct",
+            F.expr("timestampadd(HOUR, hour_index, starts_at)").alias("hour"),
+        )
+    )
     # An order line's own promo_code (the code the shopper entered) is not this promotion's.
-    return (frame.drop("promo_code").withColumn("hour", F.date_trunc("hour", time_column))
-            .join(F.broadcast(hours), "hour")
-            .filter((F.col("promo_category") == "ALL") | (F.col("promo_category") == F.col("category")))
-            .drop("hour", "promo_category"))
+    return (
+        frame.drop("promo_code")
+        .withColumn("hour", F.date_trunc("hour", time_column))
+        .join(F.broadcast(hours), "hour")
+        .filter((F.col("promo_category") == "ALL") | (F.col("promo_category") == F.col("category")))
+        .drop("hour", "promo_category")
+    )
 
 
 def window_detail(lines: DataFrame, events: DataFrame, promotions: DataFrame) -> DataFrame:
@@ -281,99 +380,161 @@ def window_detail(lines: DataFrame, events: DataFrame, promotions: DataFrame) ->
     in_window = in_windows(lines, "order_ts", promotions)
     retail = ~F.col("large_buyer")
 
-    def retail_sum(value: Column, condition: Column = F.lit(True)) -> Column:
+    def retail_sum(value: Column, condition: Column | None = None) -> Column:
+        if condition is None:
+            condition = F.lit(True)
         return F.coalesce(F.sum(F.when(retail & condition, value)), F.lit(0)).cast(MONEY)
 
     # F-06 sensitivity: lines recorded without a discount whose purchase event showed
     # the promotion price. Not applied (what was charged is not in the data); summed apart.
-    seen = (events.filter(F.col("event_type") == "purchase")
-            .join(in_window.select("order_id").distinct(), "order_id", "left_semi")
-            .groupBy("order_id", "product_id").agg(F.min("price_ghs").alias("seen_price_ghs")))
-    single = (in_window.select(*LINE_KEY, "product_id").distinct()
-              .groupBy("order_id", "product_id").agg(F.count(F.lit(1)).alias("product_lines")))
+    seen = (
+        events.filter(F.col("event_type") == "purchase")
+        .join(in_window.select("order_id").distinct(), "order_id", "left_semi")
+        .groupBy("order_id", "product_id")
+        .agg(F.min("price_ghs").alias("seen_price_ghs"))
+    )
+    single = (
+        in_window.select(*LINE_KEY, "product_id")
+        .distinct()
+        .groupBy("order_id", "product_id")
+        .agg(F.count(F.lit(1)).alias("product_lines"))
+    )
     promo_price = F.col("unit_price_ghs") * (1 - F.col("discount_pct") / 100)
-    unrecorded = ((F.col("discount_ghs") == 0) & (F.col("product_lines") == 1)
-                  & (F.abs(F.col("seen_price_ghs") - promo_price) < 0.005))
+    unrecorded = (
+        (F.col("discount_ghs") == 0)
+        & (F.col("product_lines") == 1)
+        & (F.abs(F.col("seen_price_ghs") - promo_price) < 0.005)
+    )
     implied = F.round(F.col("quantity") * F.col("unit_price_ghs") * F.col("discount_pct") / 100, 2)
     not_cancelled = F.col("status") != "cancelled"
 
-    return (in_window
-            .join(seen, ["order_id", "product_id"], "left")
-            .join(single, ["order_id", "product_id"])
-            .groupBy("promo_code")
-            .agg(*[retail_sum(F.col("revenue"), F.col("status") == s).alias(f"retail_{s}_revenue_ghs")
-                   for s in STATUSES],
-                 F.countDistinct(F.when(F.col("large_buyer"), F.col("order_id"))).alias("large_buyer_orders"),
-                 F.coalesce(F.sum(F.when(F.col("large_buyer"), F.col("revenue"))), F.lit(0))
-                 .cast(MONEY).alias("large_buyer_revenue_ghs"),
-                 F.coalesce(F.sum(F.when(F.col("status") == "delivered", F.col("revenue"))), F.lit(0))
-                 .cast(MONEY).alias("total_delivered_revenue_ghs"),
-                 F.max(F.when(not_cancelled, F.col("revenue"))).alias("largest_line_ghs"),
-                 F.sum(F.when(not_cancelled, F.col("revenue"))).alias("not_cancelled_revenue_ghs"),
-                 retail_sum(line_revenue("exported_discount_ghs")).alias("retail_revenue_before_corrections_ghs"),
-                 F.sum((F.col("discount_ghs") != F.col("exported_discount_ghs")).cast("int"))
-                 .alias("lines_corrected_by_finance"),
-                 retail_sum(implied, unrecorded).alias("retail_unrecorded_discount_ghs")))
+    return (
+        in_window.join(seen, ["order_id", "product_id"], "left")
+        .join(single, ["order_id", "product_id"])
+        .groupBy("promo_code")
+        .agg(
+            *[
+                retail_sum(F.col("revenue"), F.col("status") == status).alias(f"retail_{status}_revenue_ghs")
+                for status in STATUSES
+            ],
+            F.countDistinct(F.when(F.col("large_buyer"), F.col("order_id"))).alias("large_buyer_orders"),
+            F.coalesce(F.sum(F.when(F.col("large_buyer"), F.col("revenue"))), F.lit(0))
+            .cast(MONEY)
+            .alias("large_buyer_revenue_ghs"),
+            F.coalesce(F.sum(F.when(F.col("status") == "delivered", F.col("revenue"))), F.lit(0))
+            .cast(MONEY)
+            .alias("total_delivered_revenue_ghs"),
+            F.max(F.when(not_cancelled, F.col("revenue"))).alias("largest_line_ghs"),
+            F.sum(F.when(not_cancelled, F.col("revenue"))).alias("not_cancelled_revenue_ghs"),
+            retail_sum(line_revenue("exported_discount_ghs")).alias("retail_revenue_before_corrections_ghs"),
+            F.sum((F.col("discount_ghs") != F.col("exported_discount_ghs")).cast("int")).alias(
+                "lines_corrected_by_finance"
+            ),
+            retail_sum(implied, unrecorded).alias("retail_unrecorded_discount_ghs"),
+        )
+    )
 
 
 def usual_rates(lines: DataFrame, promotions: DataFrame) -> DataFrame:
     """Per category (and ALL), retail returned and cancelled shares of final-status revenue
     outside every promotion window: what a promotion's own rates are compared with."""
     inside = in_windows(lines, "order_ts", promotions).select(*LINE_KEY).distinct()
-    outside = (lines.filter(~F.col("large_buyer") & (F.col("status") != "pending"))
-               .join(inside, LINE_KEY, "left_anti"))
+    outside = lines.filter(~F.col("large_buyer") & (F.col("status") != "pending")).join(
+        inside, LINE_KEY, "left_anti"
+    )
     final = F.sum("revenue")
-    return (with_scopes(outside).groupBy(F.col("scope").alias("category"))
-            .agg(F.try_divide(F.coalesce(F.sum(F.when(F.col("status") == "returned", F.col("revenue"))), F.lit(0)), final)
-                 .cast("double").alias("usual_returned_rate"),
-                 F.try_divide(F.coalesce(F.sum(F.when(F.col("status") == "cancelled", F.col("revenue"))), F.lit(0)), final)
-                 .cast("double").alias("usual_cancelled_rate")))
+    return (
+        with_scopes(outside)
+        .groupBy(F.col("scope").alias("category"))
+        .agg(
+            F.try_divide(
+                F.coalesce(F.sum(F.when(F.col("status") == "returned", F.col("revenue"))), F.lit(0)), final
+            )
+            .cast("double")
+            .alias("usual_returned_rate"),
+            F.try_divide(
+                F.coalesce(F.sum(F.when(F.col("status") == "cancelled", F.col("revenue"))), F.lit(0)), final
+            )
+            .cast("double")
+            .alias("usual_cancelled_rate"),
+        )
+    )
 
 
 def verdict(measure: str, margin: float | None) -> Column:
     lift = F.col(f"{measure}_lift")
-    decided = (F.when(F.col("comparison_days") == 0, "no comparison days")
-               .when(lift.isNull(), "no baseline"))
+    decided = F.when(F.col("comparison_days") == 0, "no comparison days").when(lift.isNull(), "no baseline")
     if margin is None:
         return decided.otherwise("margin of error not measurable")
-    return (decided
-            .when(lift > margin, "higher than ordinary days")
-            .when(lift < -margin, "lower than ordinary days")
-            .otherwise("not distinguishable from ordinary days"))
+    return (
+        decided.when(lift > margin, "higher than ordinary days")
+        .when(lift < -margin, "lower than ordinary days")
+        .otherwise("not distinguishable from ordinary days")
+    )
 
 
 def finish(table: DataFrame, margins: dict[str, float | None]) -> DataFrame:
     """The table's columns, in order. Ratios use try_divide: a promotion with no activity
     (no view, no final-status revenue) has no ratio, which is empty, not an ANSI error."""
-    final = sum(F.col(f"retail_{s}_revenue_ghs") for s in ("delivered", "returned", "cancelled"))
-    money = [m for m in LIFT_MEASURES if m.endswith("_ghs")]
-    counts = [m for m in LIFT_MEASURES if m not in money]
+    final = sum(F.col(f"retail_{status}_revenue_ghs") for status in ("delivered", "returned", "cancelled"))
+    money = [measure for measure in LIFT_MEASURES if measure.endswith("_ghs")]
+    counts = [measure for measure in LIFT_MEASURES if measure not in money]
     return table.select(
-        "promo_code", "promo_name", "category", "discount_pct", "starts_at", "ends_at",
+        "promo_code",
+        "promo_name",
+        "category",
+        "discount_pct",
+        "starts_at",
+        "ends_at",
         F.col("comparison_days").cast("int").alias("comparison_days"),
         (F.col("comparison_days") < FEW_COMPARISON_DAYS).alias("few_comparison_days"),
-        *[c for m in counts for c in (
-            F.col(m).cast("long").alias(m), F.col(f"{m}_baseline"), F.col(f"{m}_lift"),
-            F.lit(margins[m]).cast("double").alias(f"{m}_margin"))],
-        *[c for m in money for c in (
-            F.col(m).cast(MONEY).alias(m),
-            F.col(f"{m}_baseline").cast(MONEY).alias(m.replace("_ghs", "_baseline_ghs")),
-            F.col(f"{m}_lift").alias(m.replace("_ghs", "_lift")),
-            F.lit(margins[m]).cast("double").alias(m.replace("_ghs", "_margin")))],
+        *[
+            column
+            for measure in counts
+            for column in (
+                F.col(measure).cast("long").alias(measure),
+                F.col(f"{measure}_baseline"),
+                F.col(f"{measure}_lift"),
+                F.lit(margins[measure]).cast("double").alias(f"{measure}_margin"),
+            )
+        ],
+        *[
+            column
+            for measure in money
+            for column in (
+                F.col(measure).cast(MONEY).alias(measure),
+                F.col(f"{measure}_baseline").cast(MONEY).alias(measure.replace("_ghs", "_baseline_ghs")),
+                F.col(f"{measure}_lift").alias(measure.replace("_ghs", "_lift")),
+                F.lit(margins[measure]).cast("double").alias(measure.replace("_ghs", "_margin")),
+            )
+        ],
         F.try_divide(F.col("purchases"), F.col("views")).cast("double").alias("view_to_purchase"),
-        *[verdict(m, margins[m]).alias(f"{m.removesuffix('_ghs')}_verdict") for m in VERDICT_MEASURES],
-        *[F.col(f"retail_{s}_revenue_ghs") for s in STATUSES],
-        (F.col("retail_pending_revenue_ghs") * PENDING_DELIVERED_SHARE).cast(MONEY)
+        *[
+            verdict(measure, margins[measure]).alias(f"{measure.removesuffix('_ghs')}_verdict")
+            for measure in VERDICT_MEASURES
+        ],
+        *[F.col(f"retail_{status}_revenue_ghs") for status in STATUSES],
+        (F.col("retail_pending_revenue_ghs") * PENDING_DELIVERED_SHARE)
+        .cast(MONEY)
         .alias("retail_pending_expected_delivered_ghs"),
-        F.try_divide(F.col("retail_returned_revenue_ghs"), final).cast("double").alias("retail_returned_rate"),
-        F.try_divide(F.col("retail_cancelled_revenue_ghs"), final).cast("double").alias("retail_cancelled_rate"),
-        "usual_returned_rate", "usual_cancelled_rate",
+        F.try_divide(F.col("retail_returned_revenue_ghs"), final)
+        .cast("double")
+        .alias("retail_returned_rate"),
+        F.try_divide(F.col("retail_cancelled_revenue_ghs"), final)
+        .cast("double")
+        .alias("retail_cancelled_rate"),
+        "usual_returned_rate",
+        "usual_cancelled_rate",
         F.col("large_buyer_orders").cast("long").alias("large_buyer_orders"),
-        "large_buyer_revenue_ghs", "total_delivered_revenue_ghs",
-        F.try_divide(F.col("largest_line_ghs"), F.col("not_cancelled_revenue_ghs")).cast("double")
+        "large_buyer_revenue_ghs",
+        "total_delivered_revenue_ghs",
+        F.try_divide(F.col("largest_line_ghs"), F.col("not_cancelled_revenue_ghs"))
+        .cast("double")
         .alias("largest_line_share"),
-        F.coalesce(F.col("largest_line_ghs") > ONE_LINE_SHARE * F.col("not_cancelled_revenue_ghs"),
-                   F.lit(False)).alias("one_line_over_10pct"),
+        F.coalesce(
+            F.col("largest_line_ghs") > ONE_LINE_SHARE * F.col("not_cancelled_revenue_ghs"), F.lit(False)
+        ).alias("one_line_over_10pct"),
         "retail_revenue_before_corrections_ghs",
         F.col("lines_corrected_by_finance").cast("int").alias("lines_corrected_by_finance"),
-        "retail_unrecorded_discount_ghs")
+        "retail_unrecorded_discount_ghs",
+    )

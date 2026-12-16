@@ -10,7 +10,7 @@ compare the same work:
   - quarantine rows from the events: count per reason.
 
 Run inside the spark container, after both have run on the dataset:
-    spark-submit /home/jovyan/work/checks/single_machine_agreement.py <dataset>
+    spark-submit --driver-memory 3g /home/jovyan/work/checks/single_machine_agreement.py <dataset>
 Exit code 1 if anything differs.
 """
 
@@ -27,8 +27,9 @@ SINGLE_MACHINE = Path("/home/jovyan/lake/single_machine")
 
 
 def fingerprint(frame: DataFrame, columns: list[str]) -> tuple[int, int]:
-    row = frame.agg(F.count(F.lit(1)).alias("rows"),
-                    F.sum(F.xxhash64(*columns).cast("decimal(38,0)")).alias("hash")).first()
+    row = frame.agg(
+        F.count(F.lit(1)).alias("rows"), F.sum(F.xxhash64(*columns).cast("decimal(38,0)")).alias("hash")
+    ).first()
     return row["rows"], row["hash"]
 
 
@@ -38,33 +39,51 @@ def main() -> None:
     dataset = sys.argv[1]
     tables = lake_tables.for_dataset(dataset)
     out = SINGLE_MACHINE / dataset
-    spark = (SparkSession.builder.appName(f"single machine agreement {dataset}")
-             .config("spark.sql.session.timeZone", "UTC").getOrCreate())
+    spark = (
+        SparkSession.builder.appName(f"single machine agreement {dataset}")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
     failures = []
 
-    for name, table, path in [("curated events", tables.events, out / "events"),
-                              ("hourly shopper counts", tables.hourly_shopper_counts,
-                               out / "hourly_shopper_counts.parquet")]:
+    for name, table, path in [
+        ("curated events", tables.events, out / "events"),
+        ("hourly shopper counts", tables.hourly_shopper_counts, out / "hourly_shopper_counts.parquet"),
+    ]:
         spark_rows = spark.table(table).drop("run_id")
         columns = spark_rows.columns
         # Cast DuckDB's columns to the Iceberg types, so equal values hash equally.
         duck_rows = spark.read.parquet(str(path)).select(
-            *[F.col(c).cast(spark_rows.schema[c].dataType).alias(c) for c in columns])
+            *[F.col(column).cast(spark_rows.schema[column].dataType).alias(column) for column in columns]
+        )
         spark_print, duck_print = fingerprint(spark_rows, columns), fingerprint(duck_rows, columns)
         same = spark_print == duck_print
-        print(f"{name}: Spark {spark_print[0]:,} rows, DuckDB {duck_print[0]:,} rows, "
-              f"contents {'the same' if same else 'DIFFERENT'}")
+        print(
+            f"{name}: Spark {spark_print[0]:,} rows, DuckDB {duck_print[0]:,} rows, "
+            f"contents {'the same' if same else 'DIFFERENT'}"
+        )
         if not same:
             failures.append(name)
 
-    spark_reasons = {r.reason: r["count"] for r in spark.table(tables.quarantine)
-                     .filter(F.col("source") == "events").groupBy("reason").count().collect()}
-    duck_reasons = {r.reason: r["count"] for r in spark.read.parquet(
-        str(out / "quarantine.parquet")).groupBy("reason").count().collect()}
+    spark_reasons = {
+        row.reason: row["count"]
+        for row in spark.table(tables.quarantine)
+        .filter(F.col("source") == "events")
+        .groupBy("reason")
+        .count()
+        .collect()
+    }
+    duck_reasons = {
+        row.reason: row["count"]
+        for row in spark.read.parquet(str(out / "quarantine.parquet")).groupBy("reason").count().collect()
+    }
     for reason in sorted(spark_reasons.keys() | duck_reasons.keys()):
-        s, d = spark_reasons.get(reason, 0), duck_reasons.get(reason, 0)
-        print(f"quarantined, {reason}: Spark {s:,}, DuckDB {d:,}{'' if s == d else '  DIFFERENT'}")
-        if s != d:
+        spark_count, duck_count = spark_reasons.get(reason, 0), duck_reasons.get(reason, 0)
+        print(
+            f"quarantined, {reason}: Spark {spark_count:,}, DuckDB {duck_count:,}"
+            f"{'' if spark_count == duck_count else '  DIFFERENT'}"
+        )
+        if spark_count != duck_count:
             failures.append(f"quarantine: {reason}")
 
     print("PASSED: same rows" if not failures else f"FAILED: {', '.join(failures)}")

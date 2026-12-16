@@ -38,17 +38,20 @@ STOPPED_EXIT_CODE = 2
 
 REFERENCE = ["stop_test_curated/products", "stop_test_curated/promotions"]
 EVENTS = ["stop_test_curated/events", "stop_test_audit/quarantine"]
-ORDER_LINES = ["stop_test_curated/order_lines", "stop_test_audit/quarantine",
-               "stop_test_curated/finance_corrections"]
+ORDER_LINES = [
+    "stop_test_curated/order_lines",
+    "stop_test_audit/quarantine",
+    "stop_test_curated/finance_corrections",
+]
 
 
 @dataclass(frozen=True)
 class Scenario:
     name: str
     job: str
-    expected: str        # words the stop message (or, if handled, the output) must contain
-    tables: list[str]    # tables the job writes: their `main` must not move if it stops
-    exit_code: int = STOPPED_EXIT_CODE   # 0: the change is handled and the step publishes
+    expected: str  # words the stop message (or, if handled, the output) must contain
+    tables: list[str]  # tables the job writes: their `main` must not move if it stops
+    exit_code: int = STOPPED_EXIT_CODE  # 0: the change is handled and the step publishes
 
 
 SCENARIOS = [
@@ -60,22 +63,20 @@ SCENARIOS = [
     Scenario("differing_event_copies", "build_events", "copies differ beyond their arrival", EVENTS),
     Scenario("unknown_status", "build_order_lines", "unknown order status", ORDER_LINES),
     Scenario("unknown_channel", "build_order_lines", "unknown order channel", ORDER_LINES),
-    Scenario("malformed_customer", "build_order_lines", "customer_id in an unexpected form",
-             ORDER_LINES),
+    Scenario("malformed_customer", "build_order_lines", "customer_id in an unexpected form", ORDER_LINES),
     Scenario("two_hour_gap", "build_order_lines", "order time neither seconds", ORDER_LINES),
-    Scenario("status_goes_back_to_pending", "build_order_lines", "copies of a line differ",
-             ORDER_LINES),
+    Scenario("status_goes_back_to_pending", "build_order_lines", "copies of a line differ", ORDER_LINES),
     Scenario("export_in_no_format", "build_order_lines", "neither known format", ORDER_LINES),
-    Scenario("conflicting_corrections", "build_order_lines", "different amounts or reasons",
-             ORDER_LINES),
+    Scenario("conflicting_corrections", "build_order_lines", "different amounts or reasons", ORDER_LINES),
     # Drill 2: a new export with a changed column must stop loudly, or be handled.
-    Scenario("renamed_order_column", "build_order_lines", "column promo_code is missing",
-             ORDER_LINES),
-    Scenario("changed_event_column_type", "build_events",
-             "column price_pesewas is double, expected bigint", EVENTS),
+    Scenario("renamed_order_column", "build_order_lines", "column promo_code is missing", ORDER_LINES),
+    Scenario(
+        "changed_event_column_type", "build_events", "column price_pesewas is double, expected bigint", EVENTS
+    ),
     Scenario("renamed_csv_column", "build_order_lines", "header is", ORDER_LINES),
-    Scenario("added_order_column", "build_order_lines", "new column loyalty_points", ORDER_LINES,
-             exit_code=0),
+    Scenario(
+        "added_order_column", "build_order_lines", "new column loyalty_points", ORDER_LINES, exit_code=0
+    ),
 ]
 failures: list[str] = []
 
@@ -96,8 +97,9 @@ def refs(table: str) -> dict[str, int]:
 
 def spark_submit(script: Path, args: list[str], scenario: str) -> subprocess.CompletedProcess:
     env = {**os.environ, "KK_DATA_ROOT": str(FIXTURES / scenario)}
-    return subprocess.run(["spark-submit", "--driver-memory", "3g", str(script), *args], env=env,
-                          capture_output=True, text=True)
+    return subprocess.run(
+        ["spark-submit", "--driver-memory", "3g", str(script), *args], env=env, capture_output=True, text=True
+    )
 
 
 def clean_up() -> None:
@@ -108,9 +110,17 @@ def clean_up() -> None:
 def main() -> None:
     clean_up()
     print("building fixtures", flush=True)
-    built = subprocess.run(["spark-submit", "--driver-memory", "3g",
-                            str(WORK / "checks" / "stop_rule_fixtures.py"),
-                            str(FIXTURES)], capture_output=True, text=True)
+    built = subprocess.run(
+        [
+            "spark-submit",
+            "--driver-memory",
+            "3g",
+            str(WORK / "checks" / "stop_rule_fixtures.py"),
+            str(FIXTURES),
+        ],
+        capture_output=True,
+        text=True,
+    )
     if built.returncode != 0:
         raise SystemExit(f"fixtures failed:\n{built.stderr[-3000:]}")
 
@@ -125,21 +135,31 @@ def main() -> None:
         for scenario in SCENARIOS:
             print(f"\n=== {scenario.name}: {scenario.job}", flush=True)
             before = {table: refs(table)["main"] for table in scenario.tables}
-            branches_before = {n for n in refs(scenario.tables[0]) if n.startswith("run_")}
+            branches_before = {name for name in refs(scenario.tables[0]) if name.startswith("run_")}
             result = spark_submit(WORK / "jobs" / f"{scenario.job}.py", [DATASET], scenario.name)
             stops = scenario.exit_code == STOPPED_EXIT_CODE
-            line = next((line.strip() for line in result.stdout.splitlines()
-                         if (line.startswith("STOPPED") if stops else scenario.expected in line)), "")
-            check(result.returncode == scenario.exit_code,
-                  f"exit code {result.returncode} (expected {scenario.exit_code})")
+            line = next(
+                (
+                    line.strip()
+                    for line in result.stdout.splitlines()
+                    if (line.startswith("STOPPED") if stops else scenario.expected in line)
+                ),
+                "",
+            )
+            check(
+                result.returncode == scenario.exit_code,
+                f"exit code {result.returncode} (expected {scenario.exit_code})",
+            )
             check(scenario.expected in line, f"message: {line}")
             for table in scenario.tables:
                 moved = refs(table)["main"] != before[table]
                 check(moved != stops, f"{table}: main {'published' if moved else 'unchanged'}")
-            left = {n for n in refs(scenario.tables[0]) if n.startswith("run_")} - branches_before
+            left = {name for name in refs(scenario.tables[0]) if name.startswith("run_")} - branches_before
             if stops:
-                print(f"  branch left on {scenario.tables[0]} for inspection: "
-                      f"{', '.join(sorted(left)) or 'none (stopped before it was made)'}")
+                print(
+                    f"  branch left on {scenario.tables[0]} for inspection: "
+                    f"{', '.join(sorted(left)) or 'none (stopped before it was made)'}"
+                )
             else:
                 check(not left, f"{scenario.tables[0]}: no branch left after publishing")
             if result.returncode not in (0, STOPPED_EXIT_CODE):

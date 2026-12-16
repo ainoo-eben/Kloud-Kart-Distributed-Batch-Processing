@@ -44,8 +44,10 @@ def inventory_parquet(source_dir: Path) -> None:
     print(f"\n=== {source_dir.name}: {total:,} files, {len(variants)} schema variant(s)")
     for number, (text, files) in enumerate(variants.items(), start=1):
         partitions = sorted({partition_of(path, source_dir) for path in files})
-        print(f"\n  variant {number}: {len(files):,} files in {len(partitions):,} folder(s), "
-              f"from {partitions[0]} to {partitions[-1]}")
+        print(
+            f"\n  variant {number}: {len(files):,} files in {len(partitions):,} folder(s), "
+            f"from {partitions[0]} to {partitions[-1]}"
+        )
         print(text)
 
 

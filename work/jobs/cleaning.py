@@ -10,15 +10,31 @@ import raw_sources
 
 # Columns both order-export variants share with the same type. customer_id is
 # left out until its two encodings (number and text) are reconciled.
-ORDER_COLUMNS = ["order_id", "line_no", "product_id", "quantity", "unit_price_ghs",
-                 "discount_ghs", "promo_code", "order_ts", "channel", "city", "status",
-                 "exported_at", "export_date", "source_file"]
+ORDER_COLUMNS = [
+    "order_id",
+    "line_no",
+    "product_id",
+    "quantity",
+    "unit_price_ghs",
+    "discount_ghs",
+    "promo_code",
+    "order_ts",
+    "channel",
+    "city",
+    "status",
+    "exported_at",
+    "export_date",
+    "source_file",
+]
 
 
 def combined_order_lines(spark: SparkSession, dataset: str) -> DataFrame:
     """Every exported order line from both variants, before any cleaning."""
-    return (raw_sources.orders_v1(spark, dataset).select(*ORDER_COLUMNS)
-            .unionByName(raw_sources.orders_v2(spark, dataset).select(*ORDER_COLUMNS)))
+    return (
+        raw_sources.orders_v1(spark, dataset)
+        .select(*ORDER_COLUMNS)
+        .unionByName(raw_sources.orders_v2(spark, dataset).select(*ORDER_COLUMNS))
+    )
 
 
 def latest_order_lines(lines: DataFrame) -> DataFrame:
@@ -29,8 +45,11 @@ def latest_order_lines(lines: DataFrame) -> DataFrame:
     complete.
     """
     latest_first = Window.partitionBy("order_id", "line_no").orderBy(F.col("export_date").desc())
-    return (lines.withColumn("copy_rank", F.row_number().over(latest_first))
-            .filter("copy_rank = 1").drop("copy_rank"))
+    return (
+        lines.withColumn("copy_rank", F.row_number().over(latest_first))
+        .filter("copy_rank = 1")
+        .drop("copy_rank")
+    )
 
 
 def line_revenue_ghs():

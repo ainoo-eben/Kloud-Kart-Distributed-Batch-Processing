@@ -52,8 +52,10 @@ def month_bounds(month: str) -> tuple[datetime, datetime]:
     """The month as a UTC interval [start, end)."""
     start = month_start(month)
     following = next_month(start)
-    return (datetime(start.year, start.month, 1, tzinfo=UTC),
-            datetime(following.year, following.month, 1, tzinfo=UTC))
+    return (
+        datetime(start.year, start.month, 1, tzinfo=UTC),
+        datetime(following.year, following.month, 1, tzinfo=UTC),
+    )
 
 
 def time_in_month(column: str, month: str | None) -> Column:
@@ -115,17 +117,21 @@ def open_session(run: Run) -> SparkSession:
     """A UTC session whose every Iceberg commit carries the run id.
 
     Refuses to run with a heap larger than MAX_HEAP."""
-    spark = (SparkSession.builder.appName(f"{run.job} {run.dataset} {run.scope}")
-             .config("spark.sql.session.timeZone", "UTC")
-             .config("spark.sql.iceberg.snapshot-property.run_id", run.run_id)
-             .getOrCreate())
+    spark = (
+        SparkSession.builder.appName(f"{run.job} {run.dataset} {run.scope}")
+        .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.sql.iceberg.snapshot-property.run_id", run.run_id)
+        .getOrCreate()
+    )
     spark.sparkContext.setLogLevel("WARN")
     heap = spark.sparkContext.getConf().get("spark.driver.memory", "1g")
     to_mib = spark._jvm.org.apache.spark.util.Utils.memoryStringToMb
     if to_mib(heap) > to_mib(MAX_HEAP):
         spark.stop()
-        raise SystemExit(f"Spark's heap is {heap}, more than {MAX_HEAP}: the container would run "
-                         f"out of memory. Run spark-submit --driver-memory {MAX_HEAP} ...")
+        raise SystemExit(
+            f"Spark's heap is {heap}, more than {MAX_HEAP}: the container would run "
+            f"out of memory. Run spark-submit --driver-memory {MAX_HEAP} ..."
+        )
     return spark
 
 
@@ -141,14 +147,16 @@ def start(job: str, usage: str, monthly: bool = True) -> tuple[SparkSession, Run
 
 
 def announce(job: str, run: Run) -> None:
-    print(f"run {run.run_id}: {job}, dataset {run.dataset}, scope {run.scope}, "
-          f"branch {run.branch}", flush=True)
+    print(
+        f"run {run.run_id}: {job}, dataset {run.dataset}, scope {run.scope}, branch {run.branch}", flush=True
+    )
 
 
 def other_spark_jobs() -> int:
     """How many Spark jobs run in this container besides the caller (ops tools refuse then)."""
-    found = subprocess.run(["pgrep", "-f", "org.apache.spark.deploy.SparkSubmit"],
-                           capture_output=True, text=True).stdout.split()
+    found = subprocess.run(
+        ["pgrep", "-f", "org.apache.spark.deploy.SparkSubmit"], capture_output=True, text=True
+    ).stdout.split()
     return len(found) - 1
 
 
@@ -202,8 +210,11 @@ def run_or_stop(spark: SparkSession, run: Run, work) -> None:
     try:
         work(spark, run)
     except StopRun as stop:
-        print(f"\nSTOPPED, nothing published by this step: {stop}\n"
-              f"its branch {run.branch}, if made, is left for inspection", flush=True)
+        print(
+            f"\nSTOPPED, nothing published by this step: {stop}\n"
+            f"its branch {run.branch}, if made, is left for inspection",
+            flush=True,
+        )
         spark.stop()
         sys.exit(STOPPED_EXIT_CODE)
     spark.stop()
@@ -226,7 +237,19 @@ def show(counts: list[Count]) -> None:
 def record(spark: SparkSession, run: Run, counts: list[Count], outcome: str) -> None:
     """Append the run's counts to audit.reconciliation (on main: it is an append-only log)."""
     recorded_at = datetime.now(UTC)
-    rows = [(run.run_id, recorded_at, run.dataset, run.scope, c.source, c.stage, c.rows,
-             f"{outcome}; {c.note}" if c.note else outcome, run.job) for c in counts]
+    rows = [
+        (
+            run.run_id,
+            recorded_at,
+            run.dataset,
+            run.scope,
+            count.source,
+            count.stage,
+            count.rows,
+            f"{outcome}; {count.note}" if count.note else outcome,
+            run.job,
+        )
+        for count in counts
+    ]
     table = run.tables.reconciliation
     spark.createDataFrame(rows, spark.table(table).schema).writeTo(table).append()

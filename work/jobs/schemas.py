@@ -55,8 +55,8 @@ CLICKSTREAM_LEGACY = _schema(
     ("city", StringType()),
     ("referrer", StringType()),
     ("order_id", StringType()),
-    ("year", IntegerType()),    # partition: year the event arrived
-    ("month", IntegerType()),   # partition: month the event arrived
+    ("year", IntegerType()),  # partition: year the event arrived
+    ("month", IntegerType()),  # partition: month the event arrived
 )
 
 # New platform: clickstream/ingest_date=YYYY-MM-DD/, from 14 July 2025.

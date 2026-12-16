@@ -15,11 +15,17 @@ from pyspark.sql import functions as F
 
 def lines_in_promotion_windows(lines: DataFrame, products: DataFrame, promotions: DataFrame) -> DataFrame:
     categories = products.select("product_id", "category")
-    promos = promotions.select(F.col("promo_code").alias("promotion_code"),
-                               F.col("category").alias("promo_category"),
-                               "starts_at_local", "ends_at_local")
-    return (lines.join(categories, "product_id", "left")
-            .join(promos, (F.col("order_ts") >= F.col("starts_at_local"))
-                  & (F.col("order_ts") < F.col("ends_at_local")))
-            .filter((F.col("promo_category") == "ALL")
-                    | (F.col("category") == F.col("promo_category"))))
+    promos = promotions.select(
+        F.col("promo_code").alias("promotion_code"),
+        F.col("category").alias("promo_category"),
+        "starts_at_local",
+        "ends_at_local",
+    )
+    return (
+        lines.join(categories, "product_id", "left")
+        .join(
+            promos,
+            (F.col("order_ts") >= F.col("starts_at_local")) & (F.col("order_ts") < F.col("ends_at_local")),
+        )
+        .filter((F.col("promo_category") == "ALL") | (F.col("category") == F.col("promo_category")))
+    )

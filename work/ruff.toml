@@ -1,0 +1,12 @@
+# Lint and format rules for everything under work/ (the provided files at the
+# project root are kept unmodified and are not checked).
+#
+#   ruff check work && ruff format --check work
+line-length = 110
+
+[lint]
+select = ["E", "F", "W", "B", "N", "UP", "SIM"]
+ignore = [
+    "N812",  # `from pyspark.sql import functions as F`: PySpark's own convention
+    "N818",  # StopRun is a deliberate stop signal (exit code 2), not an error
+]

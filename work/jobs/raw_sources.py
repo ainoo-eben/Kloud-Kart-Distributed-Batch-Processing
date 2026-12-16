@@ -60,12 +60,18 @@ def _folders(base: Path, pattern: str, keep: FolderFilter = None) -> list[Path]:
     paths = sorted(base.glob(pattern))
     if not paths:
         raise SystemExit(f"no export folders matching {pattern} under {base}")
-    return [p for p in paths if keep is None or keep(p.relative_to(base).as_posix())]
+    return [path for path in paths if keep is None or keep(path.relative_to(base).as_posix())]
 
 
-_ARROW_TYPES = {pa.int32(): IntegerType(), pa.int64(): LongType(), pa.float64(): DoubleType(),
-                pa.string(): StringType(), pa.large_string(): StringType(),
-                pa.date32(): DateType(), pa.bool_(): BooleanType()}
+_ARROW_TYPES = {
+    pa.int32(): IntegerType(),
+    pa.int64(): LongType(),
+    pa.float64(): DoubleType(),
+    pa.string(): StringType(),
+    pa.large_string(): StringType(),
+    pa.date32(): DateType(),
+    pa.bool_(): BooleanType(),
+}
 
 
 def _as_spark(arrow_type: pa.DataType, int96: bool = False) -> DataType | None:
@@ -80,12 +86,15 @@ def _as_spark(arrow_type: pa.DataType, int96: bool = False) -> DataType | None:
     return _ARROW_TYPES.get(arrow_type)
 
 
-def _contract_problems(expected: dict[str, DataType], found: dict[str, pa.DataType],
-                       int96: set[str]) -> list[str]:
+def _contract_problems(
+    expected: dict[str, DataType], found: dict[str, pa.DataType], int96: set[str]
+) -> list[str]:
     problems = [f"column {name} is missing" for name in expected if name not in found]
-    problems += [f"column {name} is {found[name]}, expected {expected[name].simpleString()}"
-                 for name in expected
-                 if name in found and _as_spark(found[name], name in int96) != expected[name]]
+    problems += [
+        f"column {name} is {found[name]}, expected {expected[name].simpleString()}"
+        for name in expected
+        if name in found and _as_spark(found[name], name in int96) != expected[name]
+    ]
     return problems
 
 
@@ -95,27 +104,38 @@ def check_parquet_columns(schema: StructType, base: Path, paths: list[Path]) -> 
     Reads only each file's footer. Partition columns come from the folder
     names, not the files, so they are not looked for.
     """
-    files = [f for p in paths for f in (sorted(p.rglob("*.parquet")) if p.is_dir() else [p])]
-    in_folders = {part.split("=")[0] for p in paths
-                  for part in p.relative_to(base).parts if "=" in part}
-    expected = {f.name: f.dataType for f in schema.fields if f.name not in in_folders}
+    files = [
+        parquet_file
+        for path in paths
+        for parquet_file in (sorted(path.rglob("*.parquet")) if path.is_dir() else [path])
+    ]
+    in_folders = {
+        part.split("=")[0] for path in paths for part in path.relative_to(base).parts if "=" in part
+    }
+    expected = {field.name: field.dataType for field in schema.fields if field.name not in in_folders}
     broken: dict[str, list[str]] = {}
     new_columns: dict[str, int] = {}
     for file in files:
         footer = pq.read_metadata(file).schema
         found = {field.name: field.type for field in footer.to_arrow_schema()}
-        int96 = {footer.column(i).name for i in range(len(footer))
-                 if footer.column(i).physical_type == "INT96"}
+        int96 = {
+            footer.column(i).name for i in range(len(footer)) if footer.column(i).physical_type == "INT96"
+        }
         for problem in _contract_problems(expected, found, int96):
             broken.setdefault(problem, []).append(file.relative_to(base).as_posix())
         for name in found.keys() - expected.keys():
             new_columns[name] = new_columns.get(name, 0) + 1
     for name, count in sorted(new_columns.items()):
-        print(f"    column contract, {base.name}: new column {name} in {count:,} file(s), not read",
-              flush=True)
+        print(
+            f"    column contract, {base.name}: new column {name} in {count:,} file(s), not read", flush=True
+        )
     if broken:
-        raise StopRun(f"{base.name} exports break the column contract (schemas.py): " + "; ".join(
-            f"{problem} in {len(where):,} file(s), first {where[0]}" for problem, where in broken.items()))
+        raise StopRun(
+            f"{base.name} exports break the column contract (schemas.py): "
+            + "; ".join(
+                f"{problem} in {len(where):,} file(s), first {where[0]}" for problem, where in broken.items()
+            )
+        )
 
 
 def check_csv_header(schema: StructType, path: Path) -> None:
@@ -127,18 +147,22 @@ def check_csv_header(schema: StructType, path: Path) -> None:
         with file.open(newline="", encoding="utf-8") as text:
             header = next(csv.reader(text), [])
         if header != expected:
-            raise StopRun(f"{path.name} breaks the column contract (schemas.py): header is "
-                          f"{','.join(header)}, expected {','.join(expected)}")
+            raise StopRun(
+                f"{path.name} breaks the column contract (schemas.py): header is "
+                f"{','.join(header)}, expected {','.join(expected)}"
+            )
 
 
 def _parquet(spark: SparkSession, schema, base: Path, paths: list[Path]) -> DataFrame:
     check_parquet_columns(schema, base, paths)
     if not paths:  # the filter accepted no folder: an empty read, same columns
-        return (spark.createDataFrame([], schema)
-                .withColumn("source_file", F.lit(None).cast("string")))
-    return (spark.read.schema(schema).option("basePath", str(base))
-            .parquet(*[str(path) for path in paths])
-            .withColumn("source_file", F.col("_metadata.file_path")))
+        return spark.createDataFrame([], schema).withColumn("source_file", F.lit(None).cast("string"))
+    return (
+        spark.read.schema(schema)
+        .option("basePath", str(base))
+        .parquet(*[str(path) for path in paths])
+        .withColumn("source_file", F.col("_metadata.file_path"))
+    )
 
 
 def clickstream_legacy(spark: SparkSession, dataset: str, keep: FolderFilter = None) -> DataFrame:
@@ -158,26 +182,26 @@ def _order_exports(dataset: str, keep: FolderFilter) -> list[Path]:
     neither variant: its lines would otherwise be skipped without a trace.
     """
     every = _folders(DATA_ROOT / dataset / "orders", "export_date=*")
-    unclaimed = [p.name for p in every
-                 if schemas.ORDERS_V1_LAST_EXPORT < p.name.split("=")[1]
-                 < schemas.ORDERS_V2_FIRST_EXPORT]
+    unclaimed = [
+        folder.name
+        for folder in every
+        if schemas.ORDERS_V1_LAST_EXPORT < folder.name.split("=")[1] < schemas.ORDERS_V2_FIRST_EXPORT
+    ]
     if unclaimed:
         raise StopRun(f"order exports in neither known format: {unclaimed}")
-    paths = [p for p in every if keep(p.name)]
+    paths = [folder for folder in every if keep(folder.name)]
     if not paths:
         raise SystemExit(f"no order exports of this variant in {dataset}")
     return paths
 
 
 def orders_v1(spark: SparkSession, dataset: str) -> DataFrame:
-    paths = _order_exports(
-        dataset, lambda folder: folder.split("=")[1] <= schemas.ORDERS_V1_LAST_EXPORT)
+    paths = _order_exports(dataset, lambda folder: folder.split("=")[1] <= schemas.ORDERS_V1_LAST_EXPORT)
     return _parquet(spark, schemas.ORDERS_V1, DATA_ROOT / dataset / "orders", paths)
 
 
 def orders_v2(spark: SparkSession, dataset: str) -> DataFrame:
-    paths = _order_exports(
-        dataset, lambda folder: folder.split("=")[1] >= schemas.ORDERS_V2_FIRST_EXPORT)
+    paths = _order_exports(dataset, lambda folder: folder.split("=")[1] >= schemas.ORDERS_V2_FIRST_EXPORT)
     return _parquet(spark, schemas.ORDERS_V2, DATA_ROOT / dataset / "orders", paths)
 
 
@@ -190,15 +214,22 @@ def products(spark: SparkSession, dataset: str) -> DataFrame:
 def promotions(spark: SparkSession, dataset: str) -> DataFrame:
     path = DATA_ROOT / dataset / "reference" / "promotions.csv"
     check_csv_header(schemas.PROMOTIONS, path)
-    return (spark.read.schema(schemas.PROMOTIONS).option("header", True)
-            .option("mode", "FAILFAST")
-            .option("timestampNTZFormat", schemas.PROMOTIONS_TIMESTAMP_FORMAT)
-            .csv(str(path)))
+    return (
+        spark.read.schema(schemas.PROMOTIONS)
+        .option("header", True)
+        .option("mode", "FAILFAST")
+        .option("timestampNTZFormat", schemas.PROMOTIONS_TIMESTAMP_FORMAT)
+        .csv(str(path))
+    )
 
 
 def corrections(spark: SparkSession, dataset: str) -> DataFrame:
     path = DATA_ROOT / dataset / "corrections" / "finance_corrections.csv"
     check_csv_header(schemas.CORRECTIONS, path)
-    return (spark.read.schema(schemas.CORRECTIONS).option("header", True)
-            .option("mode", "FAILFAST").option("dateFormat", "yyyy-MM-dd")
-            .csv(str(path)))
+    return (
+        spark.read.schema(schemas.CORRECTIONS)
+        .option("header", True)
+        .option("mode", "FAILFAST")
+        .option("dateFormat", "yyyy-MM-dd")
+        .csv(str(path))
+    )

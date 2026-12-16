@@ -17,7 +17,7 @@ The promotion price is the list price times (1 - discount); an event shows it
 when its price is within half a pesewa. Curated tables only.
 
 Run inside the spark container:
-    spark-submit /home/jovyan/work/profiling/early_sale_prices.py <dataset>
+    spark-submit --driver-memory 3g /home/jovyan/work/profiling/early_sale_prices.py <dataset>
 """
 
 import sys
@@ -31,133 +31,245 @@ import lake_tables  # noqa: E402  (jobs/ is not a package; added to the path abo
 import promotion_performance as pp  # noqa: E402
 
 MARGIN_MINUTES = 120
-MINUTE_BUCKETS = [(-120, -60), (-60, -30), (-30, -15), (-15, -10), (-10, -5), (-5, 0),
-                  (0, 5), (5, 10), (10, 15), (15, 30), (30, 60), (60, 120)]
+MINUTE_BUCKETS = [
+    (-120, -60),
+    (-60, -30),
+    (-30, -15),
+    (-15, -10),
+    (-10, -5),
+    (-5, 0),
+    (0, 5),
+    (5, 10),
+    (10, 15),
+    (15, 30),
+    (30, 60),
+    (60, 120),
+]
 
 
 def main() -> None:
     dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (SparkSession.builder.appName(f"profile_early_sale_prices {dataset}")
-             .config("spark.sql.session.timeZone", "UTC").getOrCreate())
+    spark = (
+        SparkSession.builder.appName(f"profile_early_sale_prices {dataset}")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
     spark.sparkContext.setLogLevel("ERROR")
     tables = lake_tables.for_dataset(dataset)
 
     promotions = spark.table(tables.promotions).select(
-        "promo_code", F.col("category").alias("promo_category"), "discount_pct",
-        "starts_at", "ends_at")
+        "promo_code", F.col("category").alias("promo_category"), "discount_pct", "starts_at", "ends_at"
+    )
     margin = F.expr(f"INTERVAL {MARGIN_MINUTES} MINUTES")
     # Each promotion once per calendar date it reaches, so rows meet it by an equi-join on the date.
     promotions = promotions.withColumn(
-        "d", F.explode(F.sequence(F.to_date(F.col("starts_at") - margin),
-                                  F.to_date(F.col("ends_at") + margin))))
+        "match_date",
+        F.explode(F.sequence(F.to_date(F.col("starts_at") - margin), F.to_date(F.col("ends_at") + margin))),
+    )
     products = spark.table(tables.products).select("product_id", "list_price_ghs")
-    near = ((F.col("ts") >= F.col("starts_at") - F.expr(f"INTERVAL {MARGIN_MINUTES} MINUTES"))
-            & (F.col("ts") < F.col("ends_at") + F.expr(f"INTERVAL {MARGIN_MINUTES} MINUTES"))
-            & ((F.col("promo_category") == "ALL") | (F.col("promo_category") == F.col("category"))))
+    near = (
+        (F.col("ts") >= F.col("starts_at") - F.expr(f"INTERVAL {MARGIN_MINUTES} MINUTES"))
+        & (F.col("ts") < F.col("ends_at") + F.expr(f"INTERVAL {MARGIN_MINUTES} MINUTES"))
+        & ((F.col("promo_category") == "ALL") | (F.col("promo_category") == F.col("category")))
+    )
     # Minutes before the start (negative), or after the end (positive); 0 inside the window.
-    minutes = (F.when(F.col("ts") < F.col("starts_at"),
-                      (F.unix_timestamp("ts") - F.unix_timestamp("starts_at")) / 60)
-               .when(F.col("ts") >= F.col("ends_at"),
-                     (F.unix_timestamp("ts") - F.unix_timestamp("ends_at")) / 60)
-               .otherwise(F.lit(0.0)))
-    side = (F.when(F.col("ts") < F.col("starts_at"), "before")
-            .when(F.col("ts") >= F.col("ends_at"), "after").otherwise("inside"))
+    minutes = (
+        F.when(
+            F.col("ts") < F.col("starts_at"), (F.unix_timestamp("ts") - F.unix_timestamp("starts_at")) / 60
+        )
+        .when(F.col("ts") >= F.col("ends_at"), (F.unix_timestamp("ts") - F.unix_timestamp("ends_at")) / 60)
+        .otherwise(F.lit(0.0))
+    )
+    side = (
+        F.when(F.col("ts") < F.col("starts_at"), "before")
+        .when(F.col("ts") >= F.col("ends_at"), "after")
+        .otherwise("inside")
+    )
     promo_price = F.col("list_price_ghs") * (1 - F.col("discount_pct") / 100)
 
-    events = (spark.table(tables.events)
-              .filter(F.col("event_type").isin("view", "add_to_cart", "purchase"))
-              .select("event_type", "product_id", "category", "platform", "device",
-                      "price_ghs", F.col("event_ts").alias("ts"))
-              .withColumn("d", F.to_date("ts"))
-              .join(F.broadcast(promotions), "d").filter(near)
-              .join(F.broadcast(products), "product_id")
-              .withColumn("at_promo_price", F.abs(F.col("price_ghs") - promo_price) < 0.005)
-              .withColumn("side", side).withColumn("minutes", minutes)
-              .cache())
+    events = (
+        spark.table(tables.events)
+        .filter(F.col("event_type").isin("view", "add_to_cart", "purchase"))
+        .select(
+            "event_type",
+            "product_id",
+            "category",
+            "platform",
+            "device",
+            "price_ghs",
+            F.col("event_ts").alias("ts"),
+        )
+        .withColumn("match_date", F.to_date("ts"))
+        .join(F.broadcast(promotions), "match_date")
+        .filter(near)
+        .join(F.broadcast(products), "product_id")
+        .withColumn("at_promo_price", F.abs(F.col("price_ghs") - promo_price) < 0.005)
+        .withColumn("side", side)
+        .withColumn("minutes", minutes)
+        .cache()
+    )
 
-    print(f"dataset {dataset}: shopper events in each promotion's category, from "
-          f"{MARGIN_MINUTES} minutes before its start to {MARGIN_MINUTES} after its end")
+    print(
+        f"dataset {dataset}: shopper events in each promotion's category, from "
+        f"{MARGIN_MINUTES} minutes before its start to {MARGIN_MINUTES} after its end"
+    )
     print("\n=== 1. share of events showing the promotion price, by side of the window")
-    (events.groupBy("side", "event_type")
-     .agg(F.count(F.lit(1)).alias("events"),
-          F.sum(F.col("at_promo_price").cast("long")).alias("at_promo_price"))
-     .withColumn("share", F.round(F.col("at_promo_price") / F.col("events") * 100, 2))
-     .orderBy("side", "event_type").show(truncate=False))
+    (
+        events.groupBy("side", "event_type")
+        .agg(
+            F.count(F.lit(1)).alias("events"),
+            F.sum(F.col("at_promo_price").cast("long")).alias("at_promo_price"),
+        )
+        .withColumn("share", F.round(F.col("at_promo_price") / F.col("events") * 100, 2))
+        .orderBy("side", "event_type")
+        .show(truncate=False)
+    )
 
     print("=== 1b. events at the promotion price outside the window, by minutes from it")
-    bucket = F.coalesce(*[F.when((F.col("minutes") >= lo) & (F.col("minutes") < hi), F.lit(f"{lo:+} to {hi:+} min"))
-                          for lo, hi in MINUTE_BUCKETS])
-    order = F.coalesce(*[F.when((F.col("minutes") >= lo) & (F.col("minutes") < hi), F.lit(lo))
-                         for lo, hi in MINUTE_BUCKETS])
+    bucket = F.coalesce(
+        *[
+            F.when((F.col("minutes") >= lo) & (F.col("minutes") < hi), F.lit(f"{lo:+} to {hi:+} min"))
+            for lo, hi in MINUTE_BUCKETS
+        ]
+    )
+    order = F.coalesce(
+        *[F.when((F.col("minutes") >= lo) & (F.col("minutes") < hi), F.lit(lo)) for lo, hi in MINUTE_BUCKETS]
+    )
     outside = events.filter(F.col("side") != "inside")
-    (outside.groupBy(bucket.alias("minutes from the window"), order.alias("o"))
-     .agg(F.count(F.lit(1)).alias("events"),
-          F.sum(F.col("at_promo_price").cast("long")).alias("at_promo_price"))
-     .withColumn("share", F.round(F.col("at_promo_price") / F.col("events") * 100, 2))
-     .orderBy("o").drop("o").show(truncate=False))
+    (
+        outside.groupBy(bucket.alias("minutes from the window"), order.alias("bucket_start"))
+        .agg(
+            F.count(F.lit(1)).alias("events"),
+            F.sum(F.col("at_promo_price").cast("long")).alias("at_promo_price"),
+        )
+        .withColumn("share", F.round(F.col("at_promo_price") / F.col("events") * 100, 2))
+        .orderBy("bucket_start")
+        .drop("bucket_start")
+        .show(truncate=False)
+    )
 
-    print("=== 1c. per promotion: the earliest event at its price before the start, and the latest after the end")
-    reach = (outside.filter("at_promo_price").groupBy("promo_code", "side")
-             .agg(F.count(F.lit(1)).alias("events"),
-                  F.when(F.first("side") == "before", -F.min("minutes"))
-                  .otherwise(F.max("minutes")).alias("minutes_from_window")))
-    (reach.groupBy("side")
-     .agg(F.count(F.lit(1)).alias("promotions"),
-          F.round(F.min("minutes_from_window"), 1).alias("fewest_minutes"),
-          F.round(F.percentile("minutes_from_window", 0.5), 1).alias("median_minutes"),
-          F.round(F.max("minutes_from_window"), 1).alias("most_minutes"))
-     .orderBy("side").show(truncate=False))
-    (reach.orderBy("side", "promo_code")
-     .withColumn("minutes_from_window", F.round("minutes_from_window", 1))
-     .show(200, truncate=False))
+    print(
+        "=== 1c. per promotion: the earliest event at its price before the start, "
+        "and the latest after the end"
+    )
+    reach = (
+        outside.filter("at_promo_price")
+        .groupBy("promo_code", "side")
+        .agg(
+            F.count(F.lit(1)).alias("events"),
+            F.when(F.first("side") == "before", -F.min("minutes"))
+            .otherwise(F.max("minutes"))
+            .alias("minutes_from_window"),
+        )
+    )
+    (
+        reach.groupBy("side")
+        .agg(
+            F.count(F.lit(1)).alias("promotions"),
+            F.round(F.min("minutes_from_window"), 1).alias("fewest_minutes"),
+            F.round(F.percentile("minutes_from_window", 0.5), 1).alias("median_minutes"),
+            F.round(F.max("minutes_from_window"), 1).alias("most_minutes"),
+        )
+        .orderBy("side")
+        .show(truncate=False)
+    )
+    (
+        reach.orderBy("side", "promo_code")
+        .withColumn("minutes_from_window", F.round("minutes_from_window", 1))
+        .show(200, truncate=False)
+    )
 
     print("=== 2. events at the promotion price outside the window, by platform and device")
-    (outside.filter("at_promo_price").groupBy("side", "platform", "device").count()
-     .orderBy("side", "platform", "device").show(truncate=False))
+    (
+        outside.filter("at_promo_price")
+        .groupBy("side", "platform", "device")
+        .count()
+        .orderBy("side", "platform", "device")
+        .show(truncate=False)
+    )
     print("for comparison, all events outside the window, by platform and device")
-    (outside.groupBy("side", "platform", "device").count()
-     .orderBy("side", "platform", "device").show(truncate=False))
+    (
+        outside.groupBy("side", "platform", "device")
+        .count()
+        .orderBy("side", "platform", "device")
+        .show(truncate=False)
+    )
 
     print("=== 3. retail lines bought at the promotion price outside the window")
-    inputs = pp.prepare(spark, spark.table(tables.events), spark.table(tables.hourly_shopper_counts),
-                        spark.table(tables.order_lines))
-    seen = (spark.table(tables.events).filter(F.col("event_type") == "purchase")
-            .groupBy("order_id", "product_id").agg(F.min("price_ghs").alias("seen_price_ghs")))
-    lines = (inputs.lines.filter(~F.col("large_buyer")).drop("promo_code")
-             .withColumnRenamed("order_ts", "ts")
-             .withColumn("d", F.to_date("ts"))
-             .join(F.broadcast(promotions), "d").filter(near)
-             .join(F.broadcast(products), "product_id")
-             .join(seen, ["order_id", "product_id"], "left")
-             .withColumn("side", side).withColumn("minutes", minutes)
-             .withColumn("at_promo_price", F.abs(F.col("seen_price_ghs") - promo_price) < 0.005))
-    per_side = (lines.groupBy("promo_code", "side")
-                .agg(F.countDistinct(F.when(F.col("at_promo_price") | (F.col("side") == "inside"),
-                                            F.col("order_id"))).alias("orders"),
-                     F.sum(F.when(F.col("at_promo_price") | (F.col("side") == "inside"),
-                                  F.col("revenue"))).alias("revenue"),
-                     F.sum((F.col("at_promo_price") & (F.col("discount_ghs") > 0)).cast("int"))
-                     .alias("promo_price_lines_with_discount"),
-                     F.sum(F.col("at_promo_price").cast("int")).alias("promo_price_lines")))
+    inputs = pp.prepare(
+        spark,
+        spark.table(tables.events),
+        spark.table(tables.hourly_shopper_counts),
+        spark.table(tables.order_lines),
+    )
+    seen = (
+        spark.table(tables.events)
+        .filter(F.col("event_type") == "purchase")
+        .groupBy("order_id", "product_id")
+        .agg(F.min("price_ghs").alias("seen_price_ghs"))
+    )
+    lines = (
+        inputs.lines.filter(~F.col("large_buyer"))
+        .drop("promo_code")
+        .withColumnRenamed("order_ts", "ts")
+        .withColumn("match_date", F.to_date("ts"))
+        .join(F.broadcast(promotions), "match_date")
+        .filter(near)
+        .join(F.broadcast(products), "product_id")
+        .join(seen, ["order_id", "product_id"], "left")
+        .withColumn("side", side)
+        .withColumn("minutes", minutes)
+        .withColumn("at_promo_price", F.abs(F.col("seen_price_ghs") - promo_price) < 0.005)
+    )
+    per_side = lines.groupBy("promo_code", "side").agg(
+        F.countDistinct(
+            F.when(F.col("at_promo_price") | (F.col("side") == "inside"), F.col("order_id"))
+        ).alias("orders"),
+        F.sum(F.when(F.col("at_promo_price") | (F.col("side") == "inside"), F.col("revenue"))).alias(
+            "revenue"
+        ),
+        F.sum((F.col("at_promo_price") & (F.col("discount_ghs") > 0)).cast("int")).alias(
+            "promo_price_lines_with_discount"
+        ),
+        F.sum(F.col("at_promo_price").cast("int")).alias("promo_price_lines"),
+    )
     inside = per_side.filter("side = 'inside'").select(
-        "promo_code", F.col("orders").alias("window_orders"), F.col("revenue").alias("window_revenue"))
-    out = (per_side.filter("side != 'inside'").join(inside, "promo_code")
-           .groupBy("side")
-           .agg(F.count(F.when(F.col("promo_price_lines") > 0, 1)).alias("promotions"),
-                F.sum("orders").alias("orders"), F.sum("window_orders").alias("window_orders"),
-                F.round(F.sum("revenue"), 2).alias("revenue"),
-                F.round(F.sum("window_revenue"), 2).alias("window_revenue"),
-                F.sum("promo_price_lines").alias("promo_price_lines"),
-                F.sum("promo_price_lines_with_discount").alias("with_discount_recorded")))
-    out.withColumn("orders_share_pct", F.round(F.col("orders") / F.col("window_orders") * 100, 3)) \
-       .withColumn("revenue_share_pct", F.round(F.col("revenue") / F.col("window_revenue") * 100, 3)) \
-       .show(truncate=False)
+        "promo_code", F.col("orders").alias("window_orders"), F.col("revenue").alias("window_revenue")
+    )
+    out = (
+        per_side.filter("side != 'inside'")
+        .join(inside, "promo_code")
+        .groupBy("side")
+        .agg(
+            F.count(F.when(F.col("promo_price_lines") > 0, 1)).alias("promotions"),
+            F.sum("orders").alias("orders"),
+            F.sum("window_orders").alias("window_orders"),
+            F.round(F.sum("revenue"), 2).alias("revenue"),
+            F.round(F.sum("window_revenue"), 2).alias("window_revenue"),
+            F.sum("promo_price_lines").alias("promo_price_lines"),
+            F.sum("promo_price_lines_with_discount").alias("with_discount_recorded"),
+        )
+    )
+    out.withColumn("orders_share_pct", F.round(F.col("orders") / F.col("window_orders") * 100, 3)).withColumn(
+        "revenue_share_pct", F.round(F.col("revenue") / F.col("window_revenue") * 100, 3)
+    ).show(truncate=False)
     print("largest share of a promotion's window revenue bought at its price outside the window:")
-    (per_side.filter("side != 'inside'").join(inside, "promo_code")
-     .withColumn("revenue_share_pct", F.round(F.col("revenue") / F.col("window_revenue") * 100, 2))
-     .filter("promo_price_lines > 0").orderBy(F.desc("revenue_share_pct"))
-     .select("promo_code", "side", "orders", "promo_price_lines", "promo_price_lines_with_discount",
-             "revenue_share_pct").show(10, truncate=False))
+    (
+        per_side.filter("side != 'inside'")
+        .join(inside, "promo_code")
+        .withColumn("revenue_share_pct", F.round(F.col("revenue") / F.col("window_revenue") * 100, 2))
+        .filter("promo_price_lines > 0")
+        .orderBy(F.desc("revenue_share_pct"))
+        .select(
+            "promo_code",
+            "side",
+            "orders",
+            "promo_price_lines",
+            "promo_price_lines_with_discount",
+            "revenue_share_pct",
+        )
+        .show(10, truncate=False)
+    )
     spark.stop()
 
 

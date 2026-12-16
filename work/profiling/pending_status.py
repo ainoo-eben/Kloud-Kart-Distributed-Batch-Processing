@@ -12,7 +12,7 @@ reports:
 Revenue is the analyst's definition (quantity x unit price - discount).
 
 Run inside the spark container:
-    spark-submit /home/jovyan/work/profiling/pending_status.py <dataset>
+    spark-submit --driver-memory 3g /home/jovyan/work/profiling/pending_status.py <dataset>
 """
 
 import sys
@@ -33,49 +33,75 @@ def share(part: str, whole: str):
 
 def main() -> None:
     dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (SparkSession.builder.appName("profile_pending_status")
-             .config("spark.sql.session.timeZone", "UTC").getOrCreate())
+    spark = (
+        SparkSession.builder.appName("profile_pending_status")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
     spark.sparkContext.setLogLevel("ERROR")
 
-    lines = (cleaning.latest_order_lines(cleaning.combined_order_lines(spark, dataset))
-             .withColumn("revenue_ghs", cleaning.line_revenue_ghs())
-             .withColumn("is_pending", (F.col("status") == "pending").cast("int"))
-             .withColumn("days_before_export", F.datediff("export_date", F.to_date("order_ts")))
-             .cache())
+    lines = (
+        cleaning.latest_order_lines(cleaning.combined_order_lines(spark, dataset))
+        .withColumn("revenue_ghs", cleaning.line_revenue_ghs())
+        .withColumn("is_pending", (F.col("status") == "pending").cast("int"))
+        .withColumn("days_before_export", F.datediff("export_date", F.to_date("order_ts")))
+        .cache()
+    )
 
     print("\n=== 1. status of every order line (latest export kept)")
-    (lines.groupBy("status").agg(F.count(F.lit(1)).alias("lines"),
-                                 F.round(F.sum("revenue_ghs"), 2).alias("revenue_ghs"))
-     .orderBy("status").show(truncate=False))
+    (
+        lines.groupBy("status")
+        .agg(F.count(F.lit(1)).alias("lines"), F.round(F.sum("revenue_ghs"), 2).alias("revenue_ghs"))
+        .orderBy("status")
+        .show(truncate=False)
+    )
 
     print("=== 2. lines by days between order date and export date")
-    (lines.groupBy("days_before_export")
-     .agg(F.count(F.lit(1)).alias("lines"), F.sum("is_pending").alias("pending_lines"))
-     .withColumn("pending_pct", share("pending_lines", "lines"))
-     .filter("pending_lines > 0 OR days_before_export <= 10")
-     .orderBy("days_before_export").show(40, truncate=False))
+    (
+        lines.groupBy("days_before_export")
+        .agg(F.count(F.lit(1)).alias("lines"), F.sum("is_pending").alias("pending_lines"))
+        .withColumn("pending_pct", share("pending_lines", "lines"))
+        .filter("pending_lines > 0 OR days_before_export <= 10")
+        .orderBy("days_before_export")
+        .show(40, truncate=False)
+    )
 
     print("=== 3. pending lines and revenue by order month")
-    (lines.groupBy(F.date_format("order_ts", "yyyy-MM").alias("order_month"), "export_date")
-     .agg(F.count(F.lit(1)).alias("lines"), F.sum("is_pending").alias("pending_lines"),
-          F.round(F.sum("revenue_ghs"), 2).alias("revenue_ghs"),
-          F.round(F.sum(F.when(F.col("is_pending") == 1, F.col("revenue_ghs"))), 2)
-          .alias("pending_revenue_ghs"))
-     .withColumn("pending_revenue_pct", share("pending_revenue_ghs", "revenue_ghs"))
-     .orderBy("order_month", "export_date").show(40, truncate=False))
+    (
+        lines.groupBy(F.date_format("order_ts", "yyyy-MM").alias("order_month"), "export_date")
+        .agg(
+            F.count(F.lit(1)).alias("lines"),
+            F.sum("is_pending").alias("pending_lines"),
+            F.round(F.sum("revenue_ghs"), 2).alias("revenue_ghs"),
+            F.round(F.sum(F.when(F.col("is_pending") == 1, F.col("revenue_ghs"))), 2).alias(
+                "pending_revenue_ghs"
+            ),
+        )
+        .withColumn("pending_revenue_pct", share("pending_revenue_ghs", "revenue_ghs"))
+        .orderBy("order_month", "export_date")
+        .show(40, truncate=False)
+    )
 
     print("=== 4. promotions with pending lines in their window (cancelled lines excluded)")
-    in_window = lines_in_promotion_windows(lines, raw_sources.products(spark, dataset),
-                                           raw_sources.promotions(spark, dataset))
-    (in_window.filter(F.col("status") != "cancelled")
-     .groupBy("promotion_code", "starts_at_local")
-     .agg(F.count(F.lit(1)).alias("lines"), F.sum("is_pending").alias("pending_lines"),
-          F.round(F.sum("revenue_ghs"), 2).alias("revenue_ghs"),
-          F.round(F.sum(F.when(F.col("is_pending") == 1, F.col("revenue_ghs"))), 2)
-          .alias("pending_revenue_ghs"))
-     .filter("pending_lines > 0")
-     .withColumn("pending_revenue_pct", share("pending_revenue_ghs", "revenue_ghs"))
-     .orderBy("starts_at_local").show(80, truncate=False))
+    in_window = lines_in_promotion_windows(
+        lines, raw_sources.products(spark, dataset), raw_sources.promotions(spark, dataset)
+    )
+    (
+        in_window.filter(F.col("status") != "cancelled")
+        .groupBy("promotion_code", "starts_at_local")
+        .agg(
+            F.count(F.lit(1)).alias("lines"),
+            F.sum("is_pending").alias("pending_lines"),
+            F.round(F.sum("revenue_ghs"), 2).alias("revenue_ghs"),
+            F.round(F.sum(F.when(F.col("is_pending") == 1, F.col("revenue_ghs"))), 2).alias(
+                "pending_revenue_ghs"
+            ),
+        )
+        .filter("pending_lines > 0")
+        .withColumn("pending_revenue_pct", share("pending_revenue_ghs", "revenue_ghs"))
+        .orderBy("starts_at_local")
+        .show(80, truncate=False)
+    )
     spark.stop()
 
 

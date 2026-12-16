@@ -33,11 +33,11 @@ def check(passed: bool, label: str) -> None:
 
 
 def found(alerts: list[qt.Alert]) -> set[tuple[str, str, str]]:
-    return {(a.month, a.rule, a.source) for a in alerts}
+    return {(alert.month, alert.rule, alert.source) for alert in alerts}
 
 
 def new_alerts(counts: qt.Counts, only: str | None = None) -> set[tuple[str, str, str]]:
-    return found(a for a in qt.judge(counts, only) if a.explained_by is None)
+    return found(alert for alert in qt.judge(counts, only) if alert.explained_by is None)
 
 
 def lose_a_day(counts: qt.Counts) -> None:
@@ -45,8 +45,8 @@ def lose_a_day(counts: qt.Counts) -> None:
 
 
 def export_orders_twice(counts: qt.Counts) -> None:
-    month = [d for d in counts.daily if f"{d:%Y-%m}" == "2026-06"]
-    counts.copies[("2026-06", "order lines")] = sum(counts.daily[d]["order lines"] for d in month)
+    month = [day for day in counts.daily if f"{day:%Y-%m}" == "2026-06"]
+    counts.copies[("2026-06", "order lines")] = sum(counts.daily[day]["order lines"] for day in month)
 
 
 def lose_half_the_orders(counts: qt.Counts) -> None:
@@ -63,30 +63,43 @@ def double_events_with_new_ids(counts: qt.Counts) -> None:
 
 
 FAULTS = [
-    ("an export day of events missing (14 May 2026)", lose_a_day,
-     {("2026-05", "thin day", "events")}),
-    ("June 2026's order lines exported twice", export_orders_twice,
-     {("2026-06", "repeated copies", "order lines")}),
-    ("half of April 2026's order lines missing", lose_half_the_orders,
-     {("2026-04", "volume drop", "order lines"), ("2026-04", "orders per event", "both")}),
-    ("August 2026's events delivered twice under new ids", double_events_with_new_ids,
-     {("2026-08", "orders per event", "both")}),
+    ("an export day of events missing (14 May 2026)", lose_a_day, {("2026-05", "thin day", "events")}),
+    (
+        "June 2026's order lines exported twice",
+        export_orders_twice,
+        {("2026-06", "repeated copies", "order lines")},
+    ),
+    (
+        "half of April 2026's order lines missing",
+        lose_half_the_orders,
+        {("2026-04", "volume drop", "order lines"), ("2026-04", "orders per event", "both")},
+    ),
+    (
+        "August 2026's events delivered twice under new ids",
+        double_events_with_new_ids,
+        {("2026-08", "orders per event", "both")},
+    ),
 ]
 
 
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__.strip().splitlines()[2].strip())
-    spark = (SparkSession.builder.appName(f"quality_trends_check {sys.argv[1]}")
-             .config("spark.sql.session.timeZone", "UTC").getOrCreate())
+    spark = (
+        SparkSession.builder.appName(f"quality_trends_check {sys.argv[1]}")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
     spark.sparkContext.setLogLevel("WARN")
     real = qt.read_counts(spark, sys.argv[1])
     spark.stop()
 
     print("the real history")
     check(new_alerts(real) == set(), "no new alert on the history as it is")
-    check(found(qt.judge(real)) == set(qt.EXPLAINED),
-          "with no finding to explain them, the rules find exactly F-02, F-03 and F-08")
+    check(
+        found(qt.judge(real)) == set(qt.EXPLAINED),
+        "with no finding to explain them, the rules find exactly F-02, F-03 and F-08",
+    )
 
     for label, plant, expected in FAULTS:
         print(f"fault: {label}")
@@ -98,12 +111,16 @@ def main() -> None:
     print("one month judged on its own")
     counts = copy.deepcopy(real)
     lose_a_day(counts)
-    check(new_alerts(counts, "2026-05") == {("2026-05", "thin day", "events")},
-          "2026-05 alone: the missing day is a new alert")
+    check(
+        new_alerts(counts, "2026-05") == {("2026-05", "thin day", "events")},
+        "2026-05 alone: the missing day is a new alert",
+    )
     check(new_alerts(counts, "2026-06") == set(), "2026-06 alone: no alert from May's fault")
-    check(new_alerts(real, "2026-02") == set() and found(qt.judge(real, "2026-02")) ==
-          {("2026-02", "repeated copies", "events")},
-          "2026-02 alone: F-03 is raised and explained, so nothing new")
+    check(
+        new_alerts(real, "2026-02") == set()
+        and found(qt.judge(real, "2026-02")) == {("2026-02", "repeated copies", "events")},
+        "2026-02 alone: F-03 is raised and explained, so nothing new",
+    )
 
     print(f"\n{'ALL CHECKS PASSED' if not failures else f'{len(failures)} CHECK(S) FAILED'}")
     if failures:

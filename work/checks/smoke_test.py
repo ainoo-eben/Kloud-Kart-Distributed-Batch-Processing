@@ -5,7 +5,7 @@ data touches it. It creates a throwaway table, writes two snapshots, reads
 both back (time travel), then drops the table and its namespace.
 
 Run inside the spark container:
-    spark-submit /home/jovyan/work/checks/smoke_test.py
+    spark-submit --driver-memory 3g /home/jovyan/work/checks/smoke_test.py
 """
 
 from pyspark.sql import SparkSession
@@ -38,9 +38,7 @@ def main() -> None:
         spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {NAMESPACE}")
         spark.sql(f"CREATE TABLE {TABLE} (event_id BIGINT, event_type STRING) USING iceberg")
         provider = (
-            spark.sql(f"DESCRIBE TABLE EXTENDED {TABLE}")
-            .filter("col_name = 'Provider'")
-            .first()["data_type"]
+            spark.sql(f"DESCRIBE TABLE EXTENDED {TABLE}").filter("col_name = 'Provider'").first()["data_type"]
         )
         check(provider == "iceberg", f"table provider is '{provider}'")
 
@@ -48,8 +46,7 @@ def main() -> None:
         spark.sql(f"INSERT INTO {TABLE} VALUES (1, 'view'), (2, 'cart_add')")
         spark.sql(f"INSERT INTO {TABLE} VALUES (3, 'purchase')")
         snapshots = spark.sql(
-            f"SELECT snapshot_id, committed_at, operation FROM {TABLE}.snapshots "
-            "ORDER BY committed_at"
+            f"SELECT snapshot_id, committed_at, operation FROM {TABLE}.snapshots ORDER BY committed_at"
         ).collect()
         for snapshot in snapshots:
             print(f"     {snapshot.committed_at}  {snapshot.operation:<7} {snapshot.snapshot_id}")
@@ -58,9 +55,7 @@ def main() -> None:
         print("4. Time travel: each snapshot keeps its own state")
         first_snapshot_id = snapshots[0].snapshot_id
         rows_now = spark.table(TABLE).count()
-        rows_then = spark.sql(
-            f"SELECT * FROM {TABLE} VERSION AS OF {first_snapshot_id}"
-        ).count()
+        rows_then = spark.sql(f"SELECT * FROM {TABLE} VERSION AS OF {first_snapshot_id}").count()
         check(rows_now == 3, f"current version has {rows_now} rows (expected 3)")
         check(rows_then == 2, f"first snapshot has {rows_then} rows (expected 2)")
     finally:

@@ -44,7 +44,6 @@ SKEW_MIN_SECONDS = 10
 class StageRecord:
     stage_id: int
     name: str = ""
-    tasks_planned: int = 0
     submitted: float = 0.0
     completed: float = 0.0
     run_ms: list[int] = field(default_factory=list)
@@ -54,8 +53,7 @@ class StageRecord:
     shuffle_write: int = 0
     spill_memory: int = 0
     spill_disk: int = 0
-    output_bytes: int = 0
-    step: int = -1                # index into the steps; -1 if none held it
+    step: int = -1  # index into the steps; -1 if none held it
 
     @property
     def seconds(self) -> float:
@@ -74,8 +72,11 @@ class StageRecord:
 def events(folder: str):
     for path in sorted(glob.glob(f"{folder}/events_*")):
         with open(path, "rb") as raw:
-            stream = (io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(raw), encoding="utf-8")
-                      if path.endswith(".zstd") else io.TextIOWrapper(raw, encoding="utf-8"))
+            stream = (
+                io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(raw), encoding="utf-8")
+                if path.endswith(".zstd")
+                else io.TextIOWrapper(raw, encoding="utf-8")
+            )
             for line in stream:
                 yield json.loads(line)
 
@@ -83,18 +84,21 @@ def events(folder: str):
 # Scan metrics kept, by the name Iceberg or Spark gives them.
 SCAN_METRICS = {
     "number of output rows": "rows",
-    "number of result data files": "files", "number of files read": "files",
+    "number of result data files": "files",
+    "number of files read": "files",
     "number of skipped data files": "skipped",
-    "total data file size (bytes)": "bytes", "size of files read": "bytes",
+    "total data file size (bytes)": "bytes",
+    "size of files read": "bytes",
 }
 
 
 @dataclass
 class Scans:
     """Scan metrics: accumulator id -> (SQL execution, table or source, metric)."""
+
     metric: dict[int, tuple[int, str, str]] = field(default_factory=dict)
     value: dict[int, int] = field(default_factory=lambda: defaultdict(int))
-    started: dict[int, float] = field(default_factory=dict)   # SQL execution -> start time
+    started: dict[int, float] = field(default_factory=dict)  # SQL execution -> start time
 
     def walk(self, execution: int, plan: dict) -> None:
         name = plan["nodeName"]
@@ -106,9 +110,13 @@ class Scans:
             source = location.split("/data/", 1)[1].split("/")[:2] if "/data/" in location else []
             label = f"raw {name.split()[1]}: " + ("/".join(source) or "files")
         if label:
-            for m in plan.get("metrics", []):
-                if m["name"] in SCAN_METRICS:
-                    self.metric[m["accumulatorId"]] = (execution, label, SCAN_METRICS[m["name"]])
+            for plan_metric in plan.get("metrics", []):
+                if plan_metric["name"] in SCAN_METRICS:
+                    self.metric[plan_metric["accumulatorId"]] = (
+                        execution,
+                        label,
+                        SCAN_METRICS[plan_metric["name"]],
+                    )
         for child in plan.get("children", []):
             self.walk(execution, child)
 
@@ -122,46 +130,44 @@ def read_log(folder: str) -> tuple[dict[tuple[int, int], StageRecord], float, fl
     stages: dict[tuple[int, int], StageRecord] = {}
     scans = Scans()
     app_start = app_end = 0.0
-    for e in events(folder):
-        kind = e["Event"]
+    for event in events(folder):
+        kind = event["Event"]
         if kind.endswith("SparkListenerSQLExecutionStart"):
-            scans.started[e["executionId"]] = e["time"] / 1000
-            scans.walk(e["executionId"], e["sparkPlanInfo"])
+            scans.started[event["executionId"]] = event["time"] / 1000
+            scans.walk(event["executionId"], event["sparkPlanInfo"])
         elif kind.endswith("SparkListenerSQLAdaptiveExecutionUpdate"):
-            scans.walk(e["executionId"], e["sparkPlanInfo"])
+            scans.walk(event["executionId"], event["sparkPlanInfo"])
         elif kind.endswith("SparkListenerDriverAccumUpdates"):
-            for accumulator, value in e["accumUpdates"]:
+            for accumulator, value in event["accumUpdates"]:
                 scans.value[accumulator] += value
         if kind == "SparkListenerTaskEnd":
-            for a in e["Task Info"].get("Accumulables", []):
-                update = numeric(a.get("Update"))
+            for accumulable in event["Task Info"].get("Accumulables", []):
+                update = numeric(accumulable.get("Update"))
                 if update is not None:
-                    scans.value[a["ID"]] += update
+                    scans.value[accumulable["ID"]] += update
         if kind == "SparkListenerApplicationStart":
-            app_start = e["Timestamp"] / 1000
+            app_start = event["Timestamp"] / 1000
         elif kind == "SparkListenerApplicationEnd":
-            app_end = e["Timestamp"] / 1000
+            app_end = event["Timestamp"] / 1000
         elif kind == "SparkListenerStageCompleted":
-            info = e["Stage Info"]
+            info = event["Stage Info"]
             key = (info["Stage ID"], info["Stage Attempt ID"])
             record = stages.setdefault(key, StageRecord(info["Stage ID"]))
             record.name = info["Stage Name"]
-            record.tasks_planned = info["Number of Tasks"]
             record.submitted = info.get("Submission Time", 0) / 1000
             record.completed = info.get("Completion Time", 0) / 1000
-        elif kind == "SparkListenerTaskEnd" and e.get("Task Metrics"):
-            key = (e["Stage ID"], e["Stage Attempt ID"])
-            record = stages.setdefault(key, StageRecord(e["Stage ID"]))
-            m = e["Task Metrics"]
-            record.run_ms.append(m["Executor Run Time"])
-            record.gc_ms += m["JVM GC Time"]
-            record.input_bytes += m["Input Metrics"]["Bytes Read"]
-            read = m["Shuffle Read Metrics"]
+        elif kind == "SparkListenerTaskEnd" and event.get("Task Metrics"):
+            key = (event["Stage ID"], event["Stage Attempt ID"])
+            record = stages.setdefault(key, StageRecord(event["Stage ID"]))
+            task_metrics = event["Task Metrics"]
+            record.run_ms.append(task_metrics["Executor Run Time"])
+            record.gc_ms += task_metrics["JVM GC Time"]
+            record.input_bytes += task_metrics["Input Metrics"]["Bytes Read"]
+            read = task_metrics["Shuffle Read Metrics"]
             record.shuffle_read += read["Remote Bytes Read"] + read["Local Bytes Read"]
-            record.shuffle_write += m["Shuffle Write Metrics"]["Shuffle Bytes Written"]
-            record.spill_memory += m["Memory Bytes Spilled"]
-            record.spill_disk += m["Disk Bytes Spilled"]
-            record.output_bytes += m["Output Metrics"]["Bytes Written"]
+            record.shuffle_write += task_metrics["Shuffle Write Metrics"]["Shuffle Bytes Written"]
+            record.spill_memory += task_metrics["Memory Bytes Spilled"]
+            record.spill_disk += task_metrics["Disk Bytes Spilled"]
     return stages, app_start, app_end, scans
 
 
@@ -177,7 +183,7 @@ def read_steps(path: str | None) -> list[tuple[str, float, float]]:
 
 def innermost(steps: list[tuple[str, float, float]], moment: float) -> int:
     """The shortest step running at `moment`, as an index; -1 if none."""
-    holding = [i for i, s in enumerate(steps) if s[1] <= moment <= s[2]]
+    holding = [i for i, step in enumerate(steps) if step[1] <= moment <= step[2]]
     return min(holding, key=lambda i: steps[i][2] - steps[i][1]) if holding else -1
 
 
@@ -189,6 +195,13 @@ def mib(value: int) -> str:
     return f"{value / MIB:,.0f}"
 
 
+def spill(group: list) -> str:
+    """A group of stages' spill, as memory/disk MiB."""
+    memory = sum(record.spill_memory for record in group)
+    disk = sum(record.spill_disk for record in group)
+    return mib(memory) + "/" + mib(disk)
+
+
 def main() -> None:
     folder = sys.argv[1]
     steps = read_steps(sys.argv[2] if len(sys.argv) > 2 else None)
@@ -197,64 +210,88 @@ def main() -> None:
         record.step = innermost(steps, record.submitted)
     records = list(stages.values())
     app_seconds = app_end - app_start
-    total_task = sum(r.task_seconds for r in records)
+    total_task = sum(record.task_seconds for record in records)
 
     print(f"event log: {Path(folder).name}")
-    print(f"application: {app_seconds:,.1f} s from start to end; {len(records)} stages; "
-          f"task time {total_task:,.0f} s, so the {CORES} cores were busy "
-          f"{total_task / (app_seconds * CORES):.0%} of the time" if app_seconds else
-          f"application did not record its end; {len(records)} stages; task time {total_task:,.0f} s")
+    print(
+        f"application: {app_seconds:,.1f} s from start to end; {len(records)} stages; "
+        f"task time {total_task:,.0f} s, so the {CORES} cores were busy "
+        f"{total_task / (app_seconds * CORES):.0%} of the time"
+        if app_seconds
+        else f"application did not record its end; {len(records)} stages; task time {total_task:,.0f} s"
+    )
 
     if steps:
         print("\n=== per step (stages counted in the innermost step running when they started)")
-        print(f"{'step':<58} {'wall s':>8} {'stages':>7} {'task s':>8} {'busy':>5} {'input MiB':>10} "
-              f"{'shuffle w MiB':>14} {'shuffle r MiB':>14} {'spill mem/disk MiB':>19} {'GC s':>6}")
+        print(
+            f"{'step':<58} {'wall s':>8} {'stages':>7} {'task s':>8} {'busy':>5} {'input MiB':>10} "
+            f"{'shuffle w MiB':>14} {'shuffle r MiB':>14} {'spill mem/disk MiB':>19} {'GC s':>6}"
+        )
         by_step = defaultdict(list)
-        for r in records:
-            by_step[r.step].append(r)
+        for record in records:
+            by_step[record.step].append(record)
         for index, (_, start, end) in enumerate(steps):
             group = by_step.get(index, [])
             wall = end - start
-            task = sum(r.task_seconds for r in group)
+            task = sum(record.task_seconds for record in group)
             busy = f"{task / (wall * CORES):.0%}" if wall > 0 and group else ""
-            print(f"{step_name(steps, index)[:58]:<58} {wall:>8,.1f} {len(group):>7} {task:>8,.0f} {busy:>5} "
-                  f"{mib(sum(r.input_bytes for r in group)):>10} "
-                  f"{mib(sum(r.shuffle_write for r in group)):>14} "
-                  f"{mib(sum(r.shuffle_read for r in group)):>14} "
-                  f"{mib(sum(r.spill_memory for r in group)) + '/' + mib(sum(r.spill_disk for r in group)):>19} "
-                  f"{sum(r.gc_ms for r in group) / 1000:>6,.0f}")
+            print(
+                f"{step_name(steps, index)[:58]:<58} {wall:>8,.1f} {len(group):>7} {task:>8,.0f} {busy:>5} "
+                f"{mib(sum(record.input_bytes for record in group)):>10} "
+                f"{mib(sum(record.shuffle_write for record in group)):>14} "
+                f"{mib(sum(record.shuffle_read for record in group)):>14} "
+                f"{spill(group):>19} "
+                f"{sum(record.gc_ms for record in group) / 1000:>6,.0f}"
+            )
 
     print(f"\n=== the {TOP_STAGES} longest stages")
-    print(f"{'stage':>6} {'step':<40} {'wall s':>7} {'tasks':>6} {'median s':>9} {'max s':>7} "
-          f"{'skew':>5} {'busy':>5} {'input MiB':>10} {'shuffle w MiB':>14} {'shuffle r MiB':>14} "
-          f"{'spill disk MiB':>15}")
-    for r in sorted(records, key=lambda r: -r.seconds)[:TOP_STAGES]:
-        median = statistics.median(r.run_ms) / 1000 if r.run_ms else 0
-        longest = max(r.run_ms) / 1000 if r.run_ms else 0
-        busy = f"{r.task_seconds / (r.seconds * CORES):.0%}" if r.seconds else ""
-        print(f"{r.stage_id:>6} {step_name(steps, r.step)[:40]:<40} {r.seconds:>7,.1f} {len(r.run_ms):>6} {median:>9,.1f} "
-              f"{longest:>7,.1f} {r.skew:>5.1f} {busy:>5} {mib(r.input_bytes):>10} "
-              f"{mib(r.shuffle_write):>14} {mib(r.shuffle_read):>14} {mib(r.spill_disk):>15}")
+    print(
+        f"{'stage':>6} {'step':<40} {'wall s':>7} {'tasks':>6} {'median s':>9} {'max s':>7} "
+        f"{'skew':>5} {'busy':>5} {'input MiB':>10} {'shuffle w MiB':>14} {'shuffle r MiB':>14} "
+        f"{'spill disk MiB':>15}"
+    )
+    for record in sorted(records, key=lambda record: -record.seconds)[:TOP_STAGES]:
+        median = statistics.median(record.run_ms) / 1000 if record.run_ms else 0
+        longest = max(record.run_ms) / 1000 if record.run_ms else 0
+        busy = f"{record.task_seconds / (record.seconds * CORES):.0%}" if record.seconds else ""
+        print(
+            f"{record.stage_id:>6} {step_name(steps, record.step)[:40]:<40} {record.seconds:>7,.1f} "
+            f"{len(record.run_ms):>6} {median:>9,.1f} "
+            f"{longest:>7,.1f} {record.skew:>5.1f} {busy:>5} {mib(record.input_bytes):>10} "
+            f"{mib(record.shuffle_write):>14} {mib(record.shuffle_read):>14} {mib(record.spill_disk):>15}"
+        )
 
     print("\n=== data scanned, per step and table (Iceberg scan metrics; raw files: Spark's)")
-    print(f"{'step':<44} {'table or source':<36} {'rows':>14} {'files read':>11} {'skipped':>8} {'MiB read':>10}")
+    print(
+        f"{'step':<44} {'table or source':<36} {'rows':>14} {'files read':>11} "
+        f"{'skipped':>8} {'MiB read':>10}"
+    )
     totals = defaultdict(lambda: defaultdict(int))
     for accumulator, (execution, label, metric) in scans.metric.items():
         index = innermost(steps, scans.started.get(execution, 0.0))
         totals[(index, label)][metric] += scans.value.get(accumulator, 0)
-    for (index, label), m in sorted(totals.items()):
-        if not any(m.values()):
+    for (index, label), metrics in sorted(totals.items()):
+        if not any(metrics.values()):
             continue
-        print(f"{step_name(steps, index)[:44]:<44} {label[:36]:<36} {m['rows']:>14,} {m['files']:>11,} "
-              f"{m['skipped']:>8,} {mib(m['bytes']):>10}")
+        print(
+            f"{step_name(steps, index)[:44]:<44} {label[:36]:<36} {metrics['rows']:>14,} "
+            f"{metrics['files']:>11,} {metrics['skipped']:>8,} {mib(metrics['bytes']):>10}"
+        )
 
-    skewed = [r for r in records if r.skew >= SKEW_RATIO and r.seconds >= SKEW_MIN_SECONDS]
-    print(f"\n=== stages of {SKEW_MIN_SECONDS} s or more whose slowest task took {SKEW_RATIO:g} times "
-          f"the median or longer: {len(skewed)}")
-    for r in sorted(skewed, key=lambda r: -r.seconds):
-        print(f"  stage {r.stage_id} ({step_name(steps, r.step)}): {r.seconds:,.1f} s, {len(r.run_ms)} tasks, "
-              f"slowest {max(r.run_ms) / 1000:,.1f} s against median "
-              f"{statistics.median(r.run_ms) / 1000:,.1f} s ({r.skew:.1f}x)")
+    skewed = [
+        record for record in records if record.skew >= SKEW_RATIO and record.seconds >= SKEW_MIN_SECONDS
+    ]
+    print(
+        f"\n=== stages of {SKEW_MIN_SECONDS} s or more whose slowest task took {SKEW_RATIO:g} times "
+        f"the median or longer: {len(skewed)}"
+    )
+    for record in sorted(skewed, key=lambda record: -record.seconds):
+        print(
+            f"  stage {record.stage_id} ({step_name(steps, record.step)}): {record.seconds:,.1f} s, "
+            f"{len(record.run_ms)} tasks, "
+            f"slowest {max(record.run_ms) / 1000:,.1f} s against median "
+            f"{statistics.median(record.run_ms) / 1000:,.1f} s ({record.skew:.1f}x)"
+        )
 
 
 if __name__ == "__main__":

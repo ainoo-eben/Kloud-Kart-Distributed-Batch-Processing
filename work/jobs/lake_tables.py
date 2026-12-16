@@ -18,6 +18,7 @@ MAIN_DATASET = "history"
 @dataclass(frozen=True)
 class Tables:
     """Full table names for one dataset."""
+
     products: str
     promotions: str
     events: str
@@ -31,15 +32,18 @@ class Tables:
 
 def for_dataset(dataset: str) -> Tables:
     prefix = "" if dataset == MAIN_DATASET else f"{dataset}_"
-    return Tables(products=f"lake.{prefix}curated.products",
-                  promotions=f"lake.{prefix}curated.promotions",
-                  events=f"lake.{prefix}curated.events",
-                  hourly_shopper_counts=f"lake.{prefix}curated.hourly_shopper_counts",
-                  order_lines=f"lake.{prefix}curated.order_lines",
-                  finance_corrections=f"lake.{prefix}curated.finance_corrections",
-                  quarantine=f"lake.{prefix}audit.quarantine",
-                  reconciliation=f"lake.{prefix}audit.reconciliation",
-                  promotion_performance=f"lake.{prefix}marts.promotion_performance")
+    return Tables(
+        products=f"lake.{prefix}curated.products",
+        promotions=f"lake.{prefix}curated.promotions",
+        events=f"lake.{prefix}curated.events",
+        hourly_shopper_counts=f"lake.{prefix}curated.hourly_shopper_counts",
+        order_lines=f"lake.{prefix}curated.order_lines",
+        finance_corrections=f"lake.{prefix}curated.finance_corrections",
+        quarantine=f"lake.{prefix}audit.quarantine",
+        reconciliation=f"lake.{prefix}audit.reconciliation",
+        promotion_performance=f"lake.{prefix}marts.promotion_performance",
+    )
+
 
 # ADR-001 starting file settings; Phase 7 measures alternatives.
 FILE_PROPERTIES = """
@@ -257,8 +261,8 @@ _ADDED_PARTITION_FIELDS = [
 # table created earlier gets them by schema evolution: no data file is
 # rewritten, and its older rows read the new column as empty.
 _ADDED_COLUMNS = [
-    ("reconciliation", "job", "STRING"),   # which command recorded the row (runbook)
-    ("order_lines", "correction_reason", "STRING"),   # Finance's reason, on corrected lines
+    ("reconciliation", "job", "STRING"),  # which command recorded the row (runbook)
+    ("order_lines", "correction_reason", "STRING"),  # Finance's reason, on corrected lines
 ]
 
 
@@ -297,7 +301,7 @@ def _partition_fields(spark: SparkSession, name: str) -> list[str]:
 def _set_properties(spark: SparkSession, name: str, properties: dict[str, str]) -> None:
     """Metadata only; no file is rewritten. Skips the ones already set."""
     current = {row.key: row.value for row in spark.sql(f"SHOW TBLPROPERTIES {name}").collect()}
-    changed = {k: v for k, v in properties.items() if current.get(k) != v}
+    changed = {key: value for key, value in properties.items() if current.get(key) != value}
     if changed:
-        listed = ", ".join(f"'{k}' = '{v}'" for k, v in changed.items())
+        listed = ", ".join(f"'{key}' = '{value}'" for key, value in changed.items())
         spark.sql(f"ALTER TABLE {name} SET TBLPROPERTIES ({listed})")

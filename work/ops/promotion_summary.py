@@ -26,8 +26,11 @@ def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__.strip().splitlines()[2].strip())
     table = lake_tables.for_dataset(sys.argv[1]).promotion_performance
-    spark = (SparkSession.builder.appName(f"promotion_summary {sys.argv[1]}")
-             .config("spark.sql.session.timeZone", "UTC").getOrCreate())
+    spark = (
+        SparkSession.builder.appName(f"promotion_summary {sys.argv[1]}")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
     spark.sparkContext.setLogLevel("ERROR")
     kind = f"CASE WHEN promo_name LIKE '{BLACK_FRIDAY}' THEN 'Black Friday' ELSE 'flash sale' END"
 

@@ -28,8 +28,11 @@ from corrections import LINE_KEY
 from pipeline_run import Count, StopRun
 
 SOURCE = "finance_corrections"
-MUST_BE_ZERO = {"applied lines without Finance's amount", "applied lines without Finance's reason",
-                "lines with a reason but no applied correction"}
+MUST_BE_ZERO = {
+    "applied lines without Finance's amount",
+    "applied lines without Finance's reason",
+    "lines with a reason but no applied correction",
+}
 
 
 def main() -> None:
@@ -46,24 +49,28 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     audit_branch.start(spark, [tables.order_lines], run.branch)
     stage.done("tables ready, branch created")
 
-    (spark.table(tables.finance_corrections).filter("outcome = 'applied'")
-     .select(*LINE_KEY, "reason").createOrReplaceTempView("applied_corrections"))
+    (
+        spark.table(tables.finance_corrections)
+        .filter("outcome = 'applied'")
+        .select(*LINE_KEY, "reason")
+        .createOrReplaceTempView("applied_corrections")
+    )
     spark.sql(f"""
-        MERGE INTO {audit_branch.branch_of(tables.order_lines, run.branch)} t
-        USING applied_corrections c
-        ON t.order_id = c.order_id AND t.line_no = c.line_no
-        WHEN MATCHED AND NOT t.correction_reason <=> c.reason
-          THEN UPDATE SET t.correction_reason = c.reason
+        MERGE INTO {audit_branch.branch_of(tables.order_lines, run.branch)} order_line
+        USING applied_corrections correction
+        ON order_line.order_id = correction.order_id AND order_line.line_no = correction.line_no
+        WHEN MATCHED AND NOT order_line.correction_reason <=> correction.reason
+          THEN UPDATE SET order_line.correction_reason = correction.reason
     """)
     stage.done("reasons merged on the branch")
 
     counts = reconcile(spark, run)
     pipeline_run.show(counts)
     stage.done("reconciled from the branch")
-    must_be_zero = [c for c in counts if c.stage in MUST_BE_ZERO and c.rows != 0]
+    must_be_zero = [count for count in counts if count.stage in MUST_BE_ZERO and count.rows != 0]
     if must_be_zero:
         pipeline_run.record(spark, run, counts, outcome="not published")
-        raise StopRun("; ".join(f"{c.source} {c.stage}: {c.rows:,}" for c in must_be_zero))
+        raise StopRun("; ".join(f"{count.source} {count.stage}: {count.rows:,}" for count in must_be_zero))
 
     audit_branch.publish(spark, [tables.order_lines], run.branch)
     pipeline_run.record(spark, run, counts, outcome="published")
@@ -80,12 +87,21 @@ def reconcile(spark: SparkSession, run: pipeline_run.Run) -> list[Count]:
     return [
         Count(SOURCE, "applied corrections", applied.count()),
         Count(SOURCE, "lines with a reason", with_reason.count()),
-        Count(SOURCE, "applied lines without Finance's amount",
-              joined.filter(F.col("discount_ghs") != F.col("correct_discount_ghs")).count()),
-        Count(SOURCE, "applied lines without Finance's reason",
-              joined.filter(~F.col("correction_reason").eqNullSafe(F.col("reason"))).count()),
-        Count(SOURCE, "lines with a reason but no applied correction",
-              with_reason.join(applied.select(*LINE_KEY), LINE_KEY, "left_anti").count()),
+        Count(
+            SOURCE,
+            "applied lines without Finance's amount",
+            joined.filter(F.col("discount_ghs") != F.col("correct_discount_ghs")).count(),
+        ),
+        Count(
+            SOURCE,
+            "applied lines without Finance's reason",
+            joined.filter(~F.col("correction_reason").eqNullSafe(F.col("reason"))).count(),
+        ),
+        Count(
+            SOURCE,
+            "lines with a reason but no applied correction",
+            with_reason.join(applied.select(*LINE_KEY), LINE_KEY, "left_anti").count(),
+        ),
     ]
 
 

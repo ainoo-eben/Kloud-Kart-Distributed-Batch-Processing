@@ -18,8 +18,10 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 DATA_ROOT = Path("/home/jovyan/data")
-LAYOUTS = {"old platform (year=/month=)": "year=*/month=*/*.parquet",
-           "new platform (ingest_date=)": "ingest_date=*/*.parquet"}
+LAYOUTS = {
+    "old platform (year=/month=)": "year=*/month=*/*.parquet",
+    "new platform (ingest_date=)": "ingest_date=*/*.parquet",
+}
 
 
 def profile(files: list[Path]) -> tuple[Counter, object, object]:
@@ -44,8 +46,8 @@ def main() -> None:
         counts, earliest, latest = profile(files)
         print(f"{layout}: {len(files):,} files, {sum(counts.values()):,} events")
         print(f"  event_ts range: {earliest} to {latest}")
-        for event_type, n in counts.most_common():
-            print(f"  {event_type:<12} {n:>12,}")
+        for event_type, count in counts.most_common():
+            print(f"  {event_type:<12} {count:>12,}")
 
 
 if __name__ == "__main__":

@@ -48,8 +48,11 @@ def main() -> None:
         raise SystemExit(f"no runs found under {RESULTS_DIR}")
     runs.sort(key=lambda run: float(run["scale"].split()[0]))
 
-    lines = [INTRO, "| Scale | Result | Data on disk | Peak memory | Elapsed | Run |",
-             "|---|---|---|---|---|---|"]
+    lines = [
+        INTRO,
+        "| Scale | Result | Data on disk | Peak memory | Elapsed | Run |",
+        "|---|---|---|---|---|---|",
+    ]
     for run in runs:
         lines.append(
             f"| {run['scale']} | {run['result']} | {run['data_on_disk']} "

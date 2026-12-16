@@ -30,18 +30,28 @@ TAGS = ["before_corrections", "after_corrections"]
 
 
 def refs(spark: SparkSession, tables) -> dict[str, set[str]]:
-    return {name: {r.name for r in spark.sql(f"SELECT name FROM {getattr(tables, name)}.refs").collect()}
-            for name in ["products", "promotions", "events", "hourly_shopper_counts", "order_lines",
-                         "finance_corrections", "quarantine", "reconciliation",
-                         "promotion_performance"]}
+    return {
+        name: {ref.name for ref in spark.sql(f"SELECT name FROM {getattr(tables, name)}.refs").collect()}
+        for name in [
+            "products",
+            "promotions",
+            "events",
+            "hourly_shopper_counts",
+            "order_lines",
+            "finance_corrections",
+            "quarantine",
+            "reconciliation",
+            "promotion_performance",
+        ]
+    }
 
 
 def tag_fingerprints(spark: SparkSession, table: str) -> dict[str, tuple]:
     result = {}
     for tag in TAGS:
-        row = spark.sql(f"""SELECT count(*) AS n, sum(discount_ghs) AS discount
+        row = spark.sql(f"""SELECT count(*) AS row_count, sum(discount_ghs) AS discount
                             FROM {table} VERSION AS OF '{tag}'""").first()
-        result[tag] = (row.n, row.discount)
+        result[tag] = (row.row_count, row.discount)
     return result
 
 
@@ -68,12 +78,16 @@ def main() -> None:
         check(names == refs_after[name], f"{name}: same tags and branches ({', '.join(sorted(names))})")
     tags_after = tag_fingerprints(spark, tables.order_lines)
     for tag in TAGS:
-        check(tags_before[tag] == tags_after[tag],
-              f"order_lines tag {tag}: same rows and discount total {tags_after[tag]}")
+        check(
+            tags_before[tag] == tags_after[tag],
+            f"order_lines tag {tag}: same rows and discount total {tags_after[tag]}",
+        )
     for name in refs_before:
         table = getattr(tables, name)
-        check(maintain_tables.expiry_cutoff(spark, table) is None,
-              f"{name}: holds its last {maintain_tables.KEEP_RUNS} runs and nothing older")
+        check(
+            maintain_tables.expiry_cutoff(spark, table) is None,
+            f"{name}: holds its last {maintain_tables.KEEP_RUNS} runs and nothing older",
+        )
         chosen, _ = maintain_tables.compaction_plan(spark, table)
         check(not chosen, f"{name}: nothing left to compact")
 

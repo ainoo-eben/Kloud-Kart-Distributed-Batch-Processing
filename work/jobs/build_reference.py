@@ -1,6 +1,6 @@
 """Build lake.curated.products and lake.curated.promotions, always in full.
 
-    spark-submit /home/jovyan/work/jobs/build_reference.py <dataset>
+    spark-submit --driver-memory 3g /home/jovyan/work/jobs/build_reference.py <dataset>
 
 Run it before build_events.py and build_order_lines.py, which take product
 categories and promotion windows from these tables.
@@ -43,17 +43,23 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
 
     audit_branch.start(spark, written, run.branch)
     for frame, table in ((products, tables.products), (promotions, tables.promotions)):
-        (frame.withColumn("run_id", F.lit(run.run_id))
-         .writeTo(audit_branch.branch_of(table, run.branch)).overwrite(F.lit(True)))
+        (
+            frame.withColumn("run_id", F.lit(run.run_id))
+            .writeTo(audit_branch.branch_of(table, run.branch))
+            .overwrite(F.lit(True))
+        )
     stage.done("written to the branch")
 
-    counts = reconcile(spark, run.branch, [("products", raw_products, tables.products),
-                                           ("promotions", raw_promotions, tables.promotions)])
+    counts = reconcile(
+        spark,
+        run.branch,
+        [("products", raw_products, tables.products), ("promotions", raw_promotions, tables.promotions)],
+    )
     pipeline_run.show(counts)
-    unexplained = [c for c in counts if c.stage == "unexplained" and c.rows != 0]
+    unexplained = [count for count in counts if count.stage == "unexplained" and count.rows != 0]
     if unexplained:
         pipeline_run.record(spark, run, counts, outcome="not published")
-        raise StopRun("; ".join(f"{c.source} unexplained: {c.rows:,}" for c in unexplained))
+        raise StopRun("; ".join(f"{count.source} unexplained: {count.rows:,}" for count in unexplained))
 
     audit_branch.publish(spark, written, run.branch)
     pipeline_run.record(spark, run, counts, outcome="published")
@@ -61,14 +67,16 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     print("published", flush=True)
 
 
-def reconcile(spark: SparkSession, branch: str,
-              sources: list[tuple[str, DataFrame, str]]) -> list[Count]:
+def reconcile(spark: SparkSession, branch: str, sources: list[tuple[str, DataFrame, str]]) -> list[Count]:
     counts = []
     for source, raw, table in sources:
         read = raw.count()
         curated = spark.read.option("branch", branch).table(table).count()
-        counts += [Count(source, "rows read", read), Count(source, "curated", curated),
-                   Count(source, "unexplained", read - curated)]
+        counts += [
+            Count(source, "rows read", read),
+            Count(source, "curated", curated),
+            Count(source, "unexplained", read - curated),
+        ]
     return counts
 
 

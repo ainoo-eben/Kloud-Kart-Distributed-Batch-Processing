@@ -1,6 +1,6 @@
 """Run the whole curated pipeline: the full history, or one month.
 
-    spark-submit /home/jovyan/work/jobs/run_pipeline.py <dataset> [YYYY-MM]
+    spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py <dataset> [YYYY-MM]
 
 Full rebuild: reference tables, then events, then order lines, then the
 promotion-performance table (each needs the ones before it). One month:

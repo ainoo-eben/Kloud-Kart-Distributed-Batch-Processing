@@ -9,7 +9,7 @@ same hardware. It needs DuckDB, pinned, installed once into the lake volume
 
     pip install --target /home/jovyan/lake/tools/duckdb-1.5.6 duckdb==1.5.6
 
-It does the work that takes about 80% of a Spark full rebuild
+It does the work that takes about 76% of a Spark full rebuild
 (runtime_report.md): read both clickstream platforms, apply the same rules as
 jobs/events.py (event-type mapping, price units, anonymous shoppers, the
 catalogue join, the rejection reasons and the first-delivery rule for repeated
@@ -29,35 +29,69 @@ import duckdb
 
 DATA_ROOT = Path("/home/jovyan/data")
 OUT_ROOT = Path("/home/jovyan/lake/single_machine")
-MEMORY_LIMIT = "4GB"   # the 6 GB container also holds DuckDB's own overhead and Jupyter
-THREADS = 4            # the container's CPUs
+MEMORY_LIMIT = "4GB"  # the 6 GB container also holds DuckDB's own overhead and Jupyter
+THREADS = 4  # the container's CPUs
 
 # jobs/events.py EVENT_TYPES, as "platform:source name" -> curated name.
 EVENT_TYPES = {
-    "old:page_view": "view", "old:cart_add": "add_to_cart", "old:search": "search",
-    "old:wishlist": "wishlist", "old:purchase": "purchase",
-    "new:view": "view", "new:add_to_cart": "add_to_cart", "new:search": "search",
-    "new:wishlist": "wishlist", "new:purchase": "purchase",
+    "old:page_view": "view",
+    "old:cart_add": "add_to_cart",
+    "old:search": "search",
+    "old:wishlist": "wishlist",
+    "old:purchase": "purchase",
+    "new:view": "view",
+    "new:add_to_cart": "add_to_cart",
+    "new:search": "search",
+    "new:wishlist": "wishlist",
+    "new:purchase": "purchase",
 }
 SHOPPER_MEASURES = {"views": "view", "cart_adds": "add_to_cart", "purchases": "purchase"}
 CURATED_COLUMNS = [
-    "event_id", "event_ts", "event_type", "source_event_type", "session_id",
-    "customer_id", "product_id", "category", "price_ghs", "device", "city",
-    "referrer", "order_id", "app_version", "platform", "arrival_month",
-    "arrival_day", "source_file",
+    "event_id",
+    "event_ts",
+    "event_type",
+    "source_event_type",
+    "session_id",
+    "customer_id",
+    "product_id",
+    "category",
+    "price_ghs",
+    "device",
+    "city",
+    "referrer",
+    "order_id",
+    "app_version",
+    "platform",
+    "arrival_month",
+    "arrival_day",
+    "source_file",
 ]
-COMPARED_COLUMNS = [c for c in CURATED_COLUMNS
-                    if c not in {"arrival_month", "arrival_day", "source_file"}]
+COMPARED_COLUMNS = [
+    column for column in CURATED_COLUMNS if column not in {"arrival_month", "arrival_day", "source_file"}
+]
 RAW_COLUMNS = [
-    "platform", "event_id", "session_id", "source_customer_id", "product_id",
-    "source_event_type", "event_ts", "source_price", "device", "city", "referrer",
-    "order_id", "app_version", "arrival_month", "arrival_day",
+    "platform",
+    "event_id",
+    "session_id",
+    "source_customer_id",
+    "product_id",
+    "source_event_type",
+    "event_ts",
+    "source_price",
+    "device",
+    "city",
+    "referrer",
+    "order_id",
+    "app_version",
+    "arrival_month",
+    "arrival_day",
 ]
 
 
 def step_logger():
     """Same step log as jobs/pipeline_run.Stage, so the harness records step times."""
     import os
+
     log = os.environ.get("KK_STEP_LOG")
     started = time.time()
 
@@ -69,6 +103,7 @@ def step_logger():
             with open(log, "a", encoding="utf-8") as out:
                 out.write(f"{name}\t{started:.3f}\t{now:.3f}\n")
         started = now
+
     return done
 
 
@@ -80,7 +115,8 @@ def main() -> None:
     out = OUT_ROOT / dataset
     if out.exists():
         import shutil
-        shutil.rmtree(out)   # an experiment's own output, rewritten on every run
+
+        shutil.rmtree(out)  # an experiment's own output, rewritten on every run
     out.mkdir(parents=True)
     done = step_logger()
 
@@ -91,7 +127,9 @@ def main() -> None:
     con.execute("SET TimeZone = 'UTC'")
     con.execute("SET preserve_insertion_order = false")
 
-    mapping = ", ".join(f"'{k}': '{v}'" for k, v in EVENT_TYPES.items())
+    mapping = ", ".join(
+        f"'{source_type}': '{curated_type}'" for source_type, curated_type in EVENT_TYPES.items()
+    )
     con.execute(f"""
         CREATE VIEW raw_events AS
         SELECT 'old' AS platform, event_id, session_id, product_id::INTEGER AS product_id,
@@ -127,7 +165,7 @@ def main() -> None:
     con.execute(f"""
         CREATE VIEW checked AS
         WITH typed AS (
-            SELECT e.*,
+            SELECT raw_event.*,
                    CASE WHEN source_event_type IS NOT NULL
                              AND MAP {{{mapping}}}[platform || ':' || source_event_type] IS NULL
                         THEN error('event type outside the known list (F-01): '
@@ -136,10 +174,10 @@ def main() -> None:
                    CASE WHEN source_customer_id < 0
                         THEN error('negative customer_id (F-07) on event ' || event_id)
                         WHEN source_customer_id != 0 THEN source_customer_id END AS customer_id,
-                   p.category
-            FROM raw_events e
-            LEFT JOIN read_parquet('{raw}/reference/products.parquet') p
-                   ON e.product_id = p.product_id::INTEGER
+                   product.category
+            FROM raw_events raw_event
+            LEFT JOIN read_parquet('{raw}/reference/products.parquet') product
+                   ON raw_event.product_id = product.product_id::INTEGER
         )
         SELECT *,
                coalesce(date_trunc('month', event_ts)::DATE, arrival_month) AS row_month,
@@ -192,8 +230,9 @@ def main() -> None:
     """)
     done("curated events written")
 
-    sums = ", ".join(f"sum((event_type = '{kind}')::BIGINT) AS {name}"
-                     for name, kind in SHOPPER_MEASURES.items())
+    sums = ", ".join(
+        f"sum((event_type = '{kind}')::BIGINT) AS {name}" for name, kind in SHOPPER_MEASURES.items()
+    )
     kinds = ", ".join(f"'{kind}'" for kind in SHOPPER_MEASURES.values())
     con.execute(f"""
         COPY (
@@ -207,7 +246,7 @@ def main() -> None:
     """)
     done("hourly shopper counts written")
 
-    raw_struct = ", ".join(f"'{c}': {c}" for c in RAW_COLUMNS)
+    raw_struct = ", ".join(f"'{column}': {column}" for column in RAW_COLUMNS)
     con.execute(f"""
         COPY (
             SELECT 'events' AS source, row_month, reject_reason AS reason, event_id AS row_key,
@@ -222,8 +261,7 @@ def main() -> None:
     done("quarantine written")
 
     read = con.execute("SELECT count(*) FROM raw_events").fetchone()[0]
-    curated = con.execute(
-        f"SELECT count(*) FROM read_parquet('{out}/events/*/*.parquet')").fetchone()[0]
+    curated = con.execute(f"SELECT count(*) FROM read_parquet('{out}/events/*/*.parquet')").fetchone()[0]
     reasons = con.execute(f"""SELECT reason, count(*) FROM read_parquet('{out}/quarantine.parquet')
                               GROUP BY reason ORDER BY reason""").fetchall()
     shopper = con.execute(f"""SELECT count(*) FROM read_parquet('{out}/events/*/*.parquet')
@@ -231,11 +269,11 @@ def main() -> None:
     counted = con.execute(f"""SELECT count(*), sum(views + cart_adds + purchases)::BIGINT
                               FROM read_parquet('{out}/hourly_shopper_counts.parquet')
                               WHERE scope = 'ALL'""").fetchone()
-    unexplained = read - curated - sum(n for _, n in reasons)
+    unexplained = read - curated - sum(count for _, count in reasons)
     print(f"rows read: {read:,}")
     print(f"curated: {curated:,}")
-    for reason, n in reasons:
-        print(f"quarantined: {reason}: {n:,}")
+    for reason, count in reasons:
+        print(f"quarantined: {reason}: {count:,}")
     print(f"unexplained: {unexplained:,}")
     print(f"curated views, cart adds and purchases: {shopper:,}")
     print(f"hours with any of them: {counted[0]:,}")
