@@ -1,6 +1,6 @@
 """The single-machine alternative: the events part of a full rebuild in DuckDB.
 
-    python /home/jovyan/work/measurement/single_machine_events.py <dataset>
+    python /home/jovyan/work/measurement/single_machine_events.py <dataset>[+<dataset>...]
 
 Measured with measure_spark.sh and KK_RUNNER=duckdb, inside the spark
 container with its limits unchanged (4 CPUs, 6 GB), so both engines get the
@@ -16,11 +16,21 @@ catalogue join, the rejection reasons and the first-delivery rule for repeated
 copies), write curated events and quarantine rows, count the hourly shopper
 measures, and reconcile. Stop rules raise an error, as in Spark.
 
+Several datasets joined by "+" are read as one input, for a volume the
+generator cannot produce (it stops at twice today's): history+scale_2_0 is
+three times today's events. Each event id is then prefixed with its
+dataset's position (one digit), so every row stays distinct, as in one history
+of that size; the datasets must share one catalogue, which is checked. The
+prefix is one character because DuckDB keeps strings of up to 12 bytes inline
+and the ids are 8 to 10: a longer prefix moved every id to the heap and ran
+out of memory before the first step (duckdb_triple_run1 to 3, 16 December).
+
 It writes plain Parquet under /home/jovyan/lake/single_machine/<dataset>/, an
 experiment, never what Adwoa queries. checks/single_machine_agreement.py
 compares the result with the curated Iceberg tables.
 """
 
+import filecmp
 import sys
 import time
 from pathlib import Path
@@ -107,11 +117,52 @@ def step_logger():
     return done
 
 
+def raw_events_sql(raw: Path, id_prefix: str) -> str:
+    """Both clickstream platforms of one dataset; ids prefixed when datasets are combined."""
+    event_id = f"'{id_prefix}' || event_id" if id_prefix else "event_id"
+    return f"""
+        SELECT 'old' AS platform, {event_id} AS event_id, session_id, product_id::INTEGER AS product_id,
+               device, city, referrer, order_id,
+               event_type AS source_event_type,
+               event_ts::TIMESTAMP AS event_ts,                 -- wall clock, read as UTC
+               customer_id::BIGINT AS source_customer_id,
+               price_ghs::DOUBLE AS source_price,
+               round(price_ghs, 2)::DECIMAL(12, 2) AS price_ghs,
+               NULL::VARCHAR AS app_version,
+               make_date(year, month, 1) AS arrival_month,
+               NULL::DATE AS arrival_day,
+               'file:' || filename AS source_file
+        FROM read_parquet('{raw}/clickstream/year=*/month=*/*.parquet', hive_partitioning = true,
+                          hive_types = {{'year': INTEGER, 'month': INTEGER}},
+                          union_by_name = true, filename = true)
+        UNION ALL BY NAME
+        SELECT 'new' AS platform, {event_id} AS event_id, session_id, product_id::INTEGER AS product_id,
+               device, city, referrer, order_id,
+               event_type AS source_event_type,
+               event_ts::TIMESTAMP AS event_ts,                 -- an instant, UTC session
+               customer_id::BIGINT AS source_customer_id,
+               price_pesewas::DOUBLE AS source_price,
+               (price_pesewas::DECIMAL(14, 0) / 100)::DECIMAL(12, 2) AS price_ghs,
+               app_version,
+               date_trunc('month', ingest_date)::DATE AS arrival_month,
+               ingest_date AS arrival_day,
+               'file:' || filename AS source_file
+        FROM read_parquet('{raw}/clickstream/ingest_date=*/*.parquet', hive_partitioning = true,
+                          hive_types = {{'ingest_date': DATE}},
+                          union_by_name = true, filename = true)
+    """
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
     dataset = sys.argv[1]
-    raw = DATA_ROOT / dataset
+    datasets = dataset.split("+")
+    raw = DATA_ROOT / datasets[0]  # the catalogue, the same file in every dataset
+    catalogue = "reference/products.parquet"
+    same = (filecmp.cmp(raw / catalogue, DATA_ROOT / name / catalogue, shallow=False) for name in datasets)
+    if not all(same):
+        raise SystemExit(f"the datasets do not share one catalogue: {dataset}")
     out = OUT_ROOT / dataset
     if out.exists():
         import shutil
@@ -130,38 +181,12 @@ def main() -> None:
     mapping = ", ".join(
         f"'{source_type}': '{curated_type}'" for source_type, curated_type in EVENT_TYPES.items()
     )
-    con.execute(f"""
-        CREATE VIEW raw_events AS
-        SELECT 'old' AS platform, event_id, session_id, product_id::INTEGER AS product_id,
-               device, city, referrer, order_id,
-               event_type AS source_event_type,
-               event_ts::TIMESTAMP AS event_ts,                 -- wall clock, read as UTC
-               customer_id::BIGINT AS source_customer_id,
-               price_ghs::DOUBLE AS source_price,
-               round(price_ghs, 2)::DECIMAL(12, 2) AS price_ghs,
-               NULL::VARCHAR AS app_version,
-               make_date(year, month, 1) AS arrival_month,
-               NULL::DATE AS arrival_day,
-               'file:' || filename AS source_file
-        FROM read_parquet('{raw}/clickstream/year=*/month=*/*.parquet', hive_partitioning = true,
-                          hive_types = {{'year': INTEGER, 'month': INTEGER}},
-                          union_by_name = true, filename = true)
-        UNION ALL BY NAME
-        SELECT 'new' AS platform, event_id, session_id, product_id::INTEGER AS product_id,
-               device, city, referrer, order_id,
-               event_type AS source_event_type,
-               event_ts::TIMESTAMP AS event_ts,                 -- an instant, UTC session
-               customer_id::BIGINT AS source_customer_id,
-               price_pesewas::DOUBLE AS source_price,
-               (price_pesewas::DECIMAL(14, 0) / 100)::DECIMAL(12, 2) AS price_ghs,
-               app_version,
-               date_trunc('month', ingest_date)::DATE AS arrival_month,
-               ingest_date AS arrival_day,
-               'file:' || filename AS source_file
-        FROM read_parquet('{raw}/clickstream/ingest_date=*/*.parquet', hive_partitioning = true,
-                          hive_types = {{'ingest_date': DATE}},
-                          union_by_name = true, filename = true)
-    """)
+    combined = len(datasets) > 1
+    raw_events = "\n        UNION ALL BY NAME\n".join(
+        raw_events_sql(DATA_ROOT / name, str(position) if combined else "")
+        for position, name in enumerate(datasets)
+    )
+    con.execute(f"CREATE VIEW raw_events AS {raw_events}")
     con.execute(f"""
         CREATE VIEW checked AS
         WITH typed AS (
