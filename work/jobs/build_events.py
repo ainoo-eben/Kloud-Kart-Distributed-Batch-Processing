@@ -64,7 +64,6 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
     setting, value = ADVISORY_PARTITION_SIZE
     default_size = spark.conf.get(setting)
     spark.conf.set(setting, value)
-    result = None
     try:
         # Inside the try: build_events ranks the repeated copies straight away,
         # so a stop rule can fire here as well as in the writes.
@@ -83,13 +82,12 @@ def run_job(spark: SparkSession, run: pipeline_run.Run) -> None:
          .writeTo(audit_branch.branch_of(tables.quarantine, run.branch))
          .overwrite(quarantine_scope))
         stage.done("quarantine written to the branch")
-        counts = reconcile(spark, run, result, events_scope, quarantine_scope)
     except PySparkException as error:
         raise pipeline_run.stop_from(error) from error
     finally:
         spark.conf.set(setting, default_size)
-        if result is not None:
-            result.release()
+
+    counts = reconcile(spark, run, result, events_scope, quarantine_scope)
     pipeline_run.show(counts)
     stage.done("reconciled from the branch")
     failed = [c for c in counts if c.stage in MUST_BE_ZERO and c.rows != 0]
