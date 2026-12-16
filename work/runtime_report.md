@@ -98,6 +98,18 @@ at today's volume and at twice it, and whether the targets held.
   the same event log read by `work/measurement/stage_report.py`, matched to
   the pipeline's steps; the stage, shuffle, spill and skew figures in this
   report come from those files.
+  Screenshots from the history server of step 8's second full rebuild
+  (1,104.7 s, application `local-1797351406466`), in
+  `work/results/spark_ui/`:
+  - [Jobs](results/spark_ui/1_jobs.png) and [all stages](results/spark_ui/2_stages.png),
+    including the promotion job's 8-task stages (tuning step 6).
+  - [Stage 55, reading the raw clickstream](results/spark_ui/3_stage55_raw_scan_skew.png):
+    309 tasks, median 0.4 s, longest 34 s; the longest each read one
+    old-platform file of about 5 million rows (ADR-005).
+  - [Stage 47, counting the 108M event ids](results/spark_ui/4_stage47_event_id_count.png):
+    67 even tasks of 1 to 3 s with no spill, after tuning step 8.
+  - [Stage 57, writing the curated events](results/spark_ui/5_stage57_month_write.png):
+    9.1 GiB of shuffle read, split into 89 write tasks (tuning step 7).
 
 ## Results
 
