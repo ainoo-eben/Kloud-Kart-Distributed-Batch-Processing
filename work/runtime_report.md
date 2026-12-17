@@ -731,7 +731,7 @@ ADR-004 draws the conclusion for Nana's question.
 
 | Target | Measured | Held? |
 |---|---|---|
-| Full rebuild under 20 minutes (1,200 s) | 1,153.6 s, median of step 8's three runs; worst 1,515.4 s on a loaded computer | **Yes, at the median, by 4%.** The fastest medians were 905.7 s and 914.8 s (steps 3 and 4, 14 December); the same code ran slower on 15 December (Caveats). |
+| Full rebuild under 20 minutes (1,200 s) | 1,153.6 s, median of step 8's three runs; worst 1,515.4 s on a loaded computer; **1,114.8 s, median of three runs of the final code** (below), worst 1,371.9 s | **Yes, at the median: by 4% at step 8, by 7% on the final code.** The fastest medians were 905.7 s and 914.8 s (steps 3 and 4, 14 December); the same code ran slower on 15 December (Caveats). |
 | One month under 3 minutes (180 s) | 174.5 s, median of step 7's three runs, alternated with other runs on a quieter computer; 246.1 s in step 8's runs, on a loaded computer; **165.9 s, median of three runs of the final code** (below) | **Yes on a quiet computer: by 8% on the final code, all three runs under; no when other applications use it.** Step 8 does not change a month run's slow stages; the month runs of step 8 needed up to 52% more task time for the same work. |
 | A month reprocess touches no other month | The rerun check: 2026-02's files replaced, every other month's files kept | **Yes** ([output](results/checks/rerun_check_history_2026_02.txt)) |
 | At twice today's volume | Full rebuild 1,967.7 s, one run | **No**, on this machine with Spark |
@@ -749,9 +749,21 @@ the final code, on the maintained lake, took
 [961.0 s](results/spark/20261216T194626Z_phase10_full_rebuild/summary.txt)
 (commit `a08cdc4`): 20% under the limit, with every step published and nothing
 unexplained, process memory at most 76% of the limit and no kill. Its curated
-events step took 614 s. It is one run on a quiet computer: it is consistent
-with the target holding on the final code, and it does not replace the
-medians above.
+events step took 614 s. It was one run on a quiet computer, so the full
+rebuild was then measured three times on the final code (commit `a6cd20f`,
+17 December):
+[1,371.9 s](results/spark/20261217T110531Z_final_full_rebuild_run1/summary.txt),
+[1,066.4 s](results/spark/20261217T112825Z_final_full_rebuild_run2/summary.txt) and
+[1,114.8 s](results/spark/20261217T114613Z_final_full_rebuild_run3/summary.txt).
+The median, 1,114.8 s, is 7% under the limit; every run published every step
+with nothing unexplained, process memory at most 76%, no kill. Run 1 is 14%
+over, and its extra time is in one step: curated events took 958 s against
+715 and 698 s, the same work. That step reads every raw clickstream file;
+run 1 was the first job after the containers restarted, so likely none of
+those files was in the file cache, and the laptop was in use during it. Both
+are likely causes, not measured ones. The 961.0 s run was faster than all
+three: the target holds on the final code, with a small margin that a busy
+or freshly restarted machine can use up.
 
 The month target was measured again on the final code (commit `85579ee`),
 three runs of 2026-02 in a row on a quiet computer:

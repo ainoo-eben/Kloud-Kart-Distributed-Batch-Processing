@@ -114,8 +114,8 @@ needs more memory than this laptop gives it.
   stays in place; a tested, measured path for growth (the DuckDB events step
   already produces identical rows).
 - **What this costs:** the full-rebuild target holds with little margin today
-  (4% at the median of three runs; one run of the final code took 961.0 s,
-  20% under), and only on a quiet machine. Spark on this machine stops meeting it as
+  (7% at the median of three runs of the final code, 1,114.8 s; the slowest
+  of them took 1,371.9 s), and only on a quiet machine. Spark on this machine stops meeting it as
   the volume grows: 1,967.7 s at twice today's volume.
 - **What it costs the client if I am wrong:** if the data grew much faster
   than three times, or the questions needed far more than this history, one

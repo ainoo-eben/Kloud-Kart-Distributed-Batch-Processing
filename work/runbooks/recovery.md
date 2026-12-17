@@ -155,8 +155,8 @@ spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history
 spark-submit --driver-memory 3g /home/jovyan/work/jobs/run_pipeline.py history 2026-02
 ```
 
-Each step ends with `published`. A full rebuild takes 16 to 19 minutes on
-a quiet machine, one month about 3.
+Each step ends with `published`. A full rebuild takes about 18 to 19 minutes on
+a quiet machine (up to 23 just after a restart), one month about 3.
 
 ### 2.5 Check the recovery
 

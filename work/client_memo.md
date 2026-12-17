@@ -22,8 +22,8 @@ Black Friday included. A platform change renamed page views, so the old
 report showed none after July 2025. All of this is now corrected.
 
 **You do not need a cluster today, and a cluster is not the fix at three
-times the volume either.** The whole history rebuilds on the lab laptop in 16
-to 19 minutes. A bigger laptop would not rescue the current report, which
+times the volume either.** The whole history rebuilds on the lab laptop in
+about 19 minutes. A bigger laptop would not rescue the current report, which
 would need about 62 GB of memory today. At twice today's volume the rebuild
 took 33 minutes. A faster method on the same laptop ran the heaviest part,
 three quarters of the work, 2.8 to 4.5 times faster. At three times the
@@ -43,7 +43,7 @@ auditors.
 | One trusted history Adwoa can query | Done: every raw record accounted for | [Data findings](data_findings.md#reconciliation) |
 | Each promotion against comparable ordinary days | Done | [Results](results/pipeline/promotion_summary_history.txt), [how they are measured](decisions/ADR-003-promotion-lift-baseline.md) |
 | Finance's corrections, with before and after | Done | [Finding F-06](data_findings.md#f-06-finances-discount-corrections-cover-one-flash-sale--severity-high) |
-| Full rebuild under 20 minutes | Met: 19 minutes 14 seconds, the middle of three runs (one, with the laptop busy, took 25); 16 minutes on the final version | [Measurements](runtime_report.md#did-the-targets-hold) |
+| Full rebuild under 20 minutes | Met: 18 minutes 35 seconds, the middle of three runs of the final version (one, with the laptop just restarted and in use, took 23) | [Measurements](runtime_report.md#did-the-targets-hold) |
 | One month under 3 minutes, others untouched | Met when the laptop is otherwise idle: 2 minutes 46 seconds, the middle of three runs, all under | [Measurements](runtime_report.md#did-the-targets-hold) |
 | Cluster or not | Not needed | [Decision](decisions/ADR-004-no-cluster-needed.md) |
 | Adwoa's and Finance's later changes | Added without rebuilding the history | [Measurements](runtime_report.md#phase-8-the-two-requirement-changes) |
