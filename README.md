@@ -189,7 +189,7 @@ It compacts partitions that hold delete files or more files than their size
 needs. It expires snapshots older than each table's last three runs, keeping
 Finance's correction tags and any branch a failed run left. It removes orphan
 files older than 24 hours. No row changes; see
-[ADR-001](work/decisions/ADR-001-curated-table-layout.md) (Phase 9 revision).
+[ADR-001](work/decisions/ADR-001-curated-table-layout.md) ("Table maintenance").
 
 ### Checking a month's data quality
 
@@ -304,7 +304,7 @@ Each is stated, and checked where it can be, where it is applied:
 - After table maintenance, a rollback reaches back only to each table's last
   three runs ([runbook](work/runbooks/recovery.md)).
 - Events written before July 2026 keep the month-only layout until they are
-  reprocessed (ADR-001, Phase 8).
+  reprocessed (ADR-001).
 - The post-mortems wait for the instructor's drills.
 
 ## Repository layout

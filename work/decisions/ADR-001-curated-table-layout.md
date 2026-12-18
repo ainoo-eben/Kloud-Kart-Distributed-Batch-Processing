@@ -1,7 +1,7 @@
 # ADR-001: Store the curated history as Iceberg tables partitioned by event month
 
 - **Status:** Accepted
-- **Date:** 2026-12-13; revised 2026-12-16 (Phase 7, 8 and 9 revisions below)
+- **Date:** 2026-12-16
 - **Decision owner:** Ainoo Ebenezer (Data Engineer)
 
 ## Context
@@ -38,7 +38,7 @@ layout.
 | An event's `event_id` identifies it, and its copies carry the same time, so all copies fall in the same month | Yes | F-03: the copies are identical in every column ([output](../results/profiling/duplicates_history.txt)) |
 | Every order has a purchase event, so its true time is always known | Yes | 0 orders without one across the history ([output](../results/profiling/dark_days_history.txt)) |
 | Reading all order exports for a one-month reprocess fits the 3-minute target | Yes, on a quiet machine | A month run took 174.5 s at the median, its order-lines step 9.5 s ([runtime report](../runtime_report.md), tuning step 7) |
-| Month partitions with about 128 MiB files and zstd compression are a good layout | Yes | Phase 7's file-layout experiments: no alternative file size, compression or partitioning was faster ([runtime report](../runtime_report.md#file-layout-experiments)) |
+| Month partitions with about 128 MiB files and zstd compression are a good layout | Yes | File-layout experiments: no alternative file size, compression or partitioning was faster ([runtime report](../runtime_report.md#file-layout-experiments)) |
 
 ## Decision
 
@@ -47,8 +47,8 @@ partitioned by the month of when each event or order really happened, with
 every cleaning rule applied as a column and the raw value kept beside it. A
 full rebuild and a one-month reprocess each replace data in a single
 commit, and Finance's corrections are applied as a separate, tagged commit.
-Since Phase 8 the events are also partitioned by category, for Adwoa's
-questions on the last 90 days (below).
+The events are also partitioned by category, for Adwoa's questions on the
+last 90 days (see "Last 90 days by category" below).
 
 ### Namespaces and tables
 
@@ -58,8 +58,8 @@ generator wrote them, `curated` is silver, and `marts` is gold.
 
 | Table | One row per | Partitioned by | Written by |
 |---|---|---|---|
-| `lake.curated.events` | distinct shopper event (`event_id`) | `months(event_ts)`, and `category` for months written since Phase 8 | full rebuild, or overwrite of one month |
-| `lake.curated.hourly_shopper_counts` | scope (a category, or `ALL`) and clock hour: views, cart adds and purchases (added in Phase 7, below) | `months(hour)` | with the events, in the same run and branch: full rebuild, or overwrite of one month |
+| `lake.curated.events` | distinct shopper event (`event_id`) | `months(event_ts)`, and `category` for months written since 16 December 2026 | full rebuild, or overwrite of one month |
+| `lake.curated.hourly_shopper_counts` | scope (a category, or `ALL`) and clock hour: views, cart adds and purchases (see "Hourly shopper counts" below) | `months(hour)` | with the events, in the same run and branch: full rebuild, or overwrite of one month |
 | `lake.curated.order_lines` | order line (`order_id`, `line_no`), latest export copy | `months(order_ts)`, true order time | full rebuild, or overwrite of one month; then the corrections commit |
 | `lake.curated.products` | product | none (1,200 rows) | replaced each run |
 | `lake.curated.promotions` | promotion | none (74 rows) | replaced each run |
@@ -110,31 +110,42 @@ not in a curated row that a one-month reprocess rewrites.
 - **Every commit** carries the run's `run_id` as a snapshot property, so the
   table's own history shows which run wrote what.
 - **File settings:** zstd compression and a 128 MiB target file size. Rows
-  are grouped by month before they are written, and a month larger than
-  128 MiB of shuffled rows is split across several write tasks. Rows were
-  first written sorted by event time within each month; Phase 7 removed the
-  sort, and split large months (see "Revised in Phase 7" below).
+  are grouped by month before they are written, with no sort inside a month
+  (see below). A month larger than 128 MiB of shuffled rows is split across
+  several write tasks, because the events and order lines tables set Iceberg's
+  `write.spark.advisory-partition-size-bytes` to 128 MiB and adaptive query
+  execution splits a larger month. A month still has a handful of files, and
+  the property is metadata only.
 
-### Revised in Phase 7: no sort within a month
+### Why there is no sort within a month
 
-The sort was meant to let readers skip data by time. It cannot: every data
-file is a single Parquet row group, so its minimum and maximum times cover the
-whole month whether the rows are sorted or not. It was also the slowest part
-of every write. Removed and measured
-([runtime_report.md](../runtime_report.md), tuning step 3): the full
-rebuild's median fell from 1,016.5 s to 905.7 s and the month run's from
-213.0 s to 197.0 s. The cost is size: unsorted rows compress less well, so
-the events table grew from 1,409 MiB to 1,702 MiB (+21%) and the order lines
-by 6%, with no measurable change in the time to read them. A sort comes back
-only with a query that can use it: the announced last-90-days query by day
-and category (below), with row groups small enough to skip.
+A sort could only help if readers could skip data by time. They cannot:
+every data file is a single Parquet row group, so its minimum and maximum
+times cover the whole month whether the rows are sorted or not. The sort was
+also the slowest part of every write. Measured without it
+([runtime_report.md](../runtime_report.md), tuning step 3): the full rebuild's
+median fell from 1,016.5 s to 905.7 s and the month run's from 213.0 s to
+197.0 s. The cost is size: unsorted rows compress less well, so the events
+table is 1,702 MiB instead of 1,409 MiB (+21%) and the order lines 6%
+larger, with no measurable change in the time to read them. A sort would
+only come back with a query that can use it, with row groups small enough to
+skip.
 
-### Revised in Phase 7: hourly shopper counts kept with the events
+### Why a month is split across write tasks
+
+Grouping rows by month sends each month to one write task, so a month run
+wrote its whole month in one task: 16.7 s on one core while three waited.
+With the 128 MiB advisory size, February's write became four tasks and 9.9 s
+([runtime_report.md](../runtime_report.md), tuning step 7). Rows stay grouped
+by month, so a month still has a handful of files: the split took the events
+table from 34 to 37 files.
+
+### Hourly shopper counts kept with the events
 
 The promotion table needs views, cart adds and purchases per category and
-clock hour, and counted them from every curated event on each run, so a
-one-month run read all 107M events. The counts are now a curated table of
-their own, `hourly_shopper_counts` (87,380 rows), partitioned by month and
+clock hour. Counting them from every curated event on each run meant a
+one-month run read all 107M events. The counts are therefore a curated table
+of their own, `hourly_shopper_counts` (87,380 rows), partitioned by month and
 written by the events job on the same branch, so they are published with the
 events they come from and a month run replaces only its month. Its
 reconciliation requires the counts to add up to the curated events they
@@ -144,18 +155,7 @@ run; a full rebuild spends 35 s writing the counts. The trade is one more
 table to keep consistent, which the shared branch and the reconciliation
 cover.
 
-### Revised in Phase 7: a large month split across write tasks
-
-Grouping rows by month sent each month to one write task, so a month run
-wrote its whole month in one task: 16.7 s on one core while three waited.
-The events and order lines tables now set Iceberg's
-`write.spark.advisory-partition-size-bytes` to 128 MiB, and adaptive query
-execution splits a larger month across tasks: February's write became four
-tasks and 9.9 s ([runtime_report.md](../runtime_report.md), tuning step 7).
-Rows stay grouped by month, so a month still has a handful of files (the
-events table went from 34 to 37 files), and the property is metadata only.
-
-### Measured in Phase 7: file size, compression and partitioning
+### Evidence for the file layout
 
 Each setting was changed on its own in a copy of the 107.5M curated events,
 and two queries were timed: one month's hourly counts and the same counts over
@@ -170,48 +170,33 @@ all months ([runtime_report.md](../runtime_report.md#file-layout-experiments)).
 - **zstd:** snappy stored and scanned 37% more bytes with no faster full
   scan; gzip was the same size and wrote 41% slower.
 
-The layout above is kept.
+No alternative was better, so these settings stand.
 
-### How the announced changes were planned to land
+### Last 90 days by category, and a reason on every corrected line
 
-This was the plan before the changes were announced; Phase 8 below records
-what landed, and where it differs.
-
-- **Last 90 days by day and by category:** `category` and the event time are
-  already on every row, so the change is a sort-order or partition-spec
-  evolution that applies to new writes, with no rewrite of history. Phase 8
-  chose the partition field, because a sort lets no reader skip anything here.
-- **A reason on every corrected line:** one added column on
-  `order_lines`, filled from `finance_corrections` for the 1,884 corrected
-  lines. Iceberg adds a column without rewriting data files. The plan was for
-  the update to rewrite only the files holding those lines; Phase 8 switched
-  the table to merge-on-read, so no data file is rewritten at all.
-
-### Revised in Phase 8: the announced changes, landed
-
-Adwoa's questions now look at the last 90 days by day and by category, and
-Finance wants every corrected line to say why. Both landed on the existing
-tables on 16 December 2026, without rebuilding two years of history.
+Adwoa's questions look at the last 90 days by day and by category, and
+Finance wants every corrected line to say why. Both were applied to the
+existing tables on 16 December 2026, without rebuilding two years of history.
 
 - **Events partitioned by month and category.** The events table's partition
-  spec gained `category` (`ALTER TABLE ... ADD PARTITION FIELD category`),
-  which changes metadata only. Files already written keep the month-only
-  layout; every month written from now on is split by category, and a
-  search event (no category) goes in its own partition. I chose a partition
-  field over a sort order because every data file is one Parquet row group
-  (above): a sort would not let a reader skip anything, while a category
-  partition lets Iceberg skip whole files from metadata.
+  spec has `category` as well as the month (`ALTER TABLE ... ADD PARTITION
+  FIELD category`), which changed metadata only. Files already written keep
+  the month-only layout; every month written from now on is split by
+  category, and a search event (no category) goes in its own partition. I
+  chose a partition field over a sort order because every data file is one
+  Parquet row group: a sort would not let a reader skip anything, while a
+  category partition lets Iceberg skip whole files from metadata.
 - **Only the last 90 days rewritten.** The last 90 days run from 3 July to
   1 October 2026, so I reprocessed 2026-07 to 2026-10 with the ordinary month
   run, which writes the new layout. Each took 114.6 s to 169.0 s, inside the
   3-minute target.
-- **A reason on every corrected line.** `order_lines` gained
-  `correction_reason` (metadata only) and now uses merge-on-read
+- **A reason on every corrected line.** `order_lines` has a
+  `correction_reason` column (added as metadata only) and uses merge-on-read
   (`write.merge.mode`), so an update writes a small delete file and the
   changed rows instead of rewriting a data file. The corrections step sets the
   reason in the same `MERGE` as the amount, and
   `jobs/add_correction_reasons.py` filled it once, on a branch, for the 1,884
-  lines corrected before (ADR-002).
+  lines corrected before the column existed (ADR-002).
 - **Proof that history was not rewritten.**
   [`checks/history_untouched.py`](../checks/history_untouched.py) recorded
   every data file per month before the change and compared after
@@ -224,20 +209,19 @@ tables on 16 December 2026, without rebuilding two years of history.
   1,884 rows and one delete file of 3.7 KB. Every run reconciled with nothing
   unexplained.
 - **Measured** ([runtime_report.md](../runtime_report.md#phase-8-the-two-requirement-changes)):
-  a query on one category over the 90 days now reads 4 files and 78 MiB
+  a query on one category over the 90 days reads 4 files and 78 MiB
   instead of 17 files and 258 MiB (70% less), and one category on one day
   reads 26 MiB instead of 58 MiB. At today's volume the wall time barely
   moves (about 1.2 s to 0.9 s): the gain is in data read, which grows with
   the volume.
 
-The cost: a month is now 5 or 6 smaller files instead of a few
-size-split ones (events: 89 to 93 files in all), and merge-on-read leaves
-delete files that every reader must apply until maintenance rewrites them
-(Phase 9). Months before July 2026 keep the old layout; a query over them
-reads by month only, as before, and they change layout only if they are
-reprocessed.
+The cost: a month is 5 or 6 smaller files instead of a few size-split ones
+(events: 89 to 93 files in all), and merge-on-read leaves delete files that
+every reader must apply until maintenance rewrites them (next section).
+Months before July 2026 keep the old layout; a query over them reads by month
+only, and they change layout only if they are reprocessed.
 
-### Revised in Phase 9: table maintenance
+### Table maintenance
 
 Every run leaves its snapshot and files behind, so by 16 December 2026 the history
 tables held 90.4 GiB on disk for about 1.7 GiB of live data: 107 snapshots on
@@ -249,8 +233,7 @@ three things on every table, and changes no rows:
   delete files from a merge-on-read update, or more data files than its
   size needs at the 128 MiB target. Rewriting a file that is already right
   would only cost time. A partition still in an older partition layout is
-  left alone: it takes the current layout when it is next reprocessed (the
-  Phase 8 rule).
+  left alone: it takes the current layout when it is next reprocessed.
 - **Keep each table's last three runs.** Older snapshots are expired, and
   the files only they referred to are deleted. A table can still be rolled
   back to either of its two previous runs. Tags and branches are never
@@ -310,12 +293,12 @@ rollback, only rebuilt from the raw exports at its commit.
   questions directly, and reprocessing could go down to a single day.
 - **Why rejected:** 730 partitions per table for about 86 MiB of raw data a
   month gives files of under 3 MiB, the small-files problem the raw exports
-  already have, and every query pays its overhead. Measured in Phase 7: 732
+  already have, and every query pays its overhead. Measured: 732
   files of 2.2 MiB on average, a write 32% slower and a full scan 7% slower,
   for 0.3 s saved on a one-month query. A month is the unit the
   brief asks to reprocess, and Iceberg still skips whole months. If day
   partitions prove better for the 90-day questions, Iceberg can evolve the
-  spec for new data later without rewriting the old, as Phase 8 did with
+  spec for new data later without rewriting the old, as was done with
   category.
 
 ### Alternative B: Keep the raw layout, partitioned by arrival
@@ -379,7 +362,7 @@ rollback, only rebuilt from the raw exports at its commit.
   - **The incident drill:** every write is one commit, so a job killed
     mid-write leaves the previous snapshot as the visible table.
   - **The strongest alternative, day partitions:** the 90-day questions
-    are served by the month-and-category partitions added in Phase 8 without
+    are served by the month-and-category partitions added on 16 December 2026 without
     rebuilding, and day partitions could be added to new data the same way.
 - (+) **Where it is weakest:** months written before July 2026 keep the
   month-only layout, so a category question over them reads every category's

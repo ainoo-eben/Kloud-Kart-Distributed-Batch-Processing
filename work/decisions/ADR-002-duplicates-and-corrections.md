@@ -117,7 +117,7 @@ that hold corrected lines.
 
 ### Revised in Phase 8: every corrected line says why
 
-Landed on 16 December 2026 (details and proof in ADR-001's Phase 8 revision):
+Landed on 16 December 2026 (details and proof in ADR-001, "Last 90 days by category, and a reason on every corrected line"):
 
 - `order_lines.correction_reason` holds Finance's reason on each applied
   line and is empty on every other line. The corrections `MERGE` sets it
