@@ -1,7 +1,7 @@
 # ADR-002: Remove duplicate copies by proven rules and apply Finance's corrections on an audit branch
 
 - **Status:** Accepted
-- **Date:** 2026-12-13; revised 2026-12-16 (Phase 8 revision below)
+- **Date:** 2026-12-16
 - **Decision owner:** Ainoo Ebenezer (Data Engineer)
 
 ## Context
@@ -107,32 +107,25 @@ corrected one. They never see uncorrected lines, half-written months, or a
 run that failed its reconciliation, and a failed run leaves `main`
 unchanged with the unpublished branch as evidence of what went wrong.
 
-### How the announced change lands
+### Every corrected line says why
 
-"Every corrected line says why" is one added column on
-`lake.curated.order_lines`, `correction_reason`, filled from
-`finance_corrections` for the 1,884 applied lines by the same `MERGE`.
-Adding a column rewrites no data files; the update rewrites only the files
-that hold corrected lines.
+`lake.curated.order_lines` has a `correction_reason` column. It holds
+Finance's reason on each applied line and is empty on every other line; the
+corrections `MERGE` sets it together with Finance's amount. All 1,884 applied
+lines carry one reason, "promo discount not recorded on app orders". Details
+and proof that history was not rewritten are in ADR-001, "Last 90 days by
+category, and a reason on every corrected line".
 
-### Revised in Phase 8: every corrected line says why
-
-Landed on 16 December 2026 (details and proof in ADR-001, "Last 90 days by category, and a reason on every corrected line"):
-
-- `order_lines.correction_reason` holds Finance's reason on each applied
-  line and is empty on every other line. The corrections `MERGE` sets it
-  together with Finance's amount.
-- Reconciliation gained a stop rule: an applied line without Finance's
-  reason stops the run, as one without Finance's amount already did.
-- `jobs/add_correction_reasons.py` filled the reason once for the 1,884
-  lines corrected before the column existed, on a branch, and published
-  only after checking three counts were zero: applied lines without
-  Finance's amount, without Finance's reason, and lines with a reason but
-  no applied correction. It took 22.8 s.
-- `order_lines` now uses merge-on-read, so the update did not rewrite a
-  data file as planned above: it added the 1,884 changed rows and a 3.7 KB
-  delete file. All 1,884 lines carry one reason, "promo discount not
-  recorded on app orders".
+- The reconciliation stops the run if an applied line has no reason of
+  Finance's, as it already does for one without Finance's amount.
+- The column was added on 16 December 2026, as metadata only: no data file
+  was rewritten. `jobs/add_correction_reasons.py` filled the reason once for
+  the 1,884 lines corrected before the column existed, on a branch, and
+  published only after checking that three counts were zero: applied lines
+  without Finance's amount, without Finance's reason, and lines with a reason
+  but no applied correction. It took 22.8 s.
+- `order_lines` uses merge-on-read, so that fill added the 1,884 changed rows
+  and a 3.7 KB delete file instead of rewriting a data file.
 
 ## Alternatives considered
 
@@ -174,8 +167,7 @@ Landed on 16 December 2026 (details and proof in ADR-001, "Last 90 days by categ
 - **What this buys:** each rule is the one the data proved; every removed copy
   and every list row is accounted for with a reason; readers only ever see
   complete, reconciled, corrected versions; an auditor can query the table as
-  it was before and after the corrections; the announced change is one
-  column.
+  it was before and after the corrections; every corrected line says why.
 - **What this costs:** about 650,000 quarantined rows; two commits and a
   publish step per write; the run stops, rather than guessing, when copies
   or corrections disagree in a new way.
