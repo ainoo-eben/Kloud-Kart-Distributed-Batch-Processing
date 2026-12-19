@@ -1,0 +1,100 @@
+run 20261219T163051Z_70a59d: maintain_tables, dataset history, looking only
+
+lake.curated.products: 6 MiB on disk
+  compaction: nothing to do
+  expiry: 4 of 7 snapshot(s) are older than the last 3 runs (2026-12-17 11:05:56 UTC); all but tagged or branch ones would go
+  orphan files: 16 would be deleted (1 MiB)
+    e.g. file:/home/jovyan/lake/warehouse/curated/products/metadata/v111.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/products/metadata/v102.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/products/metadata/v116.metadata.json
+  products looked at: 8 s
+
+lake.curated.promotions: 6 MiB on disk
+  compaction: nothing to do
+  expiry: 4 of 7 snapshot(s) are older than the last 3 runs (2026-12-17 11:05:57 UTC); all but tagged or branch ones would go
+  orphan files: 16 would be deleted (1 MiB)
+    e.g. file:/home/jovyan/lake/warehouse/curated/promotions/metadata/v111.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/promotions/metadata/v102.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/promotions/metadata/v116.metadata.json
+  promotions looked at: 3 s
+
+lake.curated.events: 9,366 MiB on disk
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-04-01' AND event_ts < TIMESTAMP '2026-05-01' AND category = 'Phones and Accessories']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2025-10-01' AND event_ts < TIMESTAMP '2025-11-01' AND category = 'Phones and Accessories']: 3 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2025-07-01' AND event_ts < TIMESTAMP '2025-08-01' AND category = 'Fashion']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-09-01' AND event_ts < TIMESTAMP '2026-10-01' AND category = 'Fashion']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-05-01' AND event_ts < TIMESTAMP '2026-06-01' AND category = 'Fashion']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2025-12-01' AND event_ts < TIMESTAMP '2026-01-01' AND category = 'Phones and Accessories']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-05-01' AND event_ts < TIMESTAMP '2026-06-01' AND category = 'Groceries']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-04-01' AND event_ts < TIMESTAMP '2026-05-01' AND category = 'Appliances']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2025-07-01' AND event_ts < TIMESTAMP '2025-08-01' AND category = 'Groceries']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2025-11-01' AND event_ts < TIMESTAMP '2025-12-01' AND category = 'Phones and Accessories']: 3 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2025-12-01' AND event_ts < TIMESTAMP '2026-01-01' AND category = 'Fashion']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2025-10-01' AND event_ts < TIMESTAMP '2025-11-01' AND category = 'Groceries']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-01-01' AND event_ts < TIMESTAMP '2026-02-01' AND category = 'Fashion']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-01-01' AND event_ts < TIMESTAMP '2026-02-01' AND category = 'Groceries']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-09-01' AND event_ts < TIMESTAMP '2026-10-01' AND category = 'Appliances']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2025-07-01' AND event_ts < TIMESTAMP '2025-08-01' AND category = 'Phones and Accessories']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-07-01' AND event_ts < TIMESTAMP '2026-08-01' AND category = 'Fashion']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2025-09-01' AND event_ts < TIMESTAMP '2025-10-01' AND category = 'Fashion']: 2 data files where 1 would do
+  compaction: would rewrite [event_ts >= TIMESTAMP '2026-09-01' AND event_ts < TIMESTAMP '2026-10-01' AND category = 'Phones and Accessories']: 2 data files where 1 would do
+  expiry: 28 of 31 snapshot(s) are older than the last 3 runs (2026-12-17 11:58:16 UTC); all but tagged or branch ones would go
+  orphan files: 39 would be deleted (4 MiB)
+    e.g. file:/home/jovyan/lake/warehouse/curated/events/metadata/v382.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/events/metadata/v353.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/events/metadata/v388.metadata.json
+  events looked at: 4 s
+
+lake.curated.hourly_shopper_counts: 11 MiB on disk
+  compaction: nothing to do
+  expiry: 9 of 12 snapshot(s) are older than the last 3 runs (2026-12-17 11:58:53 UTC); all but tagged or branch ones would go
+  orphan files: 36 would be deleted (2 MiB)
+    e.g. file:/home/jovyan/lake/warehouse/curated/hourly_shopper_counts/metadata/v120.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/hourly_shopper_counts/metadata/v111.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/hourly_shopper_counts/metadata/v128.metadata.json
+  hourly_shopper_counts looked at: 2 s
+
+lake.curated.order_lines: 632 MiB on disk
+  compaction: would rewrite [order_ts >= TIMESTAMP '2026-03-01' AND order_ts < TIMESTAMP '2026-04-01']: 1 delete file(s)
+  expiry: 19 of 27 snapshot(s) are older than the last 3 runs (2026-12-17 11:44:10 UTC); all but tagged or branch ones would go
+  orphan files: 86 would be deleted (19 MiB)
+    e.g. file:/home/jovyan/lake/warehouse/curated/order_lines/metadata/v584.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/order_lines/metadata/v567.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/order_lines/metadata/v566.metadata.json
+  order_lines looked at: 2 s
+
+lake.curated.finance_corrections: 12 MiB on disk
+  compaction: nothing to do
+  expiry: 8 of 11 snapshot(s) are older than the last 3 runs (2026-12-17 11:45:03 UTC); all but tagged or branch ones would go
+  orphan files: 34 would be deleted (3 MiB)
+    e.g. file:/home/jovyan/lake/warehouse/curated/finance_corrections/metadata/v333.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/finance_corrections/metadata/v343.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/curated/finance_corrections/metadata/v344.metadata.json
+  finance_corrections looked at: 2 s
+
+lake.audit.quarantine: 225 MiB on disk
+  compaction: nothing to do
+  expiry: 18 of 23 snapshot(s) are older than the last 3 runs (2026-12-17 12:00:37 UTC); all but tagged or branch ones would go
+  orphan files: 137 would be deleted (27 MiB)
+    e.g. file:/home/jovyan/lake/warehouse/audit/quarantine/metadata/v703.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/audit/quarantine/metadata/v730.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/audit/quarantine/metadata/v772.metadata.json
+  quarantine looked at: 2 s
+
+lake.audit.reconciliation: 38 MiB on disk
+  compaction: would rewrite [TRUE]: 117 data files where 1 would do
+  expiry: 32 of 40 snapshot(s) are older than the last 3 runs (2026-12-17 11:46:36 UTC); all but tagged or branch ones would go
+  orphan files: 29 would be deleted (8 MiB)
+    e.g. file:/home/jovyan/lake/warehouse/audit/reconciliation/metadata/v288.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/audit/reconciliation/metadata/v278.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/audit/reconciliation/metadata/v285.metadata.json
+  reconciliation looked at: 2 s
+
+lake.marts.promotion_performance: 18 MiB on disk
+  compaction: would rewrite [TRUE]: 8 data files where 1 would do
+  expiry: 9 of 12 snapshot(s) are older than the last 3 runs (2026-12-17 11:46:09 UTC); all but tagged or branch ones would go
+  orphan files: 32 would be deleted (4 MiB)
+    e.g. file:/home/jovyan/lake/warehouse/marts/promotion_performance/metadata/v333.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/marts/promotion_performance/metadata/v308.metadata.json
+    e.g. file:/home/jovyan/lake/warehouse/marts/promotion_performance/metadata/v320.metadata.json
+  promotion_performance looked at: 2 s

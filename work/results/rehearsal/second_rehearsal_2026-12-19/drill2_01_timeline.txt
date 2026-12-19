@@ -1,0 +1,7 @@
+16:31:46 UTC: copy of dev built as dataset drill2; first full build to give readers a last good run
+16:34:18 UTC: first build finished
+16:34:40 UTC: sender drops a new export, export_date=2026-11-02 (5233 lines), column unit_price_ghs renamed to unit_price
+16:36:48 UTC: nightly run on drill2 meets the changed export
+16:37:50 UTC: stop is exit 2 with a column-contract message, so no rerun yet (runbook 2.3). The sender confirms the rename was a mistake and re-delivers export_date=2026-11-02 with the original columns
+16:40:08 UTC: rerun finished
+16:41:03 UTC: stopped run's branches cleaned up; status OK

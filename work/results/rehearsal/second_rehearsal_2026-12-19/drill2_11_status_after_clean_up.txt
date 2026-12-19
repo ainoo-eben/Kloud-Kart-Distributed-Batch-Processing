@@ -1,0 +1,20 @@
+dataset drill2
+
+=== tables: what `main` shows, and runs left behind
+lake.drill2_curated.products: main shows run 20261219T163754Z_d4bf97, committed 2026-12-19 16:38:10 UTC
+lake.drill2_curated.promotions: main shows run 20261219T163754Z_d4bf97, committed 2026-12-19 16:38:11 UTC
+lake.drill2_curated.events: main shows run 20261219T163754Z_d4bf97, committed 2026-12-19 16:39:12 UTC
+lake.drill2_curated.hourly_shopper_counts: main shows run 20261219T163754Z_d4bf97, committed 2026-12-19 16:39:14 UTC
+lake.drill2_curated.order_lines: main shows run 20261219T163754Z_d4bf97, committed 2026-12-19 16:39:42 UTC
+lake.drill2_curated.finance_corrections: main shows run 20261219T163754Z_d4bf97, committed 2026-12-19 16:39:50 UTC
+lake.drill2_audit.quarantine: main shows run 20261219T163754Z_d4bf97, committed 2026-12-19 16:39:47 UTC
+lake.drill2_audit.reconciliation: main shows run 20261219T163754Z_d4bf97, committed 2026-12-19 16:40:07 UTC
+lake.drill2_marts.promotion_performance: main shows run 20261219T163754Z_d4bf97, committed 2026-12-19 16:40:06 UTC
+
+=== the 5 latest runs in lake.drill2_audit.reconciliation
+20261219T163754Z_d4bf97  run_pipeline         scope full     last recorded 2026-12-19 16:40:06 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, products, promotion_performance, promotions
+20261219T163447Z_0aac04  run_pipeline         scope full     last recorded 2026-12-19 16:36:45 UTC  INCOMPLETE, no publish recorded for ['finance_corrections', 'order_lines', 'promotion_performance']
+20261219T163149Z_64230d  run_pipeline         scope full     last recorded 2026-12-19 16:34:16 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, products, promotion_performance, promotions
+
+=== verdict
+OK: no run left anything behind, and the latest recorded run published every step.

@@ -39,7 +39,7 @@ Listed in the recommended reading order.
 | Measurement report | [work/runtime_report.md](work/runtime_report.md) | Measured: the Pandas baseline, nine Spark tuning steps, the file layouts, the single-machine alternative at today's volume and twice it, whether the targets held, the two requirement changes before and after, table maintenance, and a full rebuild of the final code |
 | Memo to the client | [work/client_memo.md](work/client_memo.md) | Written |
 | Improvement beyond the brief | [work/improvement.md](work/improvement.md) | Built and checked: data-quality trend alerts |
-| Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed once (2026-12-13); to be updated after each drill |
+| Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed twice (2026-12-13, 2026-12-19); to be updated after each drill |
 | Incident post-mortems | `work/postmortems/` | Waiting for the instructor's two drills, which have not happened yet |
 
 ## Headline results and where they come from

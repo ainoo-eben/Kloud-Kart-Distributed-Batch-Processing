@@ -75,9 +75,13 @@ It prints three parts:
 
 - **Tables:** for each table, the run whose data `main` shows and when it
   was committed, and any `LEFT BEHIND` branch from a run that did not
-  publish. That line says either that the run committed on its branch, and
-  when, or `no commit by this run`: the run was stopped before it wrote
-  anything, and the branch still points at the snapshot it was made from.
+  publish. That line says one of two things:
+  - `the run committed on it at ...`: the run wrote on this table before it
+    stopped. This is the table where work was left unpublished.
+  - `no commit by this run` or `no commit on it`: the run wrote nothing on
+    this table, and the branch still points at a version `main` has or had.
+    A table written by two steps of one run (the quarantine, by events and by
+    order lines) shows this when the step that failed never reached it.
   `files compacted by table maintenance at ...` after a table means
   maintenance rewrote its files after that run, without changing a row: the
   data is still that run's.
@@ -180,6 +184,14 @@ committed). The second drops the branches, deletes those files and confirms
 none is left. Files that later runs wrote are referenced by their snapshots,
 so they are never selected. Run `lake_status.py` once more: the verdict must
 be `OK`.
+
+If `lake_status.py` said `the run committed on it` for a table, that commit's
+data and metadata files stay on disk after the branch is dropped, because the
+branch's snapshot still refers to them. They are not orphans, and the tool does
+not delete them. Table maintenance removes them once the run is older than the
+last three runs (`jobs/maintain_tables.py` prints its plan unless given
+`--apply`). In the second rehearsal this was one data file of 4.5 MiB. Do not
+delete it by hand.
 
 Iceberg's own `remove_orphan_files` procedure is not used here: it refuses
 to look at files less than 24 hours old, so it cannot clean up on the day of
@@ -298,3 +310,56 @@ rerun needed no knowledge of the code; the rerun gave a complete month.
 3. The `pgrep SparkSubmit` check also matched the shell that ran it when
    used through `bash -c`. It now uses the full class name, and the section
    says which line to ignore.
+
+### 2026-12-19: second rehearsal, both drills of the brief
+
+Readable summary and evidence:
+[work/results/rehearsal/second_rehearsal_2026-12-19/](../results/rehearsal/second_rehearsal_2026-12-19/README.md).
+Both drills were run by me, so they are rehearsals, not the instructor's
+drills.
+
+**Drill 1, a job killed while writing.** I started `run_pipeline.py history
+2026-02` (run `20261219T162031Z_345473`) and killed it with SIGKILL at 16:22:14
+UTC, after it had published its events and while it was writing the order lines
+(exit code 137). The order lines and Finance's corrections were on its branch,
+unpublished. `main` never moved on `order_lines`, so no reader saw a
+half-written result. I followed sections 1, 2.2 to 2.6: the rerun published every
+step with 0 unexplained rows in 193 s, and the clean-up dropped three branches.
+The final verdict was `OK`, and the figures Nana's table rests on were identical
+before and after.
+
+**Drill 2, a changed column in a new export.** On a copy of the `dev` dataset
+that had been built and published once, I dropped a new order export beside the
+history with `unit_price_ghs` renamed to `unit_price`. The next run stopped with
+exit code 2 and the message `column unit_price_ghs is missing in 1 file(s),
+first export_date=2026-11-02/part-00000.parquet`, before writing a row of it.
+The numbers readers see were identical before and after the stop. Following
+section 2.3, I did not rerun; the sender re-delivered the export, and the rerun
+published every step with exit code 0 and identical numbers.
+
+**What the runbook got right.** The status tool found the failed run, the
+tables it had reached and the tables it had not; the decision rule (killed:
+rerun; contract message: ask the sender, do not edit the export) was enough
+without reading code; every rerun gave the same numbers as before.
+
+**What was wrong, and what changed.**
+
+1. `lake_status.py` said `the run committed on it` for the quarantine's
+   left-behind branch, but only the events step had committed on that table.
+   The order-lines step never reached it. The branch's snapshot carried the
+   run's id, so the tool credited a commit that this step did not make. It now
+   says `no commit on it` when the branch still points at a version `main`
+   already has (section 1).
+2. Section 2.6 said the clean-up leaves nothing. A run that had committed on its
+   branch leaves that commit's files until table maintenance expires them. The
+   section now says so, with the one data file of 4.5 MiB as the example.
+
+**Contributing factors.** A run publishes its steps one at a time, so a run
+stopped part-way leaves some tables on the new run and others on the old one.
+Here that is harmless, because a rerun replaces the same rows with the same
+values; the runbook already says so, and the second drill shows the same.
+
+**Follow-up actions taken.** The `lake_status.py` fix, the section 1 and 2.6
+wording, and the rehearsal's own cleanup: the `drill2` copy, its tables and its
+namespaces were dropped, and the status of the real tables is `OK`.
+

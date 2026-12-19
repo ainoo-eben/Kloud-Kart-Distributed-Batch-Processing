@@ -1,0 +1,26 @@
+dataset history
+
+=== tables: what `main` shows, and runs left behind
+lake.curated.products: main shows run 20261217T114617Z_61300c, committed 2026-12-17 11:46:34 UTC
+lake.curated.promotions: main shows run 20261217T114617Z_61300c, committed 2026-12-17 11:46:35 UTC
+lake.curated.events: main shows run 20261219T162031Z_345473, committed 2026-12-19 16:21:36 UTC
+lake.curated.hourly_shopper_counts: main shows run 20261219T162031Z_345473, committed 2026-12-19 16:21:39 UTC
+lake.curated.order_lines: main shows run 20261217T114617Z_61300c, committed 2026-12-17 12:02:16 UTC
+lake.curated.order_lines:   LEFT BEHIND: branch run_20261219T162031Z_345473, the run committed on it at 2026-12-19 16:22:06 UTC; not visible on main
+lake.curated.finance_corrections: main shows run 20261217T114617Z_61300c, committed 2026-12-17 12:03:30 UTC
+lake.curated.finance_corrections:   LEFT BEHIND: branch run_20261219T162031Z_345473, no commit by this run (made from run 20261217T114617Z_61300c's snapshot of 2026-12-17 12:03:30 UTC); not visible on main
+lake.audit.quarantine: main shows run 20261219T162031Z_345473, committed 2026-12-19 16:21:50 UTC
+lake.audit.quarantine:   LEFT BEHIND: branch run_20261219T162031Z_345473, the run committed on it at 2026-12-19 16:21:50 UTC; not visible on main
+lake.audit.reconciliation: main shows run 20261219T162031Z_345473, committed 2026-12-19 16:21:53 UTC
+lake.marts.promotion_performance: main shows run 20261217T114617Z_61300c, committed 2026-12-17 12:04:46 UTC
+
+=== the 5 latest runs in lake.audit.reconciliation
+20261219T162031Z_345473  run_pipeline         scope 2026-02  last recorded 2026-12-19 16:21:52 UTC  INCOMPLETE, no publish recorded for ['finance_corrections', 'order_lines', 'promotion_performance']
+20261217T114617Z_61300c  run_pipeline         scope full     last recorded 2026-12-17 12:04:46 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, products, promotion_performance, promotions
+20261217T112829Z_c2742c  run_pipeline         scope full     last recorded 2026-12-17 11:46:10 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, products, promotion_performance, promotions
+20261217T110536Z_b013c8  run_pipeline         scope full     last recorded 2026-12-17 11:28:22 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, products, promotion_performance, promotions
+20261216T223516Z_963cfc  run_pipeline         scope 2026-02  last recorded 2026-12-16 22:37:56 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, promotion_performance
+
+=== verdict
+NOT FINISHED: run 20261219T162031Z_345473 stopped or was killed before publishing lake.curated.order_lines, lake.curated.finance_corrections, lake.audit.quarantine. Readers never saw its writes. Follow 'Recover a failed run' in the runbook.
+NOT FINISHED: the latest recorded run 20261219T162031Z_345473 published only ['events', 'hourly_shopper_counts']. Follow 'Recover a failed run' in the runbook.

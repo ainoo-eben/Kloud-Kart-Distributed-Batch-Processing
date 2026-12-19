@@ -1,0 +1,22 @@
+Using Spark's default log4j profile: org/apache/spark/log4j2-defaults.properties
+reference tables left as they are: a month run does not rebuild them
+run 20261219T162031Z_345473: build_events, dataset history, scope 2026-02, branch run_20261219T162031Z_345473
+  tables ready, branch created: 2 s
+  curated events written to the branch: 58 s
+  hourly shopper counts written to the branch: 3 s
+  quarantine written to the branch: 11 s
+    events | rows read: 4,849,196
+    events | curated: 4,419,701
+    events | quarantined: repeated delivery: 429,495
+    events | unexplained: 0
+    hourly_shopper_counts | curated views, cart adds and purchases: 3,970,559
+    hourly_shopper_counts | hours with any of them: 672
+    hourly_shopper_counts | events the hourly counts do not add up to: 0
+  reconciled from the branch: 2 s
+  published and recorded: 1 s
+published
+run 20261219T162031Z_345473: build_order_lines, dataset history, scope 2026-02, branch run_20261219T162031Z_345473
+  tables ready, branch created: 1 s
+  curated order lines written to the branch: 10 s
+  Finance's corrections merged on the branch: 3 s
+exit 137

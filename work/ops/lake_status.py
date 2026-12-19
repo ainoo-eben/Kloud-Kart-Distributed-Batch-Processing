@@ -48,8 +48,25 @@ def main_state(spark: SparkSession, table: str, main) -> str:
     )
 
 
-def branch_state(ref) -> str:
-    """Whether the run committed on its branch, or the branch still points where it was made."""
+def published_snapshot_ids(spark: SparkSession, table: str) -> set[int]:
+    """Every snapshot in `main`'s history, which readers have seen or can see."""
+    return {row.snapshot_id for row in spark.sql(f"CALL lake.system.ancestors_of('{table}')").collect()}
+
+
+def branch_state(ref, published: set[int]) -> str:
+    """Whether the run committed on its branch, or the branch still points where it was made.
+
+    A table written by two steps of one run (the quarantine, by events and by order lines)
+    can have a branch that still points at a snapshot already in `main`'s history, which the
+    run's earlier step published. That snapshot carries the run's id, but this step committed
+    nothing on the branch.
+    """
+    if ref.snapshot_id in published:
+        owner = (
+            f"run {ref.run_id}'s snapshot" if ref.run_id is not None else "a snapshot no pipeline run wrote"
+        )
+        when = f"{ref.committed_at:%Y-%m-%d %H:%M:%S} UTC"
+        return f"no commit on it: it still points at a version main already has, {owner} of {when}"
     if ref.run_id is not None and audit_branch.branch_name(ref.run_id) == ref.name:
         return f"the run committed on it at {ref.committed_at:%Y-%m-%d %H:%M:%S} UTC"
     made_from = (
@@ -92,14 +109,18 @@ def main() -> None:
             print(f"{table}: does not exist yet")
             continue
         refs = spark.sql(f"""
-            SELECT ref.name, ref.type, snap.committed_at, snap.summary['run_id'] AS run_id
+            SELECT ref.name, ref.type, ref.snapshot_id, snap.committed_at, snap.summary['run_id'] AS run_id
             FROM {table}.refs ref LEFT JOIN {table}.snapshots snap USING (snapshot_id)
             ORDER BY ref.type, ref.name""").collect()
+        published = None
         for ref in refs:
             if ref.name == "main":
                 print(f"{table}: main shows {main_state(spark, table, ref)}")
             elif ref.name.startswith("run_"):
-                print(f"{table}:   LEFT BEHIND: branch {ref.name}, {branch_state(ref)}; not visible on main")
+                if published is None:
+                    published = published_snapshot_ids(spark, table)
+                state = branch_state(ref, published)
+                print(f"{table}:   LEFT BEHIND: branch {ref.name}, {state}; not visible on main")
                 left_behind.setdefault(ref.name, []).append(table)
 
     print(f"\n=== the {RECENT_RUNS} latest runs in {tables.reconciliation}")

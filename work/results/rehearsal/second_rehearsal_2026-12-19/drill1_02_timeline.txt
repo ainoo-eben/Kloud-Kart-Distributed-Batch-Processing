@@ -1,0 +1,4 @@
+16:20:27 UTC start
+16:22:14 UTC: killed the Spark job with SIGKILL while order lines were being written
+16:24:47 UTC: status shows NOT FINISHED; killed (exit 137, no STOPPED line), so rerun scope 2026-02 (runbook 2.3, 2.4)
+16:28:11 UTC: rerun finished

@@ -1,0 +1,10 @@
+dataset history, run 20261219T162031Z_345473 (started 2026-12-19 16:20:31 UTC): cleaning up
+lake.curated.products: nothing left by this run
+lake.curated.promotions: nothing left by this run
+lake.curated.events: nothing left by this run
+lake.curated.hourly_shopper_counts: nothing left by this run
+lake.curated.order_lines: branch run_20261219T162031Z_345473 dropped
+lake.curated.finance_corrections: branch run_20261219T162031Z_345473 dropped
+lake.audit.quarantine: branch run_20261219T162031Z_345473 dropped
+lake.audit.reconciliation: nothing left by this run
+lake.marts.promotion_performance: nothing left by this run

@@ -1,0 +1,22 @@
+dataset history
+
+=== tables: what `main` shows, and runs left behind
+lake.curated.products: main shows run 20261217T114617Z_61300c, committed 2026-12-17 11:46:34 UTC
+lake.curated.promotions: main shows run 20261217T114617Z_61300c, committed 2026-12-17 11:46:35 UTC
+lake.curated.events: main shows run 20261219T162451Z_8b8b0c, committed 2026-12-19 16:26:05 UTC
+lake.curated.hourly_shopper_counts: main shows run 20261219T162451Z_8b8b0c, committed 2026-12-19 16:26:07 UTC
+lake.curated.order_lines: main shows run 20261219T162451Z_8b8b0c, committed 2026-12-19 16:26:34 UTC
+lake.curated.finance_corrections: main shows run 20261219T162451Z_8b8b0c, committed 2026-12-19 16:26:55 UTC
+lake.audit.quarantine: main shows run 20261219T162451Z_8b8b0c, committed 2026-12-19 16:26:43 UTC
+lake.audit.reconciliation: main shows run 20261219T162451Z_8b8b0c, committed 2026-12-19 16:28:10 UTC
+lake.marts.promotion_performance: main shows run 20261219T162451Z_8b8b0c, committed 2026-12-19 16:28:09 UTC
+
+=== the 5 latest runs in lake.audit.reconciliation
+20261219T162451Z_8b8b0c  run_pipeline         scope 2026-02  last recorded 2026-12-19 16:28:10 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, promotion_performance
+20261219T162031Z_345473  run_pipeline         scope 2026-02  last recorded 2026-12-19 16:21:52 UTC  INCOMPLETE, no publish recorded for ['finance_corrections', 'order_lines', 'promotion_performance']
+20261217T114617Z_61300c  run_pipeline         scope full     last recorded 2026-12-17 12:04:46 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, products, promotion_performance, promotions
+20261217T112829Z_c2742c  run_pipeline         scope full     last recorded 2026-12-17 11:46:10 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, products, promotion_performance, promotions
+20261217T110536Z_b013c8  run_pipeline         scope full     last recorded 2026-12-17 11:28:22 UTC  published: events, finance_corrections, hourly_shopper_counts, order_lines, products, promotion_performance, promotions
+
+=== verdict
+OK: no run left anything behind, and the latest recorded run published every step.

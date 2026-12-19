@@ -1,0 +1,4 @@
+events	2156831	NULL
+order_lines	101727	2577953.09
+promotion_performance (74 promotions): total retail revenue	74	6259919.11
+FS2603A retail revenue	1	22420.73
