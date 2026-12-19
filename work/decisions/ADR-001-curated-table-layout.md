@@ -208,7 +208,7 @@ existing tables on 16 December 2026, without rebuilding two years of history.
   2026-03, whose data file stayed, and the backfill added one data file of
   1,884 rows and one delete file of 3.7 KB. Every run reconciled with nothing
   unexplained.
-- **Measured** ([runtime_report.md](../runtime_report.md#phase-8-the-two-requirement-changes)):
+- **Measured** ([runtime_report.md](../runtime_report.md#the-two-requirement-changes)):
   a query on one category over the 90 days reads 4 files and 78 MiB
   instead of 17 files and 258 MiB (70% less), and one category on one day
   reads 26 MiB instead of 58 MiB. At today's volume the wall time barely
@@ -254,7 +254,7 @@ Spark job runs: a pipeline run publishes by fast-forwarding `main`, which
 fails if maintenance has committed in the meantime.
 
 Measured on the history tables
-([runtime_report.md](../runtime_report.md#phase-9-table-maintenance)):
+([runtime_report.md](../runtime_report.md#table-maintenance)):
 from 90.4 GiB to 2.5 GiB on disk, in 221 s of maintenance. Compaction
 rewrote 19 events partitions of 2 or 3 files into one each, the
 reconciliation log's 1,435 files into one, the promotion table's 8 into

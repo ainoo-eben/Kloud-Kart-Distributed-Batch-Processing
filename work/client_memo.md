@@ -46,7 +46,7 @@ auditors.
 | Full rebuild under 20 minutes | Met: 18 minutes 35 seconds, the middle of three runs of the final version (one, with the laptop just restarted and in use, took 23) | [Measurements](runtime_report.md#did-the-targets-hold) |
 | One month under 3 minutes, others untouched | Met when the laptop is otherwise idle: 2 minutes 46 seconds, the middle of three runs, all under | [Measurements](runtime_report.md#did-the-targets-hold) |
 | Cluster or not | Not needed | [Decision](decisions/ADR-004-no-cluster-needed.md) |
-| Adwoa's and Finance's later changes | Added without rebuilding the history | [Measurements](runtime_report.md#phase-8-the-two-requirement-changes) |
+| Adwoa's and Finance's later changes | Added without rebuilding the history | [Measurements](runtime_report.md#the-two-requirement-changes) |
 
 ## What I recommend
 

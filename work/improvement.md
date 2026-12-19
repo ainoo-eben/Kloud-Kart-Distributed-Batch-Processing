@@ -9,7 +9,7 @@ that did arrive still balances, the run publishes, and the promotion numbers
 move.
 
 This history holds three such faults. I found each one by hand while profiling
-in Phase 2:
+the exports:
 
 - **F-08:** almost no trading on 12 and 13 July 2025. Counted as ordinary
   days, those two days would have lowered the baseline of the four promotions
@@ -80,7 +80,7 @@ passes all nine of its tests:
 
 **Adwoa** no longer has to profile every month to trust it. The command reads
 only daily counts, so it takes 17.9 seconds on the full history, Spark's
-start-up included, against the hours Phase 2 took. The `dev` dataset, about 50
+start-up included, against the hours the profiling took. The `dev` dataset, about 50
 times smaller, raises the same four alerts
 ([output](results/checks/quality_trends_dev.txt)), so the thresholds do not
 depend on how much data there is.

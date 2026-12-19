@@ -1,4 +1,4 @@
-"""Prove that a change to the tables left the older months' data files alone (Phase 8).
+"""Prove that a change to the tables left the older months' data files alone.
 
     spark-submit --driver-memory 3g /home/jovyan/work/checks/history_untouched.py \
         record <dataset> <file.json>

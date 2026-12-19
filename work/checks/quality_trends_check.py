@@ -8,7 +8,7 @@ work/ops/quality_trends.py raises exactly the expected new alert and nothing
 else. Faults are planted in months that hold no known finding.
 
 It also checks that, with no finding to explain them, the rules on their own
-find exactly the problems Phase 2's profiling found by hand (F-02, F-03, F-08).
+find exactly the problems the profiling found by hand (F-02, F-03, F-08).
 
 Read-only. Exits 1 if any check fails.
 """

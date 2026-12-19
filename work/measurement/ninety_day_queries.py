@@ -3,8 +3,8 @@
     spark-submit --driver-memory 3g /home/jovyan/work/measurement/ninety_day_queries.py <dataset>
 
 Run through measure_spark.sh, so each query's time and the data it read come
-from Spark's event log (stages.txt). Measured before and after the Phase 8
-layout change (ADR-001). The 90 days end at the last event in the table.
+from Spark's event log (stages.txt). Measured before and after the
+category layout change (ADR-001). The 90 days end at the last event in the table.
 Each query runs three times:
 
   1. every category, by day: views, cart adds and purchases (curated events);

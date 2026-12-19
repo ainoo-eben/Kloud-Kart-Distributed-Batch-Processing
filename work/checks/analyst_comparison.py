@@ -3,7 +3,7 @@
     spark-submit --driver-memory 3g /home/jovyan/work/checks/analyst_comparison.py \
         <dataset> <analyst report csv>
 
-Phase 6 exit gate. The analyst's script (analyst_promo_report.py) runs only on
+The analyst's script (analyst_promo_report.py) runs only on
 small data, so the comparison uses a dataset it survives (dev, scale 0.02) and
 the report it wrote there. For every promotion and measure it builds a bridge
 from her number to the table's, one rule at a time:

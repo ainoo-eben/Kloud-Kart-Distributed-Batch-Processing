@@ -12,7 +12,7 @@ Without --apply it prints what it would do. For every table of the dataset:
      merge-on-read update), or more data files than its size needs at the
      128 MiB target. A partition written in an older partition layout is left
      as it is: it takes the current layout when it is next reprocessed
-     (ADR-001, Phase 8). Compaction changes files, never rows.
+     (ADR-001). Compaction changes files, never rows.
   2. Expire snapshots older than the table's last 3 published runs, keeping
      every tagged snapshot (Finance's before_corrections and
      after_corrections) and every branch a failed run left for inspection.

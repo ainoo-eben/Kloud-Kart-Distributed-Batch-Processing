@@ -1,6 +1,6 @@
 """Check that the pipeline is safe to rerun and that a month reprocess touches only its month.
 
-Phase 4 exit gate, on tables that have already been built in full:
+On tables that have already been built in full:
 
   1. Rerun the full pipeline. Every table's contents must be identical before
      and after: per month, the row count and a hash summed over every column

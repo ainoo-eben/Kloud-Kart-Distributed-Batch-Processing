@@ -1,4 +1,4 @@
-"""Check that table maintenance is safe: it changes files and history, never rows (Phase 9).
+"""Check that table maintenance is safe: it changes files and history, never rows.
 
     spark-submit --driver-memory 3g /home/jovyan/work/checks/maintenance_check.py <dataset>
 

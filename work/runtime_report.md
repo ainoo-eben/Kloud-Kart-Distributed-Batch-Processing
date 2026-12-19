@@ -741,8 +741,8 @@ little else is running on it. At larger volumes Spark on this machine does
 not hold the full-rebuild target; ADR-004 covers what that means.
 
 **Rechecked on the final code.** The code measured above changed twice
-afterwards: Phase 8 added the category to the events layout, and Phase 10
-added the column contract, which reads every export file's footer before the
+afterwards: the category was added to the events layout (16 December), and the
+column contract was added, which reads every export file's footer before the
 first row (1.2 to 4.7 s over the 9,255 history files, timed on their own in
 the container). One full rebuild of
 the final code, on the maintained lake, took
@@ -775,12 +775,11 @@ every step published, process memory at most 61% of the limit, no kill.
 On a computer busy with other applications the month still runs over, as
 step 8's runs showed.
 
-## Phase 8: the two requirement changes
+## The two requirement changes
 
 On 16 December, commit `f4e39f5`, the history was changed in place: the
 events table also partitioned by category for the last 90 days, and a
-correction reason on every corrected order line (ADR-001 and ADR-002, Phase 8
-revisions). Each step ran through the harness, one at a time, with sleep
+correction reason on every corrected order line (ADR-001 and ADR-002). Each step ran through the harness, one at a time, with sleep
 turned off:
 
 | Step | Elapsed | Result |
@@ -856,12 +855,11 @@ read, from Iceberg's scan metrics
 - Both summaries say `PUBLISHED`: the harness labels every Spark run that
   exits with code 0 that way, but these query runs write nothing.
 
-## Phase 9: table maintenance
+## Table maintenance
 
 On 16 December `jobs/maintain_tables.py` ran on the history tables for the
 first time, inside `checks/maintenance_check.py`. The check records every
-table's contents, applies maintenance, then verifies (ADR-001, Phase 9
-revision).
+table's contents, applies maintenance, then verifies (ADR-001).
 
 | Table | On disk before | Compacted | Snapshots expired, kept | Orphan files deleted | On disk after | Time |
 |---|---|---|---|---|---|---|
@@ -944,10 +942,10 @@ revision).
   (978.4 s, the fastest of the three), is the only power change in them.
 - **The computer was slower on 15 December than on 14 December**, in code
   that did not change (step 5). The cause is not established. One candidate
-  is the lake's growth: until table maintenance (Phase 9) no old snapshot
+  is the lake's growth: until table maintenance no old snapshot
   had been expired, so every full rebuild kept the previous files, and on
   15 December the events table's folder held 58 GB in 1,292 data files for a
-  1.7 GiB table. Maintenance brought the lake down to 2.5 GiB (Phase 9 above).
+  1.7 GiB table. Maintenance brought the lake down to 2.5 GiB (the table maintenance section above).
   The first full rebuild timed on the maintained lake (961.0 s, above) ran its
   curated events step in 614 s: close to 14 December's 584 to 588 s, and
   faster than every full rebuild of 15 December. That fits the lake's growth as a cause, but the run came

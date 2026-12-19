@@ -1,4 +1,4 @@
-"""Fill correction_reason on order lines corrected before the column existed (ADR-001, Phase 8).
+"""Fill correction_reason on order lines corrected before the column existed (ADR-001).
 
     spark-submit --driver-memory 3g /home/jovyan/work/jobs/add_correction_reasons.py <dataset>
 

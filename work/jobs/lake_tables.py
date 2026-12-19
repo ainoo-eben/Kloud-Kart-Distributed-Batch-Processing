@@ -45,7 +45,7 @@ def for_dataset(dataset: str) -> Tables:
     )
 
 
-# ADR-001 starting file settings; Phase 7 measures alternatives.
+# ADR-001 starting file settings; the file-layout experiments measure alternatives.
 FILE_PROPERTIES = """
     'format-version' = '2',
     'write.parquet.compression-codec' = 'zstd',
@@ -241,15 +241,15 @@ _DISTRIBUTED_BY_PARTITION = {"events", "order_lines"}
 # Table properties beyond FILE_PROPERTIES; metadata only, set on existing
 # tables too. Order lines record Finance's corrections as delete files plus
 # the corrected rows (merge-on-read), so correcting a line never rewrites the
-# data file that holds it (ADR-001, Phase 8).
+# data file that holds it (ADR-001).
 _ADVISORY_SIZE = {"write.spark.advisory-partition-size-bytes": str(128 * 1024 * 1024)}
 _TABLE_PROPERTIES = {
     "events": _ADVISORY_SIZE,
     "order_lines": {**_ADVISORY_SIZE, "write.merge.mode": "merge-on-read"},
 }
 
-# Partition fields added after a table was first created (partition evolution,
-# Phase 8): files already written keep the layout they were written with, and
+# Partition fields added after a table was first created (partition evolution):
+# files already written keep the layout they were written with, and
 # new writes use the new one. Events gain category for Adwoa's questions by
 # day and category (ADR-001).
 _ADDED_PARTITION_FIELDS = [

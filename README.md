@@ -36,7 +36,7 @@ Listed in the recommended reading order.
 | Data findings and row reconciliation | [work/data_findings.md](work/data_findings.md) | Complete: ten findings ranked by risk, every raw row reconciled |
 | Pipeline: full rebuild, single-month reprocess, promotion-performance table, table maintenance | [work/jobs/](work/jobs/) | Built: reference tables, curated events and order lines, the promotion table, and table maintenance |
 | Decision records (4 to 6) | [work/decisions/](work/decisions/) | Five written: table layout, duplicates and corrections, promotion baseline, no cluster needed, uneven work across tasks |
-| Measurement report | [work/runtime_report.md](work/runtime_report.md) | Measured: the Pandas baseline, nine Spark tuning steps, the file layouts, the single-machine alternative at today's volume and twice it, whether the targets held, the Phase 8 changes before and after, table maintenance, and a full rebuild of the final code |
+| Measurement report | [work/runtime_report.md](work/runtime_report.md) | Measured: the Pandas baseline, nine Spark tuning steps, the file layouts, the single-machine alternative at today's volume and twice it, whether the targets held, the two requirement changes before and after, table maintenance, and a full rebuild of the final code |
 | Memo to the client | [work/client_memo.md](work/client_memo.md) | Written |
 | Improvement beyond the brief | [work/improvement.md](work/improvement.md) | Built and checked: data-quality trend alerts |
 | Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed once (2026-12-13); to be updated after each drill |
@@ -53,7 +53,7 @@ Listed in the recommended reading order.
 | One month (target 180 s) | 165.9 s, median of three runs of the final code on a quiet machine, all three under; 174.5 s on earlier code | [Did the targets hold](work/runtime_report.md#did-the-targets-hold) |
 | The analyst's Pandas script | In its 2 GB limit it survives 2.5% of the history and is killed for memory at 3% | [Measurement report](work/runtime_report.md) |
 | Cluster or not | Not needed today. At three times, a single-process engine finished the heaviest part in 684.2 s once but ran out of memory in 2 of 3 runs: one machine with more memory, not a cluster, is the likely fix (untested). Today and at twice it ran the heaviest part 2.8 to 4.5 times faster than Spark | [ADR-004](work/decisions/ADR-004-no-cluster-needed.md) |
-| Table maintenance | Lake 90.4 GiB → 2.5 GiB; every table's contents identical before and after | [Phase 9](work/runtime_report.md#phase-9-table-maintenance) |
+| Table maintenance | Lake 90.4 GiB → 2.5 GiB; every table's contents identical before and after | [Table maintenance](work/runtime_report.md#table-maintenance) |
 | Data-quality alerts | Four alerts on the two-year history, all explained by known export faults (F-02, F-03, F-08) | [Improvement](work/improvement.md) |
 
 ## Prerequisites
@@ -140,7 +140,7 @@ step after a stop:
 | Curated events, their hourly shopper counts and their quarantine rows | `build_events.py history [YYYY-MM]` | full or one month |
 | Curated order lines with Finance's corrections | `build_order_lines.py history [YYYY-MM]` | full or one month |
 | Promotion performance: each promotion against comparable ordinary days ([ADR-003](work/decisions/ADR-003-promotion-lift-baseline.md)) | `build_promotion_performance.py history` | always in full |
-| Once, after the Phase 8 change: Finance's reason on lines corrected before `correction_reason` existed ([ADR-002](work/decisions/ADR-002-duplicates-and-corrections.md)) | `add_correction_reasons.py history` | always in full; done for `history` on 16 December 2026 |
+| Once, after the correction-reason change: Finance's reason on lines corrected before `correction_reason` existed ([ADR-002](work/decisions/ADR-002-duplicates-and-corrections.md)) | `add_correction_reasons.py history` | always in full; done for `history` on 16 December 2026 |
 
 The `history` dataset writes to the namespaces `lake.curated`, `lake.audit`
 and `lake.marts` (the promotion table, `lake.marts.promotion_performance`).
@@ -166,7 +166,7 @@ pipeline does not run the steps after it.
 | Rerun and month isolation | `spark-submit --driver-memory 3g /home/jovyan/work/checks/rerun_check.py history 2026-02` | A full rerun leaves every table's contents identical; a month reprocess replaces only that month's files and does not commit to the reference tables ([result on the history](work/results/checks/rerun_check_history_2026_02.txt); [on `dev`, final code](work/results/checks/rerun_check_dev_2025_11.txt)) |
 | Agreement with the analyst | `spark-submit --driver-memory 3g /home/jovyan/work/checks/analyst_comparison.py dev /home/jovyan/work/results/baseline/20261212T124115Z_scale_0_02/baseline_report.csv` | The analyst's rules, recomputed from the raw exports, reproduce her report exactly; correcting one finding at a time then reaches the promotion table exactly, so every difference is explained ([result](work/results/checks/analyst_comparison_dev.txt)) |
 | Single machine gives the same rows | `spark-submit --driver-memory 3g /home/jovyan/work/checks/single_machine_agreement.py history` | The DuckDB version of the events step wrote the same curated events, hourly counts and quarantine rows as the Spark pipeline ([result](work/results/checks/single_machine_agreement_history.txt)) |
-| History not rewritten by a change | `spark-submit --driver-memory 3g /home/jovyan/work/checks/history_untouched.py record history <file.json>` before the change, then `... compare history <file.json> <YYYY-MM> ...` naming the months reprocessed | Every other month keeps every data file it had, and `main`'s snapshot lineage since is listed; run for Phase 8 ([result](work/results/checks/history_untouched_history.txt)) |
+| History not rewritten by a change | `spark-submit --driver-memory 3g /home/jovyan/work/checks/history_untouched.py record history <file.json>` before the change, then `... compare history <file.json> <YYYY-MM> ...` naming the months reprocessed | Every other month keeps every data file it had, and `main`'s snapshot lineage since is listed; run for the category change ([result](work/results/checks/history_untouched_history.txt)) |
 | Table maintenance is safe | `spark-submit --driver-memory 3g /home/jovyan/work/checks/maintenance_check.py history` | Applies the maintenance job, then checks every table's contents and the reconciliation log are unchanged, the correction tags read the same rows, each table keeps its last three runs, and nothing is left to compact ([run on the history](work/results/spark/20261216T130335Z_maintenance_check_history/stdout.txt); [on `dev`, final code](work/results/checks/maintenance_check_dev.txt)) |
 | Quality alerts catch export faults | `spark-submit --driver-memory 3g /home/jovyan/work/checks/quality_trends_check.py history` | On the real history the alerts raise nothing new, and with no finding to explain them they find exactly F-02, F-03 and F-08; each of four faults planted in a copy of the daily counts raises exactly its expected alert ([result](work/results/checks/quality_trends_check_history.txt)) |
 | The environment works | `spark-submit --driver-memory 3g /home/jovyan/work/checks/smoke_test.py` | Spark, the Iceberg runtime and the `lake` catalog: a throwaway table written twice, read back at both snapshots, then dropped |
@@ -340,9 +340,6 @@ and that slowness would distort every measurement.
 - **Voice:** first person ("I"), in every document.
 - **Commits:** Conventional Commits, `type(scope): summary`, one logical change
   per commit.
-- **Phases:** the work was done in phases, which the documents name: Phase 7
-  is measurement and tuning, Phase 8 the two requirement changes, Phase 9
-  table maintenance and the improvement, Phase 10 the incident drills.
 - **Code style:** `work/ruff.toml`; every file passes `ruff check` and
   `ruff format --check`. To run them without installing anything on the host:
   `docker compose exec spark bash -c 'pip install -q --target /tmp/ruff_pkg ruff==0.17.7 && cd /home/jovyan/work && /tmp/ruff_pkg/bin/ruff check . && /tmp/ruff_pkg/bin/ruff format --check .'`

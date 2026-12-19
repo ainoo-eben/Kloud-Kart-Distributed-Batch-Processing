@@ -91,7 +91,7 @@ on its own:
   needs them: the table property in `jobs/lake_tables.py` and the events job's
   partition target in `jobs/build_events.py`. A month now has a few files
   instead of one (the events table went from 34 to 37 files at the time; the
-  category partitions of Phase 8 later took it to 89 to 93, ADR-001).
+  the category partitions added on 16 December later took it to 89 to 93, ADR-001).
 - **What it costs the client if I am wrong:** runs slower than measured, not
   wrong numbers: none of these changes alters a row.
 - **What would make me revisit this:** a stage report showing cores idle or
