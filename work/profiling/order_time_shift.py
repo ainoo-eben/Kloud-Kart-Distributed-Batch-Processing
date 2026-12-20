@@ -21,7 +21,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -66,15 +66,8 @@ def purchase_times(spark: SparkSession, dataset: str):
     )
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_order_time_shift")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
+def read_order_lines(spark: SparkSession, dataset: str) -> DataFrame:
+    """Latest order lines with their purchase event time and the gap between the two clocks."""
     lines = cleaning.latest_order_lines(cleaning.combined_order_lines(spark, dataset))
     lines = (
         lines.join(purchase_times(spark, dataset), "order_id", "left")
@@ -82,13 +75,10 @@ def main() -> None:
         .withColumn("gap_band", gap_band())
         .cache()
     )
-    orders = lines.groupBy("order_id").agg(
-        *[
-            F.first(column).alias(column)
-            for column in ("order_ts", "channel", "gap_s", "gap_band", "event_platform")
-        ]
-    )
+    return lines
 
+
+def print_gap_bands(orders: DataFrame) -> None:
     print("\n=== 1. orders by gap between order_ts and the purchase event")
     (
         orders.groupBy("gap_band")
@@ -101,6 +91,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_one_hour_gaps(orders: DataFrame) -> None:
     print("=== 2a. one-hour gaps by channel")
     shifted = F.col("gap_band") == ONE_HOUR_BAND
     (
@@ -125,6 +117,8 @@ def main() -> None:
         .show(30, truncate=False)
     )
 
+
+def print_promotion_clock_comparison(spark: SparkSession, dataset: str, lines: DataFrame) -> None:
     print("=== 3. promotions: lines and revenue in the window, by order_ts vs by purchase event time")
     products = raw_sources.products(spark, dataset)
     promotions = raw_sources.promotions(spark, dataset)
@@ -161,6 +155,8 @@ def main() -> None:
         f"{comparison.filter('lines_order_ts = lines_event_ts').count()} of {comparison.count()}"
     )
 
+
+def print_lines_dated_day_before_export(lines: DataFrame) -> None:
     print("\n=== 4. lines dated 1 day before their export (the odd row of pending_status.py)")
     (
         lines.filter(F.datediff("export_date", F.to_date("order_ts")) == 1)
@@ -177,6 +173,29 @@ def main() -> None:
         .orderBy("channel", "gap_band")
         .show(truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_order_time_shift")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    lines = read_order_lines(spark, dataset)
+    orders = lines.groupBy("order_id").agg(
+        *[
+            F.first(column).alias(column)
+            for column in ("order_ts", "channel", "gap_s", "gap_band", "event_platform")
+        ]
+    )
+
+    print_gap_bands(orders)
+    print_one_hour_gaps(orders)
+    print_promotion_clock_comparison(spark, dataset, lines)
+    print_lines_dated_day_before_export(lines)
     spark.stop()
 
 

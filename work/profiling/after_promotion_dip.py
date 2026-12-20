@@ -59,6 +59,140 @@ def verdict(lift: float, margin: float) -> str:
     return "higher" if lift > margin else "lower" if lift < -margin else "not distinguishable"
 
 
+def mean(values) -> float | None:
+    values = [float(value) for value in values]
+    return statistics.mean(values) if values else None
+
+
+def usable(days: dict, window: str, side: int) -> dict[int, object]:
+    return {offset: row for offset, row in days[window].items() if offset * side > 0 and not row.blocked}
+
+
+def change(windows_used: dict, window: str, measure: str) -> float | None:
+    before, after = windows_used[window]
+    before_mean = mean(row[measure] for row in before.values())
+    after_mean = mean(row[measure] for row in after.values())
+    return after_mean / before_mean - 1 if before_mean else None
+
+
+def day_change(windows_used: dict, window: str, measure: str, offset: int) -> float | None:
+    before, after = windows_used[window]
+    before_mean = mean(row[measure] for row in before.values())
+    return float(after[offset][measure]) / before_mean - 1 if before_mean and offset in after else None
+
+
+def lifts(days: dict, windows_used: dict, window: str, measure: str) -> tuple[float | None, float | None]:
+    before, after = windows_used[window]
+    actual = float(days[window][0][measure])
+    both = mean(row[measure] for row in [*before.values(), *after.values()])
+    only_before = mean(row[measure] for row in before.values())
+    return (actual / both - 1 if both else None, actual / only_before - 1 if only_before else None)
+
+
+def group_by_window(rows: list) -> tuple[dict, dict]:
+    days = defaultdict(dict)  # window -> offset -> row
+    kind = {}
+    for row in rows:
+        days[row.window_id][row.offset_days] = row
+        kind[row.window_id] = row.kind
+    return days, kind
+
+
+def select_windows(days: dict, kind: dict) -> dict:
+    """Windows with enough usable days on each side, mapped to their (before, after) days."""
+    windows_used = {}
+    for window, by_offset in days.items():
+        before, after = usable(days, window, -1), usable(days, window, +1)
+        if len(before) < MIN_DAYS_EACH_SIDE or len(after) < MIN_DAYS_EACH_SIDE:
+            continue
+        if kind[window] == "placebo" and by_offset[0].blocked:
+            continue
+        windows_used[window] = (before, after)
+    return windows_used
+
+
+def print_after_against_before(windows_used: dict, promos: list[str], placebos: list[str]) -> None:
+    print("\n=== 1. after against before: mean of the days after / mean of the days before - 1")
+    print(
+        f"{'measure':<20} {'promotions median':>18} {'placebo median':>15} "
+        f"{'difference':>11} {'promotions below placebo median':>32} {'sign test p':>12}"
+    )
+
+    for measure in MEASURES:
+        promo_changes = [
+            value
+            for value in (change(windows_used, window, measure) for window in promos)
+            if value is not None
+        ]
+        placebo_changes = [
+            value
+            for value in (change(windows_used, window, measure) for window in placebos)
+            if value is not None
+        ]
+        placebo_median = statistics.median(placebo_changes)
+        below = sum(value < placebo_median for value in promo_changes)
+        print(
+            f"{measure:<20} {statistics.median(promo_changes):>17.1%} {placebo_median:>14.1%} "
+            f"{statistics.median(promo_changes) - placebo_median:>+10.1%} "
+            f"{below:>20} of {len(promo_changes):<9} {sign_test(below, len(promo_changes)):>12.3f}"
+        )
+
+
+def print_day_by_day_change(windows_used: dict, promos: list[str], placebos: list[str]) -> None:
+    print("\n=== 2. day by day: each day after / mean of the days before - 1 (median over windows)")
+    print(f"{'measure':<20} {'day':>4} {'promotions':>11} {'placebo':>9} {'difference':>11}")
+
+    for measure in MEASURES:
+        for offset in range(1, PROFILE_DAYS + 1):
+            promotion_changes = [
+                value
+                for value in (day_change(windows_used, window, measure, offset) for window in promos)
+                if value is not None
+            ]
+            placebo_changes = [
+                value
+                for value in (day_change(windows_used, window, measure, offset) for window in placebos)
+                if value is not None
+            ]
+            if promotion_changes and placebo_changes:
+                print(
+                    f"{measure:<20} {offset:>+4} {statistics.median(promotion_changes):>10.1%} "
+                    f"{statistics.median(placebo_changes):>8.1%} "
+                    f"{statistics.median(promotion_changes) - statistics.median(placebo_changes):>+10.1%}"
+                )
+
+
+def print_before_only_baseline(
+    days: dict, windows_used: dict, promos: list[str], placebos: list[str]
+) -> None:
+    print("\n=== 3. what a before-only baseline would change (each with its own placebo margin)")
+
+    for measure in MEASURES:
+        placebo_lifts = [lifts(days, windows_used, window, measure) for window in placebos]
+        margin_both = p90([lift_both for lift_both, _ in placebo_lifts if lift_both is not None])
+        margin_before = p90([lift_before for _, lift_before in placebo_lifts if lift_before is not None])
+        promo_lifts = {window: lifts(days, windows_used, window, measure) for window in promos}
+        changed = sorted(
+            window
+            for window, (lift_both, lift_before) in promo_lifts.items()
+            if lift_both is not None
+            and lift_before is not None
+            and verdict(lift_both, margin_both) != verdict(lift_before, margin_before)
+        )
+        ratios = [
+            (1 + lift_before) / (1 + lift_both) - 1
+            for lift_both, lift_before in promo_lifts.values()
+            if lift_both is not None and lift_before is not None
+        ]
+        print(
+            f"{measure}: margin ±{margin_both:.1%} with both sides, ±{margin_before:.1%} with days "
+            f"before only; the before-only lift's ratio to the current one, median "
+            f"{statistics.median(ratios):+.1%} (range {min(ratios):+.1%} to {max(ratios):+.1%}); "
+            f"verdicts that change: {len(changed)} of {len(promo_lifts)}"
+            + (f" ({', '.join(changed)})" if changed else "")
+        )
+
+
 def main() -> None:
     dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
     spark = (
@@ -80,27 +214,8 @@ def main() -> None:
     rows = pp.daily_values(windows, inputs, pp.promotion_hours(promotions)).collect()
     spark.stop()
 
-    days = defaultdict(dict)  # window -> offset -> row
-    kind = {}
-    for row in rows:
-        days[row.window_id][row.offset_days] = row
-        kind[row.window_id] = row.kind
-
-    def usable(window: str, side: int) -> dict[int, object]:
-        return {offset: row for offset, row in days[window].items() if offset * side > 0 and not row.blocked}
-
-    def mean(values) -> float | None:
-        values = [float(value) for value in values]
-        return statistics.mean(values) if values else None
-
-    windows_used = {}
-    for window, by_offset in days.items():
-        before, after = usable(window, -1), usable(window, +1)
-        if len(before) < MIN_DAYS_EACH_SIDE or len(after) < MIN_DAYS_EACH_SIDE:
-            continue
-        if kind[window] == "placebo" and by_offset[0].blocked:
-            continue
-        windows_used[window] = (before, after)
+    days, kind = group_by_window(rows)
+    windows_used = select_windows(days, kind)
     promos = [window for window in windows_used if kind[window] == "promotion"]
     placebos = [window for window in windows_used if kind[window] == "placebo"]
     print(
@@ -108,93 +223,9 @@ def main() -> None:
         f"side: {len(promos)} promotions, {len(placebos)} placebo windows"
     )
 
-    print("\n=== 1. after against before: mean of the days after / mean of the days before - 1")
-    print(
-        f"{'measure':<20} {'promotions median':>18} {'placebo median':>15} "
-        f"{'difference':>11} {'promotions below placebo median':>32} {'sign test p':>12}"
-    )
-
-    def change(window: str, measure: str) -> float | None:
-        before, after = windows_used[window]
-        before_mean = mean(row[measure] for row in before.values())
-        after_mean = mean(row[measure] for row in after.values())
-        return after_mean / before_mean - 1 if before_mean else None
-
-    for measure in MEASURES:
-        promo_changes = [
-            value for value in (change(window, measure) for window in promos) if value is not None
-        ]
-        placebo_changes = [
-            value for value in (change(window, measure) for window in placebos) if value is not None
-        ]
-        placebo_median = statistics.median(placebo_changes)
-        below = sum(value < placebo_median for value in promo_changes)
-        print(
-            f"{measure:<20} {statistics.median(promo_changes):>17.1%} {placebo_median:>14.1%} "
-            f"{statistics.median(promo_changes) - placebo_median:>+10.1%} "
-            f"{below:>20} of {len(promo_changes):<9} {sign_test(below, len(promo_changes)):>12.3f}"
-        )
-
-    print("\n=== 2. day by day: each day after / mean of the days before - 1 (median over windows)")
-    print(f"{'measure':<20} {'day':>4} {'promotions':>11} {'placebo':>9} {'difference':>11}")
-
-    def day_change(window: str, measure: str, offset: int) -> float | None:
-        before, after = windows_used[window]
-        before_mean = mean(row[measure] for row in before.values())
-        return float(after[offset][measure]) / before_mean - 1 if before_mean and offset in after else None
-
-    for measure in MEASURES:
-        for offset in range(1, PROFILE_DAYS + 1):
-            promotion_changes = [
-                value
-                for value in (day_change(window, measure, offset) for window in promos)
-                if value is not None
-            ]
-            placebo_changes = [
-                value
-                for value in (day_change(window, measure, offset) for window in placebos)
-                if value is not None
-            ]
-            if promotion_changes and placebo_changes:
-                print(
-                    f"{measure:<20} {offset:>+4} {statistics.median(promotion_changes):>10.1%} "
-                    f"{statistics.median(placebo_changes):>8.1%} "
-                    f"{statistics.median(promotion_changes) - statistics.median(placebo_changes):>+10.1%}"
-                )
-
-    print("\n=== 3. what a before-only baseline would change (each with its own placebo margin)")
-
-    def lifts(window: str, measure: str) -> tuple[float | None, float | None]:
-        before, after = windows_used[window]
-        actual = float(days[window][0][measure])
-        both = mean(row[measure] for row in [*before.values(), *after.values()])
-        only_before = mean(row[measure] for row in before.values())
-        return (actual / both - 1 if both else None, actual / only_before - 1 if only_before else None)
-
-    for measure in MEASURES:
-        placebo_lifts = [lifts(window, measure) for window in placebos]
-        margin_both = p90([lift_both for lift_both, _ in placebo_lifts if lift_both is not None])
-        margin_before = p90([lift_before for _, lift_before in placebo_lifts if lift_before is not None])
-        promo_lifts = {window: lifts(window, measure) for window in promos}
-        changed = sorted(
-            window
-            for window, (lift_both, lift_before) in promo_lifts.items()
-            if lift_both is not None
-            and lift_before is not None
-            and verdict(lift_both, margin_both) != verdict(lift_before, margin_before)
-        )
-        ratios = [
-            (1 + lift_before) / (1 + lift_both) - 1
-            for lift_both, lift_before in promo_lifts.values()
-            if lift_both is not None and lift_before is not None
-        ]
-        print(
-            f"{measure}: margin ±{margin_both:.1%} with both sides, ±{margin_before:.1%} with days "
-            f"before only; the before-only lift's ratio to the current one, median "
-            f"{statistics.median(ratios):+.1%} (range {min(ratios):+.1%} to {max(ratios):+.1%}); "
-            f"verdicts that change: {len(changed)} of {len(promo_lifts)}"
-            + (f" ({', '.join(changed)})" if changed else "")
-        )
+    print_after_against_before(windows_used, promos, placebos)
+    print_day_by_day_change(windows_used, promos, placebos)
+    print_before_only_baseline(days, windows_used, promos, placebos)
 
 
 if __name__ == "__main__":

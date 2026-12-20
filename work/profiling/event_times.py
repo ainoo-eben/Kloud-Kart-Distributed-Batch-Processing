@@ -21,7 +21,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -32,15 +32,8 @@ WINDOW_START = "2024-10-01 00:00:00"
 WINDOW_END = "2026-10-01 00:00:00"
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_event_times")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
+def events_with_arrival(spark: SparkSession, dataset: str) -> tuple[DataFrame, DataFrame]:
+    """The new platform's events, and both platforms' events with duplicate copies removed."""
     columns = ["event_id", "session_id", "event_type", "order_id"]
     legacy = raw_sources.clickstream_legacy(spark, dataset).select(
         *columns,
@@ -57,7 +50,10 @@ def main() -> None:
         F.col("ingest_date").alias("arrival_day"),
     )
     events = legacy.unionByName(platform).dropDuplicates(["event_id"]).cache()
+    return platform, events
 
+
+def lines_with_true_time(spark: SparkSession, dataset: str, events: DataFrame) -> DataFrame:
     lines = cleaning.latest_order_lines(cleaning.combined_order_lines(spark, dataset))
     purchase_ts = (
         events.filter("event_type = 'purchase'").groupBy("order_id").agg(F.min("ts").alias("purchase_ts"))
@@ -65,7 +61,10 @@ def main() -> None:
     lines = lines.join(purchase_ts, "order_id", "left").withColumn(
         "true_ts", F.coalesce("purchase_ts", "order_ts")
     )
+    return lines
 
+
+def print_time_ranges(events: DataFrame, lines: DataFrame) -> None:
     print("\n=== 1. time range of each source")
     (
         events.groupBy(F.concat(F.lit("events, "), F.col("platform"), F.lit(" platform")).alias("source"))
@@ -84,6 +83,9 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_events_outside_window(events: DataFrame) -> DataFrame:
+    """Prints section 2 and returns the events with their "outside" column."""
     print(f"=== 2. events outside [{WINDOW_START}, {WINDOW_END})")
     outside = F.when(F.col("ts") < F.lit(WINDOW_START).cast("timestamp_ntz"), "before").when(
         F.col("ts") >= F.lit(WINDOW_END).cast("timestamp_ntz"), "after"
@@ -112,7 +114,10 @@ def main() -> None:
         .orderBy("platform", "outside", "event_type", "session_has_events_inside")
         .show(truncate=False)
     )
+    return events
 
+
+def print_new_platform_arrival_lag(platform: DataFrame) -> None:
     print("=== 3a. new platform: days between event date and first arrival folder")
     # An event delivered twice (F-03) counts at its first arrival, not at the
     # copy deduplication happened to keep.
@@ -136,6 +141,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_old_platform_arrival_lag(events: DataFrame) -> None:
     print("=== 3b. old platform: months between event month and arrival folder")
     lag_months = F.months_between("arrival_month", F.trunc("ts", "month")).cast("int")
     (
@@ -146,6 +153,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_lines_after_export(lines: DataFrame) -> None:
     print("=== 4. order lines dated after the export that delivered them")
     (
         lines.groupBy(
@@ -156,6 +165,25 @@ def main() -> None:
         .orderBy("order_ts_after_export", "true_ts_after_export")
         .show(truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_event_times")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    platform, events = events_with_arrival(spark, dataset)
+    lines = lines_with_true_time(spark, dataset, events)
+
+    print_time_ranges(events, lines)
+    events = print_events_outside_window(events)
+    print_new_platform_arrival_lag(platform)
+    print_old_platform_arrival_lag(events)
+    print_lines_after_export(lines)
     spark.stop()
 
 

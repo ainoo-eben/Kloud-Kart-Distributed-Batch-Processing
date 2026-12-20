@@ -24,7 +24,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -86,15 +86,13 @@ def priced_rows(spark: SparkSession, dataset: str):
     return legacy.unionByName(platform).unionByName(orders), lines
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_price_units")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
+def same(column: str):
+    """True where the purchase event's price in cedis equals column, to half a pesewa."""
+    return F.abs(F.col("event_price_ghs") - F.col(column)) < 0.005
 
+
+def read_priced_rows(spark: SparkSession, dataset: str) -> tuple[DataFrame, DataFrame]:
+    """Priced rows with their ratio and band (cached), and the order lines."""
     list_prices = F.broadcast(
         raw_sources.products(spark, dataset).select("product_id", F.col("list_price_ghs").cast("double"))
     )
@@ -105,7 +103,10 @@ def main() -> None:
         .withColumn("band", ratio_band())
         .cache()
     )
+    return rows, lines
 
+
+def print_ratio_bands(rows: DataFrame) -> None:
     print("\n=== 1. price / list price, by source")
     (
         rows.groupBy("source", "band")
@@ -131,6 +132,8 @@ def main() -> None:
         .show(40, truncate=False)
     )
 
+
+def print_missing_prices(rows: DataFrame) -> None:
     print("=== 2. missing and zero prices, by source and event type")
     (
         rows.groupBy("source", "event_type")
@@ -144,6 +147,8 @@ def main() -> None:
         .show(30, truncate=False)
     )
 
+
+def print_monthly_median_ratio(rows: DataFrame) -> None:
     print("=== 3. median price / list price, by month and source (priced rows with a list price)")
     (
         rows.filter("ratio IS NOT NULL AND price > 0")
@@ -154,6 +159,9 @@ def main() -> None:
         .show(40, truncate=False)
     )
 
+
+def print_purchases_against_lines(rows: DataFrame, lines: DataFrame) -> DataFrame:
+    """Section 4; returns each purchase event joined to its order lines."""
     print("=== 4. purchase events against their order lines (same order_id and product_id)")
     # One row per distinct event (F-03 copies removed) and one row per
     # (order_id, product_id) on the order side, so the join cannot multiply rows.
@@ -171,10 +179,6 @@ def main() -> None:
         (F.sum(cleaning.line_revenue_ghs()) / F.sum("quantity")).cast("double").alias("net_unit_price_ghs"),
     )
     matched = purchases.join(products_ordered, ["order_id", "product_id"], "left")
-
-    def same(column):
-        return F.abs(F.col("event_price_ghs") - F.col(column)) < 0.005
-
     (
         matched.groupBy("source")
         .agg(
@@ -192,7 +196,11 @@ def main() -> None:
         .orderBy("source")
         .show(truncate=False)
     )
+    return matched
 
+
+def match_promotion_windows(spark: SparkSession, dataset: str, matched: DataFrame) -> DataFrame:
+    """Adds the price match and the promotion window to each purchase event (cached)."""
     # Section 5 places each purchase in a promotion window by its event time,
     # which F-05 shows is the true moment of the purchase.
     promotions = raw_sources.promotions(spark, dataset)
@@ -219,7 +227,10 @@ def main() -> None:
         .withColumn("in_promotion_window", F.col("promo_discount_pct").isNotNull())
         .cache()
     )
+    return matched
 
+
+def print_price_match_patterns(matched: DataFrame) -> None:
     print("=== 5a. purchase events by price match and by promotion window (event time)")
     (
         matched.groupBy("source", "price_match", "in_promotion_window")
@@ -242,6 +253,24 @@ def main() -> None:
         .orderBy(F.desc("purchase_events"))
         .show(30, truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_price_units")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    rows, lines = read_priced_rows(spark, dataset)
+    print_ratio_bands(rows)
+    print_missing_prices(rows)
+    print_monthly_median_ratio(rows)
+    matched = print_purchases_against_lines(rows, lines)
+    matched = match_promotion_windows(spark, dataset, matched)
+    print_price_match_patterns(matched)
     spark.stop()
 
 

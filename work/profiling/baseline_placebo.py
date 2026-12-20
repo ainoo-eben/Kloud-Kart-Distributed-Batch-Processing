@@ -32,6 +32,7 @@ Run inside the spark container:
 import statistics
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -96,40 +97,37 @@ def hourly_sales(spark: SparkSession, dataset: str):
     }
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_baseline_placebo")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
+def window_hours(start, hours):
+    return [start + timedelta(hours=offset) for offset in range(hours)]
+
+
+def summary(rows, method, measure):
+    values = sorted(
+        row["lifts"][method][measure] for row in rows if row["lifts"][method][measure] is not None
     )
-    spark.sparkContext.setLogLevel("ERROR")
+    absolute = sorted(abs(lift) for lift in values)
+    return (
+        len(values),
+        statistics.mean(values) * 100,
+        statistics.median(values) * 100,
+        statistics.mean(absolute) * 100,
+        absolute[int(0.9 * (len(absolute) - 1))] * 100,
+        sum(absolute_lift <= 0.10 for absolute_lift in absolute) / len(absolute) * 100,
+    )
 
-    sales = hourly_sales(spark, dataset)
-    all_categories = sorted({category for category, _ in sales})
-    promotions = [
-        (row["promo_code"], row["category"], row["starts_at_local"], row["ends_at_local"])
-        for row in raw_sources.promotions(spark, dataset).collect()
-    ]
-    spark.stop()
 
-    off_hour = [
-        promotion[0]
-        for promotion in promotions
-        if promotion[2].minute or promotion[2].second or (promotion[3] - promotion[2]) % timedelta(hours=1)
-    ]
-    print(f"\nhourly rows: {len(sales):,}; categories: {', '.join(all_categories)}")
-    print(f"promotions not on whole hours: {len(off_hour)} {off_hour}")
-
+def promotion_hours(promotions: list) -> set:
     promo_hours = set()
     for _, _, start, end in promotions:
         hour = start
         while hour < end:
             promo_hours.add(hour)
             hour += timedelta(hours=1)
+    return promo_hours
 
-    def window_hours(start, hours):
-        return [start + timedelta(hours=offset) for offset in range(hours)]
+
+def lift_measures(sales: dict, all_categories: list, promo_hours: set) -> tuple[Callable, Callable]:
+    """The window check and the lift calculation, bound to the hourly sales and the promotion hours."""
 
     def usable(start, hours):
         window = window_hours(start, hours)
@@ -175,6 +173,10 @@ def main() -> None:
             }
         return result
 
+    return usable, lifts
+
+
+def placebo_windows(promotions: list, usable: Callable, lifts: Callable) -> list:
     placebos = []
     for code, category, start, end in promotions:
         hours = int((end - start) / timedelta(hours=1))
@@ -196,21 +198,10 @@ def main() -> None:
         f"placebo windows: {len(placebos)} from {len(promotions)} promotions "
         f"(moved by 5 to 10 weeks either way, all methods with at least {MIN_DAYS} comparison days)"
     )
+    return placebos
 
-    def summary(rows, method, measure):
-        values = sorted(
-            row["lifts"][method][measure] for row in rows if row["lifts"][method][measure] is not None
-        )
-        absolute = sorted(abs(lift) for lift in values)
-        return (
-            len(values),
-            statistics.mean(values) * 100,
-            statistics.median(values) * 100,
-            statistics.mean(absolute) * 100,
-            absolute[int(0.9 * (len(absolute) - 1))] * 100,
-            sum(absolute_lift <= 0.10 for absolute_lift in absolute) / len(absolute) * 100,
-        )
 
+def print_placebo_lifts(placebos: list) -> None:
     header = (
         f"{'measure':<20} {'method':<9} {'n':>5} {'mean %':>8} {'median %':>9} "
         f"{'mean |x| %':>11} {'p90 |x| %':>10} {'within 10%':>11}"
@@ -225,6 +216,8 @@ def main() -> None:
                 f"{p90:>10.2f} {within:>10.1f}%"
             )
 
+
+def print_late_month_bias(placebos: list) -> None:
     print("\n=== 2. placebo bias in the last 5 days of a month against the rest (F-04)")
     print(
         f"{'measure':<20} {'method':<9} {'late n':>7} {'late mean %':>12} {'other n':>8} {'other mean %':>13}"
@@ -235,6 +228,8 @@ def main() -> None:
             other = summary([placebo for placebo in placebos if not placebo["late_month"]], method, measure)
             print(f"{measure:<20} {method:<9} {late[0]:>7} {late[1]:>12.2f} {other[0]:>8} {other[1]:>13.2f}")
 
+
+def print_real_promotions(promotions: list, lifts: Callable) -> None:
     print("\n=== 3. real promotions: lift in revenue_all_retail under each definition")
     print(
         f"{'promotion':<11} {'start':<17} "
@@ -261,6 +256,39 @@ def main() -> None:
     print(
         f"\npromotions where the definitions disagree on the sign of the lift: {signs} of {len(by_promotion)}"
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_baseline_placebo")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    sales = hourly_sales(spark, dataset)
+    all_categories = sorted({category for category, _ in sales})
+    promotions = [
+        (row["promo_code"], row["category"], row["starts_at_local"], row["ends_at_local"])
+        for row in raw_sources.promotions(spark, dataset).collect()
+    ]
+    spark.stop()
+
+    off_hour = [
+        promotion[0]
+        for promotion in promotions
+        if promotion[2].minute or promotion[2].second or (promotion[3] - promotion[2]) % timedelta(hours=1)
+    ]
+    print(f"\nhourly rows: {len(sales):,}; categories: {', '.join(all_categories)}")
+    print(f"promotions not on whole hours: {len(off_hour)} {off_hour}")
+
+    promo_hours = promotion_hours(promotions)
+    usable, lifts = lift_measures(sales, all_categories, promo_hours)
+    placebos = placebo_windows(promotions, usable, lifts)
+    print_placebo_lifts(placebos)
+    print_late_month_bias(placebos)
+    print_real_promotions(promotions, lifts)
 
 
 if __name__ == "__main__":

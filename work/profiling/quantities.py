@@ -24,7 +24,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -45,15 +45,8 @@ def customer_numbers(spark: SparkSession, dataset: str):
     return v1.unionByName(v2).dropDuplicates(["order_id"])
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_quantities")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
+def read_lines(spark: SparkSession, dataset: str) -> tuple[DataFrame, DataFrame]:
+    """Order lines with true time, customer, product and revenue; and the products."""
     purchases = (
         raw_sources.clickstream_legacy(spark, dataset)
         .select("event_type", "order_id", "event_ts")
@@ -75,9 +68,10 @@ def main() -> None:
         .withColumn("revenue", cleaning.line_revenue_ghs())
         .cache()
     )
-    sold = lines.filter("status != 'cancelled'")
-    total_revenue = sold.agg(F.sum("revenue")).first()[0]
+    return lines, products
 
+
+def print_quantity_bands(sold: DataFrame, total_revenue: float) -> None:
     print("\n=== 1. order lines by quantity (cancelled lines left out)")
     quantity = F.col("quantity")
     band = (
@@ -102,7 +96,10 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_customers_by_units(sold: DataFrame) -> None:
     print("=== 2. customers by units bought (cancelled lines left out)")
+    quantity = F.col("quantity")
     per_customer = sold.groupBy("customer").agg(
         F.sum("quantity").alias("units"),
         F.countDistinct("order_id").alias("orders"),
@@ -116,6 +113,8 @@ def main() -> None:
     )
     per_customer.orderBy(F.desc("units"), "customer").show(15, truncate=False)
 
+
+def print_largest_lines(sold: DataFrame) -> None:
     print("=== 3. the 15 largest lines by revenue (cancelled lines left out)")
     (
         sold.orderBy(F.desc("revenue"), "order_id", "line_no")
@@ -136,9 +135,15 @@ def main() -> None:
         .show(15, truncate=False)
     )
 
+
+def print_promotion_concentration(
+    spark: SparkSession, dataset: str, sold: DataFrame, products: DataFrame
+) -> tuple[DataFrame, DataFrame]:
+    """Section 4; returns the promotions and the lines in their windows for section 7."""
     print(
         f"=== 4. promotions: revenue from the largest line and from lines of more than {BULK_QUANTITY} units"
     )
+    quantity = F.col("quantity")
     promotions = raw_sources.promotions(spark, dataset)
     in_window = lines_in_promotion_windows(
         sold.drop("category").withColumn("order_ts", F.col("true_ts")), products, promotions
@@ -159,7 +164,10 @@ def main() -> None:
         .orderBy(F.desc("largest_line_pct"), "promotion_code")
         .show(80, truncate=False)
     )
+    return promotions, in_window
 
+
+def print_free_lines(lines: DataFrame) -> None:
     print("=== 5. free lines (unit price 0), all statuses")
     free = lines.filter("unit_price_ghs = 0")
     paid_in_order = (
@@ -194,6 +202,8 @@ def main() -> None:
         .show(15, truncate=False)
     )
 
+
+def print_negative_revenue_lines(lines: DataFrame) -> None:
     print("=== 6. lines whose discount is larger than their list amount (all statuses)")
     (
         lines.filter(F.col("discount_ghs") > F.col("quantity") * F.col("unit_price_ghs"))
@@ -202,10 +212,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
-    account = F.when(F.col("customer") == LARGEST_BUYER, f"customer {LARGEST_BUYER}").otherwise(
-        "everyone else"
-    )
 
+def print_largest_buyer_share(sold: DataFrame, in_window: DataFrame, account: Column) -> None:
     print(f"=== 7a. customer {LARGEST_BUYER}: share of revenue (cancelled lines left out)")
     lines_in_any = in_window.select("order_id", "line_no").distinct().withColumn("in_promotion", F.lit(True))
     shares = (
@@ -229,6 +237,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_orders_per_hour(promotions: DataFrame, lines: DataFrame, sold: DataFrame, account: Column) -> None:
     print("=== 7b. orders per hour inside and outside promotion windows (any category)")
     window_minutes = (
         promotions.select(
@@ -267,6 +277,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_largest_buyer_months(sold: DataFrame) -> None:
     print(f"=== 7c. customer {LARGEST_BUYER}: orders and units per month (cancelled lines left out)")
     (
         sold.filter(F.col("customer") == LARGEST_BUYER)
@@ -280,8 +292,10 @@ def main() -> None:
         .show(30, truncate=False)
     )
 
-    print(f"=== 7d. shopper behaviour: events per purchase, customer {LARGEST_BUYER} against everyone else")
-    behaviour = (
+
+def shopper_events(spark: SparkSession, dataset: str) -> DataFrame:
+    """Events of logged-in customers from both platforms, one row per event."""
+    return (
         raw_sources.clickstream_legacy(spark, dataset)
         .select(
             "event_id",
@@ -301,6 +315,11 @@ def main() -> None:
         .dropDuplicates(["event_id"])
         .withColumn("customer", F.col("customer_id"))
     )
+
+
+def print_events_per_purchase(spark: SparkSession, dataset: str, account: Column) -> None:
+    print(f"=== 7d. shopper behaviour: events per purchase, customer {LARGEST_BUYER} against everyone else")
+    behaviour = shopper_events(spark, dataset)
     (
         behaviour.groupBy(account.alias("account"))
         .agg(
@@ -330,6 +349,36 @@ def main() -> None:
         .orderBy("account")
         .show(truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_quantities")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    lines, products = read_lines(spark, dataset)
+    sold = lines.filter("status != 'cancelled'")
+    total_revenue = sold.agg(F.sum("revenue")).first()[0]
+
+    print_quantity_bands(sold, total_revenue)
+    print_customers_by_units(sold)
+    print_largest_lines(sold)
+    promotions, in_window = print_promotion_concentration(spark, dataset, sold, products)
+    print_free_lines(lines)
+    print_negative_revenue_lines(lines)
+
+    account = F.when(F.col("customer") == LARGEST_BUYER, f"customer {LARGEST_BUYER}").otherwise(
+        "everyone else"
+    )
+
+    print_largest_buyer_share(sold, in_window, account)
+    print_orders_per_hour(promotions, lines, sold, account)
+    print_largest_buyer_months(sold)
+    print_events_per_purchase(spark, dataset, account)
     spark.stop()
 
 

@@ -18,7 +18,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -31,23 +31,7 @@ def share(part: str, whole: str):
     return F.round(F.col(part) / F.col(whole) * 100, 1)
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_pending_status")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
-    lines = (
-        cleaning.latest_order_lines(cleaning.combined_order_lines(spark, dataset))
-        .withColumn("revenue_ghs", cleaning.line_revenue_ghs())
-        .withColumn("is_pending", (F.col("status") == "pending").cast("int"))
-        .withColumn("days_before_export", F.datediff("export_date", F.to_date("order_ts")))
-        .cache()
-    )
-
+def print_status_mix(lines: DataFrame) -> None:
     print("\n=== 1. status of every order line (latest export kept)")
     (
         lines.groupBy("status")
@@ -56,6 +40,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_pending_by_export_lag(lines: DataFrame) -> None:
     print("=== 2. lines by days between order date and export date")
     (
         lines.groupBy("days_before_export")
@@ -66,6 +52,8 @@ def main() -> None:
         .show(40, truncate=False)
     )
 
+
+def print_pending_by_month(lines: DataFrame) -> None:
     print("=== 3. pending lines and revenue by order month")
     (
         lines.groupBy(F.date_format("order_ts", "yyyy-MM").alias("order_month"), "export_date")
@@ -82,6 +70,8 @@ def main() -> None:
         .show(40, truncate=False)
     )
 
+
+def print_pending_promotions(spark: SparkSession, dataset: str, lines: DataFrame) -> None:
     print("=== 4. promotions with pending lines in their window (cancelled lines excluded)")
     in_window = lines_in_promotion_windows(
         lines, raw_sources.products(spark, dataset), raw_sources.promotions(spark, dataset)
@@ -102,6 +92,29 @@ def main() -> None:
         .orderBy("starts_at_local")
         .show(80, truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_pending_status")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    lines = (
+        cleaning.latest_order_lines(cleaning.combined_order_lines(spark, dataset))
+        .withColumn("revenue_ghs", cleaning.line_revenue_ghs())
+        .withColumn("is_pending", (F.col("status") == "pending").cast("int"))
+        .withColumn("days_before_export", F.datediff("export_date", F.to_date("order_ts")))
+        .cache()
+    )
+
+    print_status_mix(lines)
+    print_pending_by_export_lag(lines)
+    print_pending_by_month(lines)
+    print_pending_promotions(spark, dataset, lines)
     spark.stop()
 
 

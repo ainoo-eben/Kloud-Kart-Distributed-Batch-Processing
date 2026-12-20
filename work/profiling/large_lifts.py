@@ -28,7 +28,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, Row, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -38,26 +38,7 @@ import promotion_performance as pp  # noqa: E402
 DETAIL = 6  # promotions shown in full, by largest ratio of revenue lift to order lift
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName(f"profile_large_lifts {dataset}")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-    tables = lake_tables.for_dataset(dataset)
-
-    promotions = spark.table(tables.promotions)
-    products = spark.table(tables.products).select("product_id", "list_price_ghs")
-    inputs = pp.prepare(
-        spark,
-        spark.table(tables.events),
-        spark.table(tables.hourly_shopper_counts),
-        spark.table(tables.order_lines),
-    )
-    per_day = pp.daily_values(pp.promotion_windows(promotions), inputs, pp.promotion_hours(promotions))
-
+def window_and_comparison_hours(promotions: DataFrame, per_day: DataFrame) -> tuple[DataFrame, DataFrame]:
     # The hours of each promotion's window (offset 0) and of its usable comparison days.
     days = per_day.filter((F.col("offset_days") == 0) | ~F.col("blocked")).select(
         F.col("window_id").alias("promo_code"), "offset_days"
@@ -81,7 +62,12 @@ def main() -> None:
         )
     )
     comparison_days = days.groupBy("promo_code").agg((F.count(F.lit(1)) - 1).alias("comparison_days"))
+    return hours, comparison_days
 
+
+def summarise_lines(
+    inputs: pp.Inputs, hours: DataFrame, comparison_days: DataFrame, products: DataFrame
+) -> list[Row]:
     # An order line's own promo_code (the code the shopper entered) is not the promotion's.
     lines = (
         inputs.lines.filter(~F.col("large_buyer"))
@@ -92,7 +78,7 @@ def main() -> None:
         .join(F.broadcast(products), "product_id")
     )
     hero = F.col("product_id") == F.col("hero_product_id")
-    summary = (
+    return (
         lines.groupBy("promo_code", "in_window")
         .agg(
             F.countDistinct("order_id").alias("orders"),
@@ -112,21 +98,9 @@ def main() -> None:
         .join(comparison_days, "promo_code")
         .collect()
     )
-    table = {
-        promotion.promo_code: promotion for promotion in spark.table(tables.promotion_performance).collect()
-    }
-    hero_price = {
-        promotion.promo_code: (promotion.hero_product_id, promotion.list_price_ghs)
-        for promotion in promotions.join(
-            products.withColumnRenamed("product_id", "hero_product_id"), "hero_product_id", "left"
-        ).collect()
-    }
-    spark.stop()
 
-    sides = {}
-    for summary_row in summary:
-        sides.setdefault(summary_row.promo_code, {})[summary_row.in_window] = summary_row
 
+def decompose(sides: dict, table: dict, hero_price: dict) -> list[dict]:
     def per_day_value(row, field: str, days_count: int) -> float:
         return float(row[field] or 0) / days_count if days_count else 0.0
 
@@ -154,7 +128,10 @@ def main() -> None:
                 "table_revenue_lift": table[code].retail_revenue_lift,
             }
         )
+    return results
 
+
+def print_agreement(dataset: str, results: list[dict]) -> None:
     print(f"dataset {dataset}: {len(results)} promotions decomposed (retail lines)")
     agree = sum(
         abs(result["orders_lift"] - result["table_orders_lift"]) < 1e-9
@@ -163,6 +140,8 @@ def main() -> None:
     )
     print(f"lifts recomputed here equal the table's for {agree} of {len(results)} promotions")
 
+
+def print_ratio_by_hero_price(results: list[dict]) -> None:
     print("\n=== 1. revenue lift against order lift, by the hero product's list price")
     print(f"{'hero list price (GHS)':<24} {'promotions':>10} {'median (1+revenue lift)/(1+order lift)':>40}")
     for low, high in ((0, 500), (500, 2000), (2000, 5000), (5000, 10_000)):
@@ -177,6 +156,8 @@ def main() -> None:
     if no_hero:
         print(f"{'no hero product':<24} {len(no_hero):>10} {statistics.median(no_hero):>40.2f}")
 
+
+def print_largest_ratios(results: list[dict]) -> None:
     print(f"\n=== 2. the {DETAIL} largest ratios, window against the mean comparison day")
     print(
         f"{'promotion':<10} {'side':<8} {'orders':>9} {'lines/order':>12} {'units/line':>11} "
@@ -202,6 +183,8 @@ def main() -> None:
             f"purchase events {result['purchases_lift']:+.0%}; hero list price {result['hero_price']} GHS"
         )
 
+
+def print_off_list_price(sides: dict) -> None:
     print("\n=== 3. lines priced off the catalogue's list price, all promotions")
     every = [side_row for by_side in sides.values() for side_row in by_side.values()]
     total = sum(side_row.lines for side_row in every)
@@ -211,6 +194,8 @@ def main() -> None:
         f"{sum(side_row.off_list_price for side_row in every):,} at any other price than the list price"
     )
 
+
+def print_order_against_purchase_lift(results: list[dict]) -> None:
     print("\n=== 4. order lift against purchase-event lift (separate sources)")
     gaps = [
         (result["code"], (1 + result["orders_lift"]) / (1 + result["purchases_lift"]))
@@ -235,6 +220,50 @@ def main() -> None:
         f"the same, times the change in lines per order: median {statistics.median(adjusted):.3f}, "
         f"range {min(adjusted):.3f} to {max(adjusted):.3f}"
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName(f"profile_large_lifts {dataset}")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+    tables = lake_tables.for_dataset(dataset)
+
+    promotions = spark.table(tables.promotions)
+    products = spark.table(tables.products).select("product_id", "list_price_ghs")
+    inputs = pp.prepare(
+        spark,
+        spark.table(tables.events),
+        spark.table(tables.hourly_shopper_counts),
+        spark.table(tables.order_lines),
+    )
+    per_day = pp.daily_values(pp.promotion_windows(promotions), inputs, pp.promotion_hours(promotions))
+    hours, comparison_days = window_and_comparison_hours(promotions, per_day)
+    summary = summarise_lines(inputs, hours, comparison_days, products)
+    table = {
+        promotion.promo_code: promotion for promotion in spark.table(tables.promotion_performance).collect()
+    }
+    hero_price = {
+        promotion.promo_code: (promotion.hero_product_id, promotion.list_price_ghs)
+        for promotion in promotions.join(
+            products.withColumnRenamed("product_id", "hero_product_id"), "hero_product_id", "left"
+        ).collect()
+    }
+    spark.stop()
+
+    sides = {}
+    for summary_row in summary:
+        sides.setdefault(summary_row.promo_code, {})[summary_row.in_window] = summary_row
+    results = decompose(sides, table, hero_price)
+
+    print_agreement(dataset, results)
+    print_ratio_by_hero_price(results)
+    print_largest_ratios(results)
+    print_off_list_price(sides)
+    print_order_against_purchase_lift(results)
 
 
 if __name__ == "__main__":

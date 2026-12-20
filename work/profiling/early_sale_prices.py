@@ -23,7 +23,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -47,16 +47,7 @@ MINUTE_BUCKETS = [
 ]
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName(f"profile_early_sale_prices {dataset}")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-    tables = lake_tables.for_dataset(dataset)
-
+def read_promotions(spark: SparkSession, tables: lake_tables.Tables) -> DataFrame:
     promotions = spark.table(tables.promotions).select(
         "promo_code", F.col("category").alias("promo_category"), "discount_pct", "starts_at", "ends_at"
     )
@@ -66,7 +57,11 @@ def main() -> None:
         "match_date",
         F.explode(F.sequence(F.to_date(F.col("starts_at") - margin), F.to_date(F.col("ends_at") + margin))),
     )
-    products = spark.table(tables.products).select("product_id", "list_price_ghs")
+    return promotions
+
+
+def window_columns() -> tuple[Column, Column, Column, Column]:
+    """The near-the-window filter, minutes from the window, side of the window and promotion price."""
     near = (
         (F.col("ts") >= F.col("starts_at") - F.expr(f"INTERVAL {MARGIN_MINUTES} MINUTES"))
         & (F.col("ts") < F.col("ends_at") + F.expr(f"INTERVAL {MARGIN_MINUTES} MINUTES"))
@@ -86,7 +81,17 @@ def main() -> None:
         .otherwise("inside")
     )
     promo_price = F.col("list_price_ghs") * (1 - F.col("discount_pct") / 100)
+    return near, minutes, side, promo_price
 
+
+def read_events_near_windows(
+    spark: SparkSession,
+    tables: lake_tables.Tables,
+    promotions: DataFrame,
+    products: DataFrame,
+    columns: tuple[Column, Column, Column, Column],
+) -> DataFrame:
+    near, minutes, side, promo_price = columns
     events = (
         spark.table(tables.events)
         .filter(F.col("event_type").isin("view", "add_to_cart", "purchase"))
@@ -108,7 +113,10 @@ def main() -> None:
         .withColumn("minutes", minutes)
         .cache()
     )
+    return events
 
+
+def print_share_by_side(dataset: str, events: DataFrame) -> None:
     print(
         f"dataset {dataset}: shopper events in each promotion's category, from "
         f"{MARGIN_MINUTES} minutes before its start to {MARGIN_MINUTES} after its end"
@@ -125,6 +133,9 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_by_minutes_from_window(events: DataFrame) -> DataFrame:
+    """Prints section 1b and returns the events outside the window."""
     print("=== 1b. events at the promotion price outside the window, by minutes from it")
     bucket = F.coalesce(
         *[
@@ -147,7 +158,10 @@ def main() -> None:
         .drop("bucket_start")
         .show(truncate=False)
     )
+    return outside
 
+
+def print_reach_per_promotion(outside: DataFrame) -> None:
     print(
         "=== 1c. per promotion: the earliest event at its price before the start, "
         "and the latest after the end"
@@ -179,6 +193,8 @@ def main() -> None:
         .show(200, truncate=False)
     )
 
+
+def print_by_platform_and_device(outside: DataFrame) -> None:
     print("=== 2. events at the promotion price outside the window, by platform and device")
     (
         outside.filter("at_promo_price")
@@ -195,7 +211,15 @@ def main() -> None:
         .show(truncate=False)
     )
 
-    print("=== 3. retail lines bought at the promotion price outside the window")
+
+def read_retail_lines_near_windows(
+    spark: SparkSession,
+    tables: lake_tables.Tables,
+    promotions: DataFrame,
+    products: DataFrame,
+    columns: tuple[Column, Column, Column, Column],
+) -> DataFrame:
+    near, minutes, side, promo_price = columns
     inputs = pp.prepare(
         spark,
         spark.table(tables.events),
@@ -221,6 +245,11 @@ def main() -> None:
         .withColumn("minutes", minutes)
         .withColumn("at_promo_price", F.abs(F.col("seen_price_ghs") - promo_price) < 0.005)
     )
+    return lines
+
+
+def per_promotion_side(lines: DataFrame) -> tuple[DataFrame, DataFrame]:
+    """Orders, revenue and promotion-price lines per promotion and side, and the window's own."""
     per_side = lines.groupBy("promo_code", "side").agg(
         F.countDistinct(
             F.when(F.col("at_promo_price") | (F.col("side") == "inside"), F.col("order_id"))
@@ -236,6 +265,10 @@ def main() -> None:
     inside = per_side.filter("side = 'inside'").select(
         "promo_code", F.col("orders").alias("window_orders"), F.col("revenue").alias("window_revenue")
     )
+    return per_side, inside
+
+
+def print_outside_window_totals(per_side: DataFrame, inside: DataFrame) -> None:
     out = (
         per_side.filter("side != 'inside'")
         .join(inside, "promo_code")
@@ -253,6 +286,9 @@ def main() -> None:
     out.withColumn("orders_share_pct", F.round(F.col("orders") / F.col("window_orders") * 100, 3)).withColumn(
         "revenue_share_pct", F.round(F.col("revenue") / F.col("window_revenue") * 100, 3)
     ).show(truncate=False)
+
+
+def print_largest_outside_shares(per_side: DataFrame, inside: DataFrame) -> None:
     print("largest share of a promotion's window revenue bought at its price outside the window:")
     (
         per_side.filter("side != 'inside'")
@@ -270,6 +306,33 @@ def main() -> None:
         )
         .show(10, truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName(f"profile_early_sale_prices {dataset}")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+    tables = lake_tables.for_dataset(dataset)
+
+    promotions = read_promotions(spark, tables)
+    products = spark.table(tables.products).select("product_id", "list_price_ghs")
+    columns = window_columns()
+    events = read_events_near_windows(spark, tables, promotions, products, columns)
+
+    print_share_by_side(dataset, events)
+    outside = print_by_minutes_from_window(events)
+    print_reach_per_promotion(outside)
+    print_by_platform_and_device(outside)
+
+    print("=== 3. retail lines bought at the promotion price outside the window")
+    lines = read_retail_lines_near_windows(spark, tables, promotions, products, columns)
+    per_side, inside = per_promotion_side(lines)
+    print_outside_window_totals(per_side, inside)
+    print_largest_outside_shares(per_side, inside)
     spark.stop()
 
 

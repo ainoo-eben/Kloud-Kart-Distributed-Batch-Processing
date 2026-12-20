@@ -21,7 +21,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -32,17 +32,10 @@ OFFSETS_HOURS = [-2, -1, 0, 1, 2]
 SURGE_MINUTES = 15
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_time_zones")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
+def read_events(spark: SparkSession, dataset: str) -> DataFrame:
+    """Events of both platforms, one row per event (cached)."""
     columns = ["event_id", "event_type", "product_id", "order_id"]
-    events = (
+    return (
         raw_sources.clickstream_legacy(spark, dataset)
         .select(*columns, F.col("event_ts").alias("ts"), F.lit("old").alias("platform"))
         .unionByName(
@@ -54,6 +47,8 @@ def main() -> None:
         .cache()
     )
 
+
+def print_purchase_gaps(spark: SparkSession, dataset: str, events: DataFrame) -> None:
     print("\n=== 1. purchase event time against order_ts, by platform and channel")
     lines = cleaning.latest_order_lines(cleaning.combined_order_lines(spark, dataset))
     orders = lines.groupBy("order_id").agg(
@@ -79,7 +74,9 @@ def main() -> None:
         .show(truncate=False)
     )
 
-    print("=== 2. surge at promotion starts: events in the 15 minutes after / 15 minutes before")
+
+def surge_by_offset(spark: SparkSession, dataset: str, events: DataFrame) -> DataFrame:
+    """Events after / before each promotion start moved by each offset, per platform."""
     categories = raw_sources.products(spark, dataset).select("product_id", "category")
     per_minute = (
         events.filter("product_id IS NOT NULL")
@@ -95,7 +92,7 @@ def main() -> None:
         .withColumn("moment", F.col("starts_at_local") + F.make_interval(hours=F.col("offset_h")))
     )
     window = F.expr(f"INTERVAL {SURGE_MINUTES} MINUTES")
-    near = (
+    return (
         per_minute.join(
             F.broadcast(moments),
             ((F.col("category") == F.col("promo_category")) | (F.col("promo_category") == "ALL"))
@@ -109,6 +106,11 @@ def main() -> None:
         )
         .withColumn("surge", F.col("after") / F.col("before"))
     )
+
+
+def print_promotion_start_surge(spark: SparkSession, dataset: str, events: DataFrame) -> None:
+    print("=== 2. surge at promotion starts: events in the 15 minutes after / 15 minutes before")
+    near = surge_by_offset(spark, dataset, events)
     best = near.groupBy("platform", "promo_code").agg(
         F.max_by("offset_h", "surge").alias("offset_with_biggest_surge")
     )
@@ -131,6 +133,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_events_around_move(events: DataFrame) -> None:
     print("=== 3. events per hour around the platform move, by platform")
     (
         events.filter("ts >= '2025-07-13 12:00:00' AND ts < '2025-07-14 12:00:00'")
@@ -147,6 +151,21 @@ def main() -> None:
         .orderBy(F.desc("platform"))
         .show(truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_time_zones")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    events = read_events(spark, dataset)
+    print_purchase_gaps(spark, dataset, events)
+    print_promotion_start_surge(spark, dataset, events)
+    print_events_around_move(events)
     spark.stop()
 
 

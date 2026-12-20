@@ -16,7 +16,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -25,17 +25,9 @@ import raw_sources  # noqa: E402
 from promotion_windows import lines_in_promotion_windows  # noqa: E402
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_duplicate_effects")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
-    lines = cleaning.combined_order_lines(spark, dataset)
-    deduplicated = cleaning.latest_order_lines(lines)
+def print_promotion_revenue_effect(
+    spark: SparkSession, dataset: str, lines: DataFrame, deduplicated: DataFrame
+) -> None:
     products = raw_sources.products(spark, dataset)
     promos = raw_sources.promotions(spark, dataset).filter(
         F.date_format("starts_at_local", "yyyy-MM") == "2025-11"
@@ -59,6 +51,8 @@ def main() -> None:
     )
     effect.show(truncate=False)
 
+
+def print_lines_by_export(lines: DataFrame) -> None:
     print("=== November 2025 order lines by export (all rows)")
     (
         lines.filter(F.date_format("order_ts", "yyyy-MM") == "2025-11")
@@ -68,6 +62,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_event_inflation(spark: SparkSession, dataset: str) -> None:
     print("=== 9 to 13 February 2026: events per day, all rows vs distinct event_id")
     events = raw_sources.clickstream_platform(spark, dataset).filter(
         F.col("ingest_date").between("2026-02-09", "2026-02-17")
@@ -84,6 +80,23 @@ def main() -> None:
         .orderBy("event_day")
         .show(truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_duplicate_effects")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    lines = cleaning.combined_order_lines(spark, dataset)
+    deduplicated = cleaning.latest_order_lines(lines)
+
+    print_promotion_revenue_effect(spark, dataset, lines, deduplicated)
+    print_lines_by_export(lines)
+    print_event_inflation(spark, dataset)
     spark.stop()
 
 

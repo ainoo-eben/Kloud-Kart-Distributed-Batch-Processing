@@ -30,7 +30,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -73,16 +73,7 @@ def purchases_per_product(spark: SparkSession, dataset: str):
     )
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_corrections")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
-    corrections = raw_sources.corrections(spark, dataset).cache()
+def print_correction_list(corrections: DataFrame) -> None:
     print("\n=== 1. the correction list")
     (
         corrections.agg(
@@ -111,12 +102,19 @@ def main() -> None:
     )
     corrections.groupBy("reason").count().orderBy("reason").show(truncate=False)
 
+
+def order_lines_with_purchases(spark: SparkSession, dataset: str) -> DataFrame:
+    """Order lines with how many lines carry their product, and the purchase event's time and price."""
     lines = cleaning.latest_order_lines(cleaning.combined_order_lines(spark, dataset))
     lines_per_product = lines.groupBy("order_id", "product_id").agg(F.count(F.lit(1)).alias("product_lines"))
     lines = lines.join(lines_per_product, ["order_id", "product_id"]).join(
         purchases_per_product(spark, dataset), ["order_id", "product_id"], "left"
     )
+    return lines
 
+
+def promotion_per_line(spark: SparkSession, dataset: str, lines: DataFrame) -> DataFrame:
+    """Per line inside a promotion window: the largest discount and its promotion."""
     promotions = raw_sources.promotions(spark, dataset)
     windows = (
         lines_in_promotion_windows(
@@ -133,7 +131,10 @@ def main() -> None:
             F.max_by("promotion_code", "discount_pct").alias("promotion_code"),
         )
     )
+    return windows
 
+
+def classify_lines(lines: DataFrame, windows: DataFrame, corrections: DataFrame) -> DataFrame:
     list_amount = F.col("quantity") * F.col("unit_price_ghs")
     promo_price = F.col("unit_price_ghs") * (1 - F.col("discount_pct") / 100)
     # Section 1 shows the repeated rows are identical, so one copy per line is kept.
@@ -159,7 +160,10 @@ def main() -> None:
         .withColumn("finance_corrected", F.col("correct_discount_ghs").isNotNull())
         .cache()
     )
+    return lines
 
+
+def print_corrections_against_lines(corrections: DataFrame, lines: DataFrame) -> None:
     print("=== 2. corrections against the order lines")
     orders_present = lines.select("order_id").distinct().withColumn("order_found", F.lit(True))
     (
@@ -188,6 +192,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_corrected_lines(lines: DataFrame) -> None:
     print("=== 2b. corrected lines found in the exports (one per line), by status")
     found = lines.filter("finance_corrected")
     (
@@ -205,6 +211,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_lines_by_class(lines: DataFrame) -> None:
     print("=== 3. lines by class, channel and Finance correction")
     (
         lines.groupBy("line_class", "channel", "finance_corrected")
@@ -213,8 +221,9 @@ def main() -> None:
         .show(40, truncate=False)
     )
 
+
+def print_missing_by_month(lines: DataFrame, missing: Column) -> None:
     print("=== 4. lines with a missing discount, by order month and channel")
-    missing = F.col("line_class").startswith("3")
     (
         lines.filter(missing)
         .groupBy(F.date_format("purchase_ts", "yyyy-MM").alias("month"))
@@ -231,6 +240,8 @@ def main() -> None:
         .show(40, truncate=False)
     )
 
+
+def print_promo_code_presence(lines: DataFrame) -> None:
     print("=== 5. promo_code present, by line class")
     (
         lines.filter(F.col("line_class") != "0 outside promotion windows")
@@ -244,6 +255,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_promotion_revenue(lines: DataFrame, missing: Column) -> None:
     print("=== 6. promotions: revenue as recorded, Finance's corrections, and every missing discount")
     sold = lines.filter("status != 'cancelled' AND promotion_code IS NOT NULL")
     missing_discount = F.when(missing, F.col("implied_discount_ghs")).otherwise(0)
@@ -264,6 +277,31 @@ def main() -> None:
         .orderBy("first_purchase")
         .show(80, truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_corrections")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    corrections = raw_sources.corrections(spark, dataset).cache()
+    print_correction_list(corrections)
+
+    lines = order_lines_with_purchases(spark, dataset)
+    windows = promotion_per_line(spark, dataset, lines)
+    lines = classify_lines(lines, windows, corrections)
+
+    print_corrections_against_lines(corrections, lines)
+    print_corrected_lines(lines)
+    print_lines_by_class(lines)
+    missing = F.col("line_class").startswith("3")
+    print_missing_by_month(lines, missing)
+    print_promo_code_presence(lines)
+    print_promotion_revenue(lines, missing)
     spark.stop()
 
 

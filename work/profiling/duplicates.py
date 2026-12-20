@@ -87,6 +87,11 @@ def profile_order_lines(lines: DataFrame) -> None:
         .count()
         .orderBy("export_date", "order_month")
     )
+    print_differing_columns(copies, key, compared)
+    print_status_transitions(copies, key)
+
+
+def print_differing_columns(copies: DataFrame, key: list[str], compared: list[str]) -> None:
     print("order lines: columns whose value differs between copies of the same line")
     differing = copies.groupBy(*key).agg(
         *[
@@ -99,6 +104,9 @@ def profile_order_lines(lines: DataFrame) -> None:
             *[F.sum(F.when(F.col(column) > 1, 1).otherwise(0)).alias(column) for column in compared]
         )
     )
+
+
+def print_status_transitions(copies: DataFrame, key: list[str]) -> None:
     print("order lines: status in the earlier export -> status in the later export, per repeated line")
     ranked = copies.select(*key, "export_date", "status")
     earlier = ranked.groupBy(*key).agg(F.min("export_date").alias("export_date"))

@@ -22,7 +22,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -42,15 +42,7 @@ def id_state(column: str):
     )
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_customer_ids")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
+def events_with_id_state(spark: SparkSession, dataset: str) -> DataFrame:
     columns = ["event_id", "session_id", "customer_id", "event_type", "order_id"]
     events = (
         raw_sources.clickstream_legacy(spark, dataset)
@@ -65,7 +57,10 @@ def main() -> None:
         .withColumn("id_state", id_state("customer_id"))
         .cache()
     )
+    return events
 
+
+def print_event_ids(events: DataFrame) -> None:
     print("\n=== 1. events: customer_id by platform and event type")
     (
         events.groupBy("platform", "event_type")
@@ -76,6 +71,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_session_classes(events: DataFrame) -> None:
     print("=== 2. sessions by the customers they carry")
     anonymous = F.col("id_state").isin("empty", "zero")
     sessions = events.groupBy("platform", "session_id").agg(
@@ -96,7 +93,9 @@ def main() -> None:
         .show(truncate=False)
     )
 
-    print("=== 3. orders: form of customer_id per export variant (one row per order line)")
+
+def order_lines_by_variant(spark: SparkSession, dataset: str) -> DataFrame:
+    """Order lines of both export variants, with the customer_id as written and as a number."""
     v1 = cleaning.latest_order_lines(raw_sources.orders_v1(spark, dataset)).select(
         "order_id",
         "line_no",
@@ -119,6 +118,13 @@ def main() -> None:
         .drop("digits")
     )
     orders = v1.unionByName(v2).cache()
+    return orders
+
+
+def print_order_id_forms(spark: SparkSession, dataset: str) -> DataFrame:
+    """Prints section 3 and returns the order lines it built."""
+    print("=== 3. orders: form of customer_id per export variant (one row per order line)")
+    orders = order_lines_by_variant(spark, dataset)
     form = (
         F.when(F.col("raw_id").isNull(), "empty")
         .when((F.col("variant") == "v2") & F.col("customer_number").isNull(), "text not C + 7 digits")
@@ -143,7 +149,10 @@ def main() -> None:
         "orders with more than one customer_id across their lines: "
         f"{ids_per_order.filter('customer_ids > 1').count()}"
     )
+    return orders
 
+
+def print_purchase_matches(events: DataFrame, orders: DataFrame) -> None:
     print("\n=== 4. purchase events against their order's customer")
     order_customer = orders.groupBy("order_id", "variant").agg(
         F.first("customer_number").alias("order_customer")
@@ -164,6 +173,8 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_customers_in_both_variants(orders: DataFrame) -> None:
     print("=== 5. customers in both order variants")
     per_customer = (
         orders.filter("customer_number IS NOT NULL")
@@ -174,6 +185,23 @@ def main() -> None:
         )
     )
     (per_customer.groupBy("in_v1", "in_v2").count().orderBy("in_v1", "in_v2").show(truncate=False))
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_customer_ids")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    events = events_with_id_state(spark, dataset)
+    print_event_ids(events)
+    print_session_classes(events)
+    orders = print_order_id_forms(spark, dataset)
+    print_purchase_matches(events, orders)
+    print_customers_in_both_variants(orders)
     spark.stop()
 
 

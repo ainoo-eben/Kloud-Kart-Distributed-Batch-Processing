@@ -26,7 +26,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -57,17 +57,9 @@ def with_rates(frame):
     )
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_returns")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
+def purchase_times(spark: SparkSession, dataset: str) -> DataFrame:
     # F-07: the purchase event carries the same customer as the order, as a number.
-    purchases = (
+    return (
         raw_sources.clickstream_legacy(spark, dataset)
         .select("event_id", "event_type", "order_id", "customer_id", "event_ts")
         .unionByName(
@@ -84,6 +76,9 @@ def main() -> None:
         .groupBy("order_id")
         .agg(F.min("event_ts").alias("true_ts"), F.max("customer_id").alias("customer"))
     )
+
+
+def load_lines(spark: SparkSession, dataset: str, purchases: DataFrame) -> DataFrame:
     products = raw_sources.products(spark, dataset)
     promotions = raw_sources.promotions(spark, dataset)
     lines = (
@@ -105,13 +100,14 @@ def main() -> None:
         .groupBy("order_id", "line_no")
         .agg(F.min("promotion_code").alias("promotion_code"))
     )
-    lines = (
+    return (
         lines.join(in_window, ["order_id", "line_no"], "left")
         .withColumn("in_promotion", F.col("promotion_code").isNotNull())
         .cache()
     )
-    print(f"\nlines without a purchase event: {lines.filter('true_ts IS NULL').count()}")
 
+
+def print_lines_by_status(lines: DataFrame) -> None:
     print("\n=== 1. all lines by status")
     total = lines.agg(F.sum("revenue")).first()[0]
     (
@@ -122,11 +118,15 @@ def main() -> None:
         .show(truncate=False)
     )
 
+
+def print_status_by_buyer(lines: DataFrame) -> None:
     print("=== 2. revenue by status, inside and outside promotion windows, by buyer")
     with_rates(
         lines.groupBy("buyer", "in_promotion").agg(F.count(F.lit(1)).alias("lines"), *revenue_by_status())
     ).orderBy("buyer", "in_promotion").show(truncate=False)
 
+
+def print_rates_by_category(lines: DataFrame) -> DataFrame:
     print("=== 3. returned and cancelled rates by category, inside and outside promotion windows")
     by_category = with_rates(lines.groupBy("category", "in_promotion").agg(*revenue_by_status()))
     (
@@ -144,7 +144,10 @@ def main() -> None:
         .orderBy("category")
         .show(truncate=False)
     )
+    return by_category
 
+
+def print_promotion_rates(lines: DataFrame, by_category: DataFrame) -> None:
     print("=== 4. promotions: revenue by status, against the category's rates outside promotions")
     outside = by_category.filter("NOT in_promotion").select(
         F.col("category").alias("product_category"),
@@ -157,6 +160,10 @@ def main() -> None:
         .agg(*revenue_by_status())
         .na.fill(0, STATUSES)
     )
+    show_promotion_rates(per_promotion, outside)
+
+
+def show_promotion_rates(per_promotion: DataFrame, outside: DataFrame) -> None:
     (
         per_promotion.join(outside, per_promotion.category == outside.product_category, "left")
         .groupBy("promotion_code")
@@ -190,6 +197,24 @@ def main() -> None:
         .orderBy("promotion_code")
         .show(80, truncate=False)
     )
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_returns")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    lines = load_lines(spark, dataset, purchase_times(spark, dataset))
+    print(f"\nlines without a purchase event: {lines.filter('true_ts IS NULL').count()}")
+
+    print_lines_by_status(lines)
+    print_status_by_buyer(lines)
+    by_category = print_rates_by_category(lines)
+    print_promotion_rates(lines, by_category)
     spark.stop()
 
 

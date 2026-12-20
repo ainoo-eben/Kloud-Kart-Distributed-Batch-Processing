@@ -18,7 +18,7 @@ Run inside the spark container:
 import sys
 from pathlib import Path
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
@@ -52,13 +52,8 @@ def key_skew(frame, key, source: str, label: str):
     )
 
 
-def main() -> None:
-    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
-    spark = (
-        SparkSession.builder.appName("profile_skew").config("spark.sql.session.timeZone", "UTC").getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-
+def read_events_and_lines(spark: SparkSession, dataset: str) -> tuple[DataFrame, DataFrame]:
+    """Events and order lines with their customer, one row each (both cached)."""
     columns = ["event_id", "session_id", "customer_id", "product_id", "event_type"]
     events = (
         raw_sources.clickstream_legacy(spark, dataset)
@@ -80,7 +75,10 @@ def main() -> None:
         .join(v1.unionByName(v2).dropDuplicates(["order_id"]), "order_id", "left")
         .cache()
     )
+    return events, lines
 
+
+def print_key_skew(events: DataFrame, lines: DataFrame) -> None:
     print("\n=== 1. rows per key value")
     summaries = [
         key_skew(events, F.col("product_id"), "events", "product_id"),
@@ -97,6 +95,8 @@ def main() -> None:
         result = result.unionByName(summary)
     result.show(truncate=False)
 
+
+def print_top_products(spark: SparkSession, dataset: str, events: DataFrame, lines: DataFrame) -> None:
     print("=== 2. products with the most events and the most revenue")
     products = raw_sources.products(spark, dataset).select("product_id", "product_name", "category")
     total_events = events.filter("product_id IS NOT NULL").count()
@@ -122,6 +122,18 @@ def main() -> None:
     ranked.orderBy(F.desc("events"), "product_id").show(10, truncate=False)
     print("by revenue:")
     ranked.orderBy(F.desc("revenue"), "product_id").show(10, truncate=False)
+
+
+def main() -> None:
+    dataset = sys.argv[1] if len(sys.argv) > 1 else "history"
+    spark = (
+        SparkSession.builder.appName("profile_skew").config("spark.sql.session.timeZone", "UTC").getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+
+    events, lines = read_events_and_lines(spark, dataset)
+    print_key_skew(events, lines)
+    print_top_products(spark, dataset, events, lines)
     spark.stop()
 
 
