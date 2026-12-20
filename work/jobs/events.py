@@ -223,16 +223,9 @@ def outside_reprocess_window() -> Column:
     return old_late | new_late
 
 
-def build_events(
-    spark: SparkSession, dataset: str, products: DataFrame, month: str | None = None
-) -> EventsResult:
-    """Curated events and quarantined rows for the whole history, or for one month ("YYYY-MM").
-
-    products is the curated product table (product_id, category).
-    """
-    if spark.conf.get("spark.sql.session.timeZone") != "UTC":
-        raise StopRun("the session time zone must be UTC to read old-platform times (ADR-001)")
-
+def _both_platforms(spark: SparkSession, dataset: str, products: DataFrame, month: str | None) -> DataFrame:
+    """Both platforms' events in one shape: mapped event type, customer id,
+    category and row month. A month keeps only its own rows."""
     old_keep, new_keep = _folder_filters(month)
     events = (
         _old_platform(spark, dataset, old_keep)
@@ -263,16 +256,18 @@ def build_events(
     )
     if month is not None:
         events = events.filter(F.col("row_month") == F.lit(month_start(month)))
+    return events
 
-    checked = events.withColumn("reject_reason", _rejection_reason())
-    rejected = checked.filter(F.col("reject_reason").isNotNull())
-    valid = checked.filter(F.col("reject_reason").isNull())
 
-    # ADR-002 ranks the copies of each event_id. Only ids delivered more than
-    # once need ranking, so the full rows are never shuffled: a count by id
-    # finds those ids, and only their rows are ranked. Both results are kept
-    # for the run (local checkpoints, computed here), so the curated and
-    # quarantine writes reuse them instead of ranking 108M rows each.
+def _ranked_repeats(valid: DataFrame) -> tuple[DataFrame, DataFrame]:
+    """Valid events flagged when their id arrived more than once, and only those
+    ids' copies ranked by arrival (ADR-002); the run stops if copies differ.
+
+    Only ids delivered more than once need ranking, so the full rows are never
+    shuffled: a count by id finds those ids, and only their rows are ranked.
+    Both results are kept for the run (local checkpoints, computed here), so the
+    curated and quarantine writes reuse them instead of ranking 108M rows each.
+    """
     repeated_ids = (
         valid.groupBy("event_id")
         .count()
@@ -301,6 +296,23 @@ def build_events(
         )
         .localCheckpoint()
     )
+    return flagged, ranked
+
+
+def build_events(
+    spark: SparkSession, dataset: str, products: DataFrame, month: str | None = None
+) -> EventsResult:
+    """Curated events and quarantined rows for the whole history, or for one month ("YYYY-MM").
+
+    products is the curated product table (product_id, category).
+    """
+    if spark.conf.get("spark.sql.session.timeZone") != "UTC":
+        raise StopRun("the session time zone must be UTC to read old-platform times (ADR-001)")
+
+    events = _both_platforms(spark, dataset, products, month)
+    checked = events.withColumn("reject_reason", _rejection_reason())
+    rejected = checked.filter(F.col("reject_reason").isNotNull())
+    flagged, ranked = _ranked_repeats(checked.filter(F.col("reject_reason").isNull()))
 
     curated = (
         flagged.filter(F.col("repeated").isNull())

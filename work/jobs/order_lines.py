@@ -221,44 +221,35 @@ def _quarantine_rows(rows: DataFrame, reason: Column) -> DataFrame:
     )
 
 
-def build_order_lines(
-    spark: SparkSession, dataset: str, events_table: str, products: DataFrame, month: str | None = None
-) -> OrderLinesResult:
-    """Curated order lines and quarantined rows, for the whole history or one month.
+def _recorded_near_month(lines: DataFrame, month: str) -> DataFrame:
+    """Lines whose purchase is in the month are recorded in it or up to about an
+    hour after it; rows without a recorded time stay in, so the row checks can
+    quarantine them."""
+    start, end = month_bounds(month)
+    return lines.filter(
+        F.col("recorded_order_ts").isNull()
+        | (
+            (F.col("recorded_order_ts") >= F.lit(start))
+            & (F.col("recorded_order_ts") < F.lit(end + timedelta(days=1)))
+        )
+    )
 
-    Reads the curated events table for purchase times, so events must be built first.
-    """
-    lines = _exported_lines(spark, dataset)
-    if month is not None:
-        # Lines whose purchase is in the month are recorded in it or up to
-        # about an hour after it; rows without a recorded time stay in, so the
-        # row checks can quarantine them.
-        start, end = month_bounds(month)
-        lines = lines.filter(
-            F.col("recorded_order_ts").isNull()
-            | (
-                (F.col("recorded_order_ts") >= F.lit(start))
-                & (F.col("recorded_order_ts") < F.lit(end + timedelta(days=1)))
-            )
-        )
 
-    lines = (
-        lines.withColumn(
-            "status",
-            stop_if(
-                F.col("status").isNotNull() & ~F.col("status").isin(STATUSES),
-                F.concat(F.lit("unknown order status: "), F.col("status")),
-                F.col("status"),
-            ),
-        )
-        .withColumn(
-            "channel",
-            stop_if(
-                F.col("channel").isNotNull() & ~F.col("channel").isin(CHANNELS),
-                F.concat(F.lit("unknown order channel: "), F.col("channel")),
-                F.col("channel"),
-            ),
-        )
+def _stop_if_unknown(column: str, known: list[str], label: str) -> Column:
+    return stop_if(
+        F.col(column).isNotNull() & ~F.col(column).isin(known),
+        F.concat(F.lit(f"unknown order {label}: "), F.col(column)),
+        F.col(column),
+    )
+
+
+def _with_order_time(
+    spark: SparkSession, lines: DataFrame, events_table: str, products: DataFrame, month: str | None
+) -> DataFrame:
+    """Checked status and channel, customer id, category, and the order's time and month (F-05)."""
+    return (
+        lines.withColumn("status", _stop_if_unknown("status", STATUSES, "status"))
+        .withColumn("channel", _stop_if_unknown("channel", CHANNELS, "channel"))
         .withColumn("customer_id", _customer_id())
         .join(F.broadcast(products.select("product_id", "category")), "product_id", "left")
         .join(purchase_times(spark, events_table, month), "order_id", "left")
@@ -286,13 +277,11 @@ def build_order_lines(
         )
         .withColumn("row_month", F.coalesce(F.trunc("order_ts", "month"), F.trunc("export_date", "month")))
     )
-    if month is not None:
-        lines = lines.filter(F.col("row_month") == F.lit(month_bounds(month)[0].date()))
 
-    checked = lines.withColumn("reject_reason", _rejection_reason())
-    rejected = checked.filter(F.col("reject_reason").isNotNull())
-    valid = checked.filter(F.col("reject_reason").isNull())
 
+def _ranked_copies(valid: DataFrame) -> DataFrame:
+    """Each line's copies ranked latest export first (ADR-002); the run stops if
+    copies differ beyond a pending status completing."""
     latest_first = Window.partitionBy(*LINE_KEY).orderBy(
         F.col("export_date").desc(), F.col("source_file").desc()
     )
@@ -305,7 +294,7 @@ def build_order_lines(
     unexpected_copy = (F.col("versions") > 1) | (
         (F.col("status") != F.col("latest_status")) & (F.col("status") != "pending")
     )
-    ranked = ranked.withColumn(
+    return ranked.withColumn(
         "order_id",
         stop_if(
             unexpected_copy,
@@ -318,6 +307,25 @@ def build_order_lines(
             F.col("order_id"),
         ),
     )
+
+
+def build_order_lines(
+    spark: SparkSession, dataset: str, events_table: str, products: DataFrame, month: str | None = None
+) -> OrderLinesResult:
+    """Curated order lines and quarantined rows, for the whole history or one month.
+
+    Reads the curated events table for purchase times, so events must be built first.
+    """
+    lines = _exported_lines(spark, dataset)
+    if month is not None:
+        lines = _recorded_near_month(lines, month)
+    lines = _with_order_time(spark, lines, events_table, products, month)
+    if month is not None:
+        lines = lines.filter(F.col("row_month") == F.lit(month_bounds(month)[0].date()))
+
+    checked = lines.withColumn("reject_reason", _rejection_reason())
+    rejected = checked.filter(F.col("reject_reason").isNotNull())
+    ranked = _ranked_copies(checked.filter(F.col("reject_reason").isNull()))
 
     curated = (
         ranked.filter("copy_rank = 1")
