@@ -31,7 +31,8 @@ What the measurements show:
   finished did exactly their combined work, 323.9M rows, 0 unexplained. Two of
   its three runs ran out of DuckDB's 4 GB memory limit while grouping the
   event ids to find repeated deliveries; the one that finished peaked at 86%
-  of the container's limit. Spark at three times was not run and stays a
+  of the container's limit. Three earlier runs, whose longer event ids no
+  longer fit DuckDB's inline strings, ran out at the same step. Spark at three times was not run and stays a
   projection, a straight line that for DuckDB proved 67% too fast.
 - The data is small for a cluster: about 2 GB of raw clickstream today, 3.8 GB
   at twice the volume, and a curated events table of 1.7 GiB.

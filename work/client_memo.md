@@ -24,9 +24,9 @@ of this is now corrected.
 
 **You do not need a cluster, today or at three times the volume.** The whole
 history rebuilds on one ordinary laptop in about 19 minutes. At three times the
-volume, the heaviest part of the work ran out of that laptop's memory in two
-of three attempts, so the likely answer is one machine with more memory. I
-have not tested one.
+volume, the heaviest part of the work finished once in six attempts; the
+others ran out of the memory set aside for it, so the likely answer is one
+machine with more memory. I have not tested one.
 
 **Finance's corrections changed one sale.** The 17 March 2026 fashion flash
 sale lacked discounts on app orders. Correcting them lowers its revenue by 10%

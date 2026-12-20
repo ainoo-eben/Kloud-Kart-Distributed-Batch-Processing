@@ -52,7 +52,7 @@ Listed in the recommended reading order.
 | Full rebuild (target 1,200 s) | 1,114.8 s, median of three runs of the final code (one of them 1,371.9 s, the first after a restart); 1,153.6 s on earlier code | [Did the targets hold](work/runtime_report.md#did-the-targets-hold) |
 | One month (target 180 s) | 165.9 s, median of three runs of the final code on a quiet machine, all three under; 174.5 s on earlier code | [Did the targets hold](work/runtime_report.md#did-the-targets-hold) |
 | The analyst's Pandas script | In its 2 GB limit it survives 2.5% of the history and is killed for memory at 3% | [Measurement report](work/runtime_report.md) |
-| Cluster or not | Not needed today. At three times, a single-process engine finished the heaviest part in 684.2 s once but ran out of memory in 2 of 3 runs: one machine with more memory, not a cluster, is the likely fix (untested). Today and at twice it ran the heaviest part 2.8 to 4.5 times faster than Spark | [ADR-004](work/decisions/ADR-004-no-cluster-needed.md) |
+| Cluster or not | Not needed today. At three times, a single-process engine finished the heaviest part in 684.2 s once and ran out of memory in the other 5 of 6 runs (3 before an id-length fix to the script, 2 after): one machine with more memory, not a cluster, is the likely fix (untested). Today and at twice it ran the heaviest part 2.8 to 4.5 times faster than Spark | [ADR-004](work/decisions/ADR-004-no-cluster-needed.md) |
 | Table maintenance | Lake 90.4 GiB → 2.5 GiB; every table's contents identical before and after | [Table maintenance](work/runtime_report.md#table-maintenance) |
 | Data-quality alerts | Four alerts on the two-year history, all explained by known export faults (F-02, F-03, F-08) | [Improvement](work/improvement.md) |
 
