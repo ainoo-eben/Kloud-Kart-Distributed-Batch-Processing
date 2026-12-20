@@ -9,6 +9,7 @@ and any evolved spec survive a rerun.
 """
 
 from dataclasses import dataclass, fields
+from pathlib import Path
 
 from pyspark.sql import SparkSession
 
@@ -264,6 +265,17 @@ _ADDED_COLUMNS = [
     ("reconciliation", "job", "STRING"),  # which command recorded the row (runbook)
     ("order_lines", "correction_reason", "STRING"),  # Finance's reason, on corrected lines
 ]
+
+
+def local_path(location: str) -> Path:
+    """A location as Iceberg records it (file:/..., file:///... or /...) as a path here."""
+    return Path("/" + location.removeprefix("file:").lstrip("/"))
+
+
+def table_folder(spark: SparkSession, table: str) -> Path:
+    """The folder that holds the table's data and metadata files."""
+    rows = spark.sql(f"DESCRIBE TABLE EXTENDED {table}").collect()
+    return local_path(next(row.data_type for row in rows if row.col_name == "Location"))
 
 
 def ensure_tables(spark: SparkSession, tables: Tables) -> None:

@@ -94,11 +94,6 @@ def run_started(run_id: str) -> datetime:
         raise SystemExit(f"{run_id} is not a run ID: expected e.g. 20261213T214740Z_ea415a") from None
 
 
-def local_path(location: str) -> Path:
-    """A location as Iceberg records it (file:/..., file:///... or /...) as a path here."""
-    return Path("/" + location.removeprefix("file:").lstrip("/"))
-
-
 def referenced_files(spark: SparkSession, table: str) -> set[Path]:
     """Every file the table's metadata refers to, in any snapshot of any branch."""
     queries = [
@@ -108,12 +103,7 @@ def referenced_files(spark: SparkSession, table: str) -> set[Path]:
         f"SELECT manifest_list AS path FROM {table}.snapshots",
         f"SELECT file AS path FROM {table}.metadata_log_entries",
     ]
-    return {local_path(row.path) for query in queries for row in spark.sql(query).collect()}
-
-
-def table_folder(spark: SparkSession, table: str) -> Path:
-    rows = spark.sql(f"DESCRIBE TABLE EXTENDED {table}").collect()
-    return local_path(next(row.data_type for row in rows if row.col_name == "Location"))
+    return {lake_tables.local_path(row.path) for query in queries for row in spark.sql(query).collect()}
 
 
 def orphan_files(spark: SparkSession, table: str, since: datetime) -> list[Path]:
@@ -122,7 +112,7 @@ def orphan_files(spark: SparkSession, table: str, since: datetime) -> list[Path]
     A `.name.crc` checksum file belongs to `name` and goes with it."""
     referenced = referenced_files(spark, table)
     orphans = []
-    for path in table_folder(spark, table).rglob("*"):
+    for path in lake_tables.table_folder(spark, table).rglob("*"):
         if not path.is_file():
             continue
         owner = path.with_name(path.name[1:-4]) if path.name.endswith(".crc") else path

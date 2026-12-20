@@ -34,6 +34,7 @@ from pathlib import Path
 
 from pyspark.sql import SparkSession
 
+import lake_tables
 import pipeline_run
 from pipeline_run import other_spark_jobs
 
@@ -68,7 +69,7 @@ def maintain(spark: SparkSession, run: pipeline_run.Run, apply: bool) -> None:
         table = getattr(tables, field.name)
         if not spark.catalog.tableExists(table):
             continue
-        folder = table_folder(spark, table)
+        folder = lake_tables.table_folder(spark, table)
         size_before = folder_size(folder)
         print(f"\n{table}: {size_before / 2**20:,.0f} MiB on disk", flush=True)
         compact(spark, table, apply)
@@ -81,10 +82,6 @@ def maintain(spark: SparkSession, run: pipeline_run.Run, apply: bool) -> None:
 
 def iceberg_table(spark: SparkSession, table: str):
     return spark._jvm.org.apache.iceberg.spark.Spark3Util.loadIcebergTable(spark._jsparkSession, table)
-
-
-def table_folder(spark: SparkSession, table: str) -> Path:
-    return Path(iceberg_table(spark, table).location().removeprefix("file:"))
 
 
 def folder_size(folder: Path) -> int:
@@ -156,8 +153,9 @@ def partition_filter(values: dict) -> str:
     parts = []
     for name, value in values.items():
         if name in MONTH_SOURCE:
+            # Iceberg stores a month partition as the number of months since 1970-01.
             column, start = MONTH_SOURCE[name], date(1970 + value // 12, value % 12 + 1, 1)
-            end = date(start.year + start.month // 12, start.month % 12 + 1, 1)
+            end = pipeline_run.next_month(start)
             parts.append(f"{column} >= TIMESTAMP '{start}' AND {column} < TIMESTAMP '{end}'")
         elif value is None:
             parts.append(f"{name} IS NULL")

@@ -40,6 +40,7 @@ from pyspark.sql import SparkSession
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jobs"))
 import lake_tables  # noqa: E402  (jobs/ is not a package; added to the path above)
+import pipeline_run  # noqa: E402
 
 NEW_ALERT_EXIT_CODE = 3
 
@@ -107,7 +108,7 @@ def months_covered(daily: dict[date, dict[str, int]]) -> list[str]:
     first, last = min(daily), max(daily)
     months, day = [], date(first.year, first.month, 1)
     while day <= last:
-        following = date(day.year + day.month // 12, day.month % 12 + 1, 1)
+        following = pipeline_run.next_month(day)
         if day >= first and following - timedelta(days=1) <= last:
             months.append(f"{day:%Y-%m}")
         day = following
