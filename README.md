@@ -320,6 +320,7 @@ Each is stated, and checked where it can be, where it is applied:
 | `work/data_findings.md`, `runtime_report.md`, `client_memo.md`, `improvement.md` | The written deliverables |
 | `work/decisions/` | ADR-001 to ADR-005 |
 | `work/runbooks/` | `recovery.md` |
+| `work/postmortems/` | One post-mortem per drill: `drill_1_killed_job_rehearsal.md` and `drill_2_changed_column_rehearsal.md`, of my own rehearsals |
 | `work/jobs/` | Entry points: `run_pipeline.py`, `build_reference.py`, `build_events.py`, `build_order_lines.py`, `build_promotion_performance.py`, `maintain_tables.py`, `add_correction_reasons.py`. Modules they share: `pipeline_run.py` (run id, session, reconciliation record), `audit_branch.py` (branch, tag, publish), `lake_tables.py` (table definitions), `raw_sources.py` and `schemas.py` (reading the exports, the column contract), `cleaning.py`, `reference.py`, `events.py`, `order_lines.py`, `corrections.py`, `promotion_windows.py`, `promotion_performance.py` (the rules of each table) |
 | `work/checks/` | The checks in "Checking the pipeline" above |
 | `work/ops/` | `lake_status.py`, `clean_up_run.py`, `roll_back.py`, `quality_trends.py`, `promotion_summary.py`, `correction_time_travel.py` |

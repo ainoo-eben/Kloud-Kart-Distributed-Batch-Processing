@@ -1,7 +1,9 @@
 # Memo to Nana
 
 **From:** Ebenezer Ainoo, data engineer
+
 **Date:** 20 December 2026
+
 **Subject:** What two years of promotions did, and whether you need a cluster
 
 ## What I found
