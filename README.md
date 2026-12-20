@@ -268,6 +268,24 @@ Keep the computer from sleeping during a run: a pause counts as run time.
 Close other applications too: Spark's 4 cores share the host's processors,
 and other work on the host slowed some measured runs by up to 52%.
 
+## Personal data
+
+- The exports hold no names, email addresses, phone numbers or postal
+  addresses. They identify shoppers only by pseudonymous keys: `customer_id`,
+  `session_id` and `device` on events, `customer_id` on order lines.
+- Those keys stay in three tables, where the rules need them:
+  `curated.events` and `curated.order_lines` (one copy per event or line,
+  the large-buyer rule) and `audit.quarantine`, whose `raw_row` keeps a
+  rejected row as it arrived so it can be traced.
+- What Nana and Adwoa read is aggregated, with no customer-level column:
+  `marts.promotion_performance`, `curated.hourly_shopper_counts`, the summaries
+  and the memo.
+- One account is named in the findings: customer 100001, the large buyer of
+  F-09, so that Finance can find it. No other customer's activity appears in
+  any committed file.
+- The lake and the exports stay in local Docker volumes, are never committed
+  (`.gitignore`), and are read only by the pipeline and the person running it.
+
 ## Assumptions
 
 Each is stated, and checked where it can be, where it is applied:
