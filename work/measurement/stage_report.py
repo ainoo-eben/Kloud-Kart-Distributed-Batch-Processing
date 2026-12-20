@@ -202,16 +202,12 @@ def spill(group: list) -> str:
     return mib(memory) + "/" + mib(disk)
 
 
-def main() -> None:
-    folder = sys.argv[1]
-    steps = read_steps(sys.argv[2] if len(sys.argv) > 2 else None)
-    stages, app_start, app_end, scans = read_log(folder)
-    for record in stages.values():
-        record.step = innermost(steps, record.submitted)
-    records = list(stages.values())
+Steps = list[tuple[str, float, float]]
+
+
+def print_summary(folder: str, records: list[StageRecord], app_start: float, app_end: float) -> None:
     app_seconds = app_end - app_start
     total_task = sum(record.task_seconds for record in records)
-
     print(f"event log: {Path(folder).name}")
     print(
         f"application: {app_seconds:,.1f} s from start to end; {len(records)} stages; "
@@ -221,29 +217,32 @@ def main() -> None:
         else f"application did not record its end; {len(records)} stages; task time {total_task:,.0f} s"
     )
 
-    if steps:
-        print("\n=== per step (stages counted in the innermost step running when they started)")
-        print(
-            f"{'step':<58} {'wall s':>8} {'stages':>7} {'task s':>8} {'busy':>5} {'input MiB':>10} "
-            f"{'shuffle w MiB':>14} {'shuffle r MiB':>14} {'spill mem/disk MiB':>19} {'GC s':>6}"
-        )
-        by_step = defaultdict(list)
-        for record in records:
-            by_step[record.step].append(record)
-        for index, (_, start, end) in enumerate(steps):
-            group = by_step.get(index, [])
-            wall = end - start
-            task = sum(record.task_seconds for record in group)
-            busy = f"{task / (wall * CORES):.0%}" if wall > 0 and group else ""
-            print(
-                f"{step_name(steps, index)[:58]:<58} {wall:>8,.1f} {len(group):>7} {task:>8,.0f} {busy:>5} "
-                f"{mib(sum(record.input_bytes for record in group)):>10} "
-                f"{mib(sum(record.shuffle_write for record in group)):>14} "
-                f"{mib(sum(record.shuffle_read for record in group)):>14} "
-                f"{spill(group):>19} "
-                f"{sum(record.gc_ms for record in group) / 1000:>6,.0f}"
-            )
 
+def print_steps(steps: Steps, records: list[StageRecord]) -> None:
+    print("\n=== per step (stages counted in the innermost step running when they started)")
+    print(
+        f"{'step':<58} {'wall s':>8} {'stages':>7} {'task s':>8} {'busy':>5} {'input MiB':>10} "
+        f"{'shuffle w MiB':>14} {'shuffle r MiB':>14} {'spill mem/disk MiB':>19} {'GC s':>6}"
+    )
+    by_step = defaultdict(list)
+    for record in records:
+        by_step[record.step].append(record)
+    for index, (_, start, end) in enumerate(steps):
+        group = by_step.get(index, [])
+        wall = end - start
+        task = sum(record.task_seconds for record in group)
+        busy = f"{task / (wall * CORES):.0%}" if wall > 0 and group else ""
+        print(
+            f"{step_name(steps, index)[:58]:<58} {wall:>8,.1f} {len(group):>7} {task:>8,.0f} {busy:>5} "
+            f"{mib(sum(record.input_bytes for record in group)):>10} "
+            f"{mib(sum(record.shuffle_write for record in group)):>14} "
+            f"{mib(sum(record.shuffle_read for record in group)):>14} "
+            f"{spill(group):>19} "
+            f"{sum(record.gc_ms for record in group) / 1000:>6,.0f}"
+        )
+
+
+def print_longest_stages(steps: Steps, records: list[StageRecord]) -> None:
     print(f"\n=== the {TOP_STAGES} longest stages")
     print(
         f"{'stage':>6} {'step':<40} {'wall s':>7} {'tasks':>6} {'median s':>9} {'max s':>7} "
@@ -261,6 +260,8 @@ def main() -> None:
             f"{mib(record.shuffle_write):>14} {mib(record.shuffle_read):>14} {mib(record.spill_disk):>15}"
         )
 
+
+def print_scans(steps: Steps, scans: Scans) -> None:
     print("\n=== data scanned, per step and table (Iceberg scan metrics; raw files: Spark's)")
     print(
         f"{'step':<44} {'table or source':<36} {'rows':>14} {'files read':>11} "
@@ -278,6 +279,8 @@ def main() -> None:
             f"{metrics['files']:>11,} {metrics['skipped']:>8,} {mib(metrics['bytes']):>10}"
         )
 
+
+def print_skewed_stages(steps: Steps, records: list[StageRecord]) -> None:
     skewed = [
         record for record in records if record.skew >= SKEW_RATIO and record.seconds >= SKEW_MIN_SECONDS
     ]
@@ -292,6 +295,21 @@ def main() -> None:
             f"slowest {max(record.run_ms) / 1000:,.1f} s against median "
             f"{statistics.median(record.run_ms) / 1000:,.1f} s ({record.skew:.1f}x)"
         )
+
+
+def main() -> None:
+    folder = sys.argv[1]
+    steps = read_steps(sys.argv[2] if len(sys.argv) > 2 else None)
+    stages, app_start, app_end, scans = read_log(folder)
+    for record in stages.values():
+        record.step = innermost(steps, record.submitted)
+    records = list(stages.values())
+    print_summary(folder, records, app_start, app_end)
+    if steps:
+        print_steps(steps, records)
+    print_longest_stages(steps, records)
+    print_scans(steps, scans)
+    print_skewed_stages(steps, records)
 
 
 if __name__ == "__main__":

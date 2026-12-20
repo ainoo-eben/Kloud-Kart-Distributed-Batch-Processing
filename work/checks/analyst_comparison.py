@@ -121,28 +121,9 @@ def same(
     )
 
 
-def main() -> None:
-    dataset, report_path = sys.argv[1], sys.argv[2]
-    spark = (
-        SparkSession.builder.appName(f"analyst_comparison {dataset}")
-        .config("spark.sql.session.timeZone", "UTC")
-        .getOrCreate()
-    )
-    spark.sparkContext.setLogLevel("ERROR")
-    tables = lake_tables.for_dataset(dataset)
-
-    report = spark.read.schema(REPORT_SCHEMA).option("header", True).csv(report_path)
-    table = spark.table(tables.promotion_performance)
-    promotions = spark.table(tables.promotions)
-    products = spark.table(tables.products).select("product_id", "category")
-    codes = sorted(row.promo_code for row in promotions.select("promo_code").collect())
-    print(
-        f"dataset {dataset}: {len(codes)} promotions; analyst report {report_path} "
-        f"({report.count()} rows); table {tables.promotion_performance}"
-    )
-
-    # Events. Raw: both platforms, every delivered copy, her names, times as UTC.
-    raw_events = (
+def raw_events_with_category(spark: SparkSession, dataset: str, products: DataFrame) -> DataFrame:
+    """Both platforms, every delivered copy, her event names, times as UTC."""
+    return (
         raw_sources.clickstream_legacy(spark, dataset)
         .select("event_id", "event_type", "product_id", F.col("event_ts").cast("timestamp").alias("event_ts"))
         .unionByName(
@@ -152,6 +133,19 @@ def main() -> None:
         )
         .join(F.broadcast(products), "product_id", "left")
     )
+
+
+def compare_events(
+    spark: SparkSession,
+    dataset: str,
+    tables: lake_tables.Tables,
+    report: DataFrame,
+    table: DataFrame,
+    promotions: DataFrame,
+    products: DataFrame,
+    codes: list[str],
+) -> None:
+    raw_events = raw_events_with_category(spark, dataset, products)
     curated_events = spark.table(tables.events)
     event_steps = [
         ("0. the analyst's report", report),
@@ -174,12 +168,21 @@ def main() -> None:
         same(measure, steps[0][1], steps[1][1], codes, 0, "her report = her rules recomputed")
         same(measure, steps[-1][1], as_dict(table, measure), codes, 0, "last step = the table")
 
-    # Orders and revenue.
+
+def line_bridge_steps(
+    spark: SparkSession,
+    dataset: str,
+    tables: lake_tables.Tables,
+    report: DataFrame,
+    promotions: DataFrame,
+    products: DataFrame,
+) -> list[tuple[str, DataFrame]]:
+    """Orders and revenue, from her report to the table, one finding corrected per step."""
     raw_lines = cleaning.combined_order_lines(spark, dataset).join(F.broadcast(products), "product_id")
     curated = spark.table(tables.order_lines)
     large = promotion_performance.large_buyers(curated)
     retail = curated.join(F.broadcast(large), "customer_id", "left_anti")
-    line_steps = [
+    return [
         ("0. the analyst's report", report),
         (
             "1. her rules, recomputed from the raw exports",
@@ -208,6 +211,19 @@ def main() -> None:
             line_totals(retail, promotions, "discount_ghs", every_status=True),
         ),
     ]
+
+
+def compare_lines(
+    spark: SparkSession,
+    dataset: str,
+    tables: lake_tables.Tables,
+    report: DataFrame,
+    table: DataFrame,
+    promotions: DataFrame,
+    products: DataFrame,
+    codes: list[str],
+) -> None:
+    line_steps = line_bridge_steps(spark, dataset, tables, report, promotions, products)
     for measure, money, total_column, retail_column in (
         ("orders", False, "total_orders", "retail_orders"),
         ("revenue_ghs", True, "total_revenue_ghs", "retail_revenue_ghs"),
@@ -232,6 +248,29 @@ def main() -> None:
             tolerance,
             f"step 6 = the table's {retail_column}",
         )
+
+
+def main() -> None:
+    dataset, report_path = sys.argv[1], sys.argv[2]
+    spark = (
+        SparkSession.builder.appName(f"analyst_comparison {dataset}")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    spark.sparkContext.setLogLevel("ERROR")
+    tables = lake_tables.for_dataset(dataset)
+
+    report = spark.read.schema(REPORT_SCHEMA).option("header", True).csv(report_path)
+    table = spark.table(tables.promotion_performance)
+    promotions = spark.table(tables.promotions)
+    products = spark.table(tables.products).select("product_id", "category")
+    codes = sorted(row.promo_code for row in promotions.select("promo_code").collect())
+    print(
+        f"dataset {dataset}: {len(codes)} promotions; analyst report {report_path} "
+        f"({report.count()} rows); table {tables.promotion_performance}"
+    )
+    compare_events(spark, dataset, tables, report, table, promotions, products, codes)
+    compare_lines(spark, dataset, tables, report, table, promotions, products, codes)
 
     spark.stop()
     if failures:

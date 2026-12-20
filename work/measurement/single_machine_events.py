@@ -33,6 +33,7 @@ compares the result with the curated Iceberg tables.
 import filecmp
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import duckdb
@@ -41,6 +42,7 @@ DATA_ROOT = Path("/home/jovyan/data")
 OUT_ROOT = Path("/home/jovyan/lake/single_machine")
 MEMORY_LIMIT = "4GB"  # the 6 GB container also holds DuckDB's own overhead and Jupyter
 THREADS = 4  # the container's CPUs
+StepDone = Callable[[str], None]  # records one step's time (step_logger)
 
 # jobs/events.py EVENT_TYPES, as "platform:source name" -> curated name.
 EVENT_TYPES = {
@@ -98,7 +100,7 @@ RAW_COLUMNS = [
 ]
 
 
-def step_logger():
+def step_logger() -> StepDone:
     """Same step log as jobs/pipeline_run.Stage, so the harness records step times."""
     import os
 
@@ -153,11 +155,8 @@ def raw_events_sql(raw: Path, id_prefix: str) -> str:
     """
 
 
-def main() -> None:
-    if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
-    dataset = sys.argv[1]
-    datasets = dataset.split("+")
+def output_folder(dataset: str, datasets: list[str]) -> Path:
+    """Check the datasets share one catalogue, and empty the experiment's own output folder."""
     raw = DATA_ROOT / datasets[0]  # the catalogue, the same file in every dataset
     catalogue = "reference/products.parquet"
     same = (filecmp.cmp(raw / catalogue, DATA_ROOT / name / catalogue, shallow=False) for name in datasets)
@@ -169,15 +168,22 @@ def main() -> None:
 
         shutil.rmtree(out)  # an experiment's own output, rewritten on every run
     out.mkdir(parents=True)
-    done = step_logger()
+    return out
 
+
+def connect() -> duckdb.DuckDBPyConnection:
     con = duckdb.connect()
     con.execute(f"SET memory_limit = '{MEMORY_LIMIT}'")
     con.execute(f"SET threads = {THREADS}")
     con.execute(f"SET temp_directory = '{OUT_ROOT / 'spill'}'")
     con.execute("SET TimeZone = 'UTC'")
     con.execute("SET preserve_insertion_order = false")
+    return con
 
+
+def create_checked_view(con: duckdb.DuckDBPyConnection, datasets: list[str]) -> None:
+    """raw_events: every dataset's events; checked: typed, with each row's rejection reason."""
+    raw = DATA_ROOT / datasets[0]  # the catalogue, the same file in every dataset
     mapping = ", ".join(
         f"'{source_type}': '{curated_type}'" for source_type, curated_type in EVENT_TYPES.items()
     )
@@ -221,6 +227,8 @@ def main() -> None:
         FROM typed
     """)
 
+
+def rank_repeats(con: duckdb.DuckDBPyConnection, done: StepDone) -> None:
     # ADR-002: only ids delivered more than once are ranked.
     con.execute("""
         CREATE TEMP TABLE repeated AS
@@ -243,6 +251,8 @@ def main() -> None:
         raise SystemExit(f"STOPPED: copies differ beyond their arrival (ADR-002): event {differ}")
     done("repeated deliveries ranked")
 
+
+def write_events(con: duckdb.DuckDBPyConnection, out: Path, done: StepDone) -> None:
     columns = ", ".join(CURATED_COLUMNS)
     con.execute(f"""
         COPY (
@@ -255,10 +265,16 @@ def main() -> None:
     """)
     done("curated events written")
 
+
+def shopper_kinds() -> str:
+    return ", ".join(f"'{kind}'" for kind in SHOPPER_MEASURES.values())
+
+
+def write_hourly_counts(con: duckdb.DuckDBPyConnection, out: Path, done: StepDone) -> None:
     sums = ", ".join(
         f"sum((event_type = '{kind}')::BIGINT) AS {name}" for name, kind in SHOPPER_MEASURES.items()
     )
-    kinds = ", ".join(f"'{kind}'" for kind in SHOPPER_MEASURES.values())
+    kinds = shopper_kinds()
     con.execute(f"""
         COPY (
             SELECT scope, date_trunc('hour', event_ts) AS hour, {sums}
@@ -271,6 +287,8 @@ def main() -> None:
     """)
     done("hourly shopper counts written")
 
+
+def write_quarantine(con: duckdb.DuckDBPyConnection, out: Path, done: StepDone) -> None:
     raw_struct = ", ".join(f"'{column}': {column}" for column in RAW_COLUMNS)
     con.execute(f"""
         COPY (
@@ -285,6 +303,10 @@ def main() -> None:
     """)
     done("quarantine written")
 
+
+def reconcile(con: duckdb.DuckDBPyConnection, out: Path, done: StepDone) -> None:
+    """Print the row balance; exit 2 if any row is unexplained or the hourly counts disagree."""
+    kinds = shopper_kinds()
     read = con.execute("SELECT count(*) FROM raw_events").fetchone()[0]
     curated = con.execute(f"SELECT count(*) FROM read_parquet('{out}/events/*/*.parquet')").fetchone()[0]
     reasons = con.execute(f"""SELECT reason, count(*) FROM read_parquet('{out}/quarantine.parquet')
@@ -306,6 +328,22 @@ def main() -> None:
     done("reconciled")
     if unexplained or shopper != counted[1]:
         raise SystemExit(2)
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    dataset = sys.argv[1]
+    datasets = dataset.split("+")
+    out = output_folder(dataset, datasets)
+    done = step_logger()
+    con = connect()
+    create_checked_view(con, datasets)
+    rank_repeats(con, done)
+    write_events(con, out, done)
+    write_hourly_counts(con, out, done)
+    write_quarantine(con, out, done)
+    reconcile(con, out, done)
 
 
 if __name__ == "__main__":
