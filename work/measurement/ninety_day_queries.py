@@ -27,6 +27,9 @@ import lake_tables  # noqa: E402  (jobs/ is not a package; added to the path abo
 import pipeline_run  # noqa: E402
 
 DAYS = 90
+# The one-day query reads a day a month before the last event: a full day well
+# inside the 90 days (the last day of the export may be partial).
+SAMPLE_DAY_BEFORE_LAST_DAYS = 30
 CATEGORY = "Fashion"
 REPEATS = 3
 
@@ -43,8 +46,8 @@ def main() -> None:
     stage = pipeline_run.Stage()
     last = spark.table(tables.events).agg(F.max("event_ts")).first()[0]
     since = last - timedelta(days=DAYS)
-    one_day = (last - timedelta(days=30)).date()
-    print(f"90 days: {since} to {last}; one day: {one_day}", flush=True)
+    one_day = (last - timedelta(days=SAMPLE_DAY_BEFORE_LAST_DAYS)).date()
+    print(f"{DAYS} days: {since} to {last}; one day: {one_day}", flush=True)
     stage.done("last event found")
 
     events = spark.table(tables.events).filter(F.col("event_ts") >= F.lit(since))

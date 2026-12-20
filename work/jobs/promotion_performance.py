@@ -48,11 +48,15 @@ from events import SHOPPER_MEASURES, with_scopes
 
 COMPARISON_DAYS = 14  # either side of the promotion (ADR-003)
 FEW_COMPARISON_DAYS = 7  # fewer is flagged (ADR-003)
+# Placebo windows: a real promotion's hours moved 5 to 10 weeks either way (ADR-003).
 PLACEBO_WEEKS = [week for week in range(-10, 11) if abs(week) >= 5]
 PLACEBO_MIN_DAYS = 2  # as in the placebo test ADR-003 was decided on
-MARGIN_QUANTILE = 0.9
+MARGIN_QUANTILE = 0.9  # the margin covers 90% of placebo windows (ADR-003)
+# A line's seen price matches the promotion price when they differ by less than
+# half a pesewa: both are money to two decimals, so this absorbs rounding only.
+PRICE_MATCH_TOLERANCE_GHS = 0.005
 MIN_PLACEBO_WINDOWS = 50  # fewer: no margin (the history has about 800)
-LARGE_BUYER_MEDIAN_UNITS = 10
+LARGE_BUYER_MEDIAN_UNITS = 10  # a median line above this is a bulk buyer, not a shopper (F-09, ADR-003)
 LEFT_OUT_SHARE = 0.10  # of the median day's orders
 ONE_LINE_SHARE = 0.10  # a promotion where one line is more of its revenue is flagged (F-09)
 # Pending lines' only observed outcome: the November 2025 re-export, where 90.7% became
@@ -403,7 +407,7 @@ def window_detail(lines: DataFrame, events: DataFrame, promotions: DataFrame) ->
     unrecorded = (
         (F.col("discount_ghs") == 0)
         & (F.col("product_lines") == 1)
-        & (F.abs(F.col("seen_price_ghs") - promo_price) < 0.005)
+        & (F.abs(F.col("seen_price_ghs") - promo_price) < PRICE_MATCH_TOLERANCE_GHS)
     )
     implied = F.round(F.col("quantity") * F.col("unit_price_ghs") * F.col("discount_pct") / 100, 2)
     not_cancelled = F.col("status") != "cancelled"
