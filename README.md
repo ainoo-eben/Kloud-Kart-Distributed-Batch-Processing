@@ -40,7 +40,7 @@ Listed in the recommended reading order.
 | Memo to the client | [work/client_memo.md](work/client_memo.md) | Written |
 | Improvement beyond the brief | [work/improvement.md](work/improvement.md) | Built and checked: data-quality trend alerts |
 | Recovery runbook | [work/runbooks/recovery.md](work/runbooks/recovery.md) | Written and rehearsed twice (2026-12-13, 2026-12-19); to be updated after each drill |
-| Incident post-mortems | `work/postmortems/` | Waiting for the instructor's two drills, which have not happened yet |
+| Incident post-mortems | [work/postmortems/](work/postmortems/) | Two post-mortems of my own rehearsals (19 December 2026), labelled as such; the instructor's two drills have not happened yet, and each gets its own post-mortem within a day |
 
 ## Headline results and where they come from
 
@@ -305,7 +305,8 @@ Each is stated, and checked where it can be, where it is applied:
   three runs ([runbook](work/runbooks/recovery.md)).
 - Events written before July 2026 keep the month-only layout until they are
   reprocessed (ADR-001).
-- The post-mortems wait for the instructor's drills.
+- The post-mortems describe my own rehearsals. The instructor's drills have not
+  happened yet; each gets a post-mortem beside these within a day.
 
 ## Repository layout
 
