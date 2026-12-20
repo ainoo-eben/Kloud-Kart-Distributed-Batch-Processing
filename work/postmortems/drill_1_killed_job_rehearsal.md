@@ -3,7 +3,9 @@
 **Status:** rehearsal, run by me on 19 December 2026. It is not the instructor's
 drill. When the instructor runs the drill, a post-mortem of what happened then
 is added beside this one.
+
 **Owner:** Ainoo Ebenezer (Data Engineer)
+
 **Evidence:** [work/results/rehearsal/second_rehearsal_2026-12-19/](../results/rehearsal/second_rehearsal_2026-12-19/README.md)
 
 ## Summary
